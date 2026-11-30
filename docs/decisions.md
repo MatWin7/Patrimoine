@@ -1176,7 +1176,7 @@ Série de retouches demandée par James (fil 3 sur 3 de la liste du 27/11, aprè
 
 ## D-154 · 2026-11-30 · Profils : « Modifier » (nom et code) dans la carte Profils, cadenas, œil des champs de code
 
-**Un seul endroit.** Le nom et le code d'un profil se règlent par « Modifier » (ex-« Renommer ») dans la carte Profils de Réglages. Le formulaire du code quitte le menu du profil (en haut à droite), qui garde la photo, « Changer de compte » et un lien « Modifier le nom ou le code » vers ce formulaire.
+**Un seul endroit.** Le nom et le code d'un profil se règlent par « Modifier » (ex-« Renommer ») dans la carte Profils de Réglages. Le formulaire du code quitte le menu du profil (en haut à droite), qui garde la photo, « Changer de compte » et, à droite de « Choisir une photo », un bouton « Modifier » qui ouvre ce formulaire.
 
 **Qui change quoi.** Son propre profil : le nom sans code (il est ouvert), le code en redonnant l'ancien (poser, changer, ou « Retirer le code »). Un autre profil : son nom seulement, et s'il a un code, il est demandé (comme pour le supprimer, D-098) ; le serveur le vérifie avec le même compteur d'essais que l'ouverture et la suppression (5 ratés : 1 min de blocage, D-138). Son code ne se change jamais depuis un autre profil : poser un code sur le profil d'un autre l'en priverait. Le code est envoyé avant le nom : un code actuel faux n'enregistre rien (le nom en double est vérifié dans la page avant l'envoi).
 

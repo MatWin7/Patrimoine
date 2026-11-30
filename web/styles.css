@@ -871,7 +871,9 @@ button.tip[hidden] { display: none; }
 .profile-photo .avatar { width: 48px; height: 48px; font-size: var(--t-xl); }
 .photo-pick { cursor: pointer; color: var(--accent); font-size: var(--t-md); }
 .photo-pick:hover { text-decoration: underline; }
-.profile-photo .link { margin-left: auto; }
+/* « Retirer » suit « Choisir une photo » ; « Modifier » (nom et code, D-154) tout à droite. */
+.profile-photo .link { margin-left: 0; align-self: center; } /* les boutons se calent sinon en bas (align-self: end) */
+.profile-photo .profile-edit-link { margin-left: auto; }
 .profile-toggle { display: inline-flex; align-items: center; gap: var(--s-2); padding: var(--s-1) var(--s-3) var(--s-1) var(--s-1); margin-left: var(--s-1); border-radius: 999px; background: var(--surface); box-shadow: var(--shadow-button); }
 .profile-toggle:hover { background: var(--control-hover); }
 .profile-toggle .avatar { width: 28px; height: 28px; }
@@ -910,8 +912,6 @@ label.crop-zoom { display: flex; flex-direction: row; align-items: center; gap: 
 .ask-dialog { width: min(420px, calc(100vw - 32px)); }
 .ask-dialog form { display: flex; flex-direction: column; gap: var(--s-3); }
 .ask-dialog .picker-actions { margin-top: var(--s-1); }
-/* Panneau du profil : renvoi vers « Modifier » de la carte Profils (D-154). */
-.profile-panel .profile-edit-link { width: auto; padding: 0; margin-top: var(--s-1); }
 .profiles-list { list-style: none; margin: 0 0 var(--s-4); padding: 0; }
 .profiles-list li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); padding: var(--s-2) 0; border-top: 1px solid var(--border); }
 .profiles-list li:first-child { border-top: none; }
