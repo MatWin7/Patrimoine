@@ -104,22 +104,31 @@ function renderLineFilter() {
     else setFilter({ accounts, lines });
   };
   const rows = groups.map((g) => {
-    const row = document.createElement("div");
-    row.className = "filter-row";
+    const row = document.createElement("section");
+    row.className = `filter-row${kept(g) ? "" : " removed"}`;
     const accountOn = kept(g);
     const own = new Set(g.lines.map((l) => l.key));
-    const account = chip(g.account.name, accountOn, () => {
-      if (accountOn) {
-        apply([...lineFilter.accounts, g.account.id], lineFilter.lines.filter((k) => !own.has(k)));
-      } else {
-        apply(lineFilter.accounts.filter((id) => id !== g.account.id), lineFilter.lines.filter((k) => !own.has(k)));
-      }
-    }, accountOn ? "Retirer tout ce compte (lignes et espèces)" : "Remettre tout ce compte");
-    account.classList.add("filter-account");
-    row.append(account);
+    // En-tête : le nom du compte, et à droite de quoi le retirer ou le remettre en entier.
+    const head = document.createElement("div");
+    head.className = "filter-row-head";
+    const name = document.createElement("h3");
+    name.textContent = g.account.name;
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "link-plain";
+    toggle.textContent = accountOn ? "Retirer le compte" : "Remettre le compte";
+    toggle.title = accountOn ? "Retirer tout ce compte (lignes et espèces)" : "Remettre tout ce compte";
+    toggle.addEventListener("click", () => {
+      if (accountOn) apply([...lineFilter.accounts, g.account.id], lineFilter.lines.filter((k) => !own.has(k)));
+      else apply(lineFilter.accounts.filter((id) => id !== g.account.id), lineFilter.lines.filter((k) => !own.has(k)));
+    });
+    head.append(name, toggle);
+    const chips = document.createElement("div");
+    chips.className = "filter-chips";
+    row.append(head, chips);
     for (const l of g.lines) {
       const on = accountOn && !lineFilter.lines.includes(l.key);
-      row.append(chip(l.asset.name, on, () => {
+      chips.append(chip(l.asset.name, on, () => {
         if (!accountOn) {
           // Compte retiré : on le remet avec cette seule ligne.
           const others = g.lines.filter((x) => x.key !== l.key).map((x) => x.key);

@@ -1156,4 +1156,6 @@ Série de retouches demandée par James (fil 3 sur 3 de la liste du 27/11, aprè
 
 **Filtres.** Le bouton de la barre du haut s'appelle « Filtres » (infobulle, titre du panneau) ; la phrase d'aide passe dans l'infobulle « ? » et « Tout compter » en haut du panneau, visible seulement quand un filtre agit.
 
+**Retour de James (même jour).** Les segments se remplissent : le texte et le rectangle du survol occupent toute la hauteur du sélecteur (le `align-self: end` de tous les boutons les empêchait de s'étirer). Panneau Filtres refait : un bloc par compte (nom, « Retirer le compte », lignes en pastilles cochées). Carrés de couleur des infobulles de graphiques espacés (`boxPadding`, `bodySpacing`).
+
 **Non vérifié.** Mac et Windows (WebKit, WebView2) : essais seulement dans Chromium.

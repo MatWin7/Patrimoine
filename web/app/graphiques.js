@@ -105,6 +105,9 @@ function chartTheme() {
   Chart.defaults.plugins.legend.labels.boxWidth = 8;
   Chart.defaults.plugins.tooltip.padding = 10;
   Chart.defaults.plugins.tooltip.cornerRadius = 8;
+  // Carrés de couleur des lignes d'une infobulle : un vide entre eux, ils ne se touchent plus (D-153).
+  Chart.defaults.plugins.tooltip.boxPadding = 4;
+  Chart.defaults.plugins.tooltip.bodySpacing = 6;
   Chart.defaults.plugins.tooltip.multiKeyBackground = "transparent";
   Chart.defaults.plugins.tooltip.callbacks.labelColor = tooltipSwatch;
 }

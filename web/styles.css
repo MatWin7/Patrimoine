@@ -367,10 +367,11 @@ button.link { border: none; background: none; box-shadow: none; color: var(--ko)
 /* Section Performance */
 .perf-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3) var(--s-4); margin-bottom: var(--s-4); }
 /* Sélecteur à segments : un rail gris, le choix actif en pastille foncée (claire en thème sombre), comme l'onglet ouvert. */
-.segmented { display: inline-flex; align-items: stretch; gap: 2px; background: var(--surface-2); border-radius: var(--radius); padding: var(--s-1); }
+.segmented { display: inline-flex; align-items: stretch; gap: 2px; background: var(--surface-2); border-radius: var(--radius); padding: 3px; }
 #target-level { margin-bottom: var(--s-4); }
-.segmented button { display: inline-flex; align-items: center; gap: var(--s-2); border: none; background: none; box-shadow: none; min-height: 0; padding: 0 var(--s-3); border-radius: var(--r-sm); color: var(--text-2); font-size: var(--t-sm); }
-.segmented button:hover { color: var(--text); }
+.segmented button { align-self: stretch; display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); border: none; background: none; box-shadow: none; min-height: 0; padding: 0 var(--s-3); border-radius: calc(var(--radius) - 2px); color: var(--text-2); font-size: var(--t-sm); }
+.segmented button:hover { color: var(--text); background: var(--hover); }
+.segmented button.active:hover { background: var(--inverse); color: var(--on-inverse); }
 .segmented button.active { background: var(--inverse); color: var(--on-inverse); box-shadow: var(--shadow-sm); }
 label.inline { flex-direction: row; align-items: center; gap: var(--s-2); font-size: var(--t-sm); }
 label.inline input { padding: var(--s-2) var(--s-2); }
@@ -398,8 +399,16 @@ button.chip.active { background: var(--accent); color: var(--on-accent); box-sha
 .filter-panel .card-head { margin-bottom: var(--s-1); }
 .filter-panel h2 { margin: 0; }
 .filter-panel > p { margin: 0 0 var(--s-3); }
-.filter-row { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; padding: var(--s-3) 0; border-top: 1px solid var(--border); }
-.filter-row .filter-account { font-weight: 500; margin-right: var(--s-2); }
+/* Un bloc par compte : son nom et « Retirer le compte » en haut, ses lignes en pastilles dessous (D-153). */
+.filter-row { display: flex; flex-direction: column; gap: var(--s-3); padding: var(--s-3) var(--s-4); margin-top: var(--s-3); background: var(--surface-2); border-radius: var(--r-md); }
+.filter-row-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
+.filter-row-head h3 { margin: 0; font-size: var(--t-md); font-weight: 600; }
+.filter-row-head button { font-size: var(--t-sm); color: var(--accent); }
+.filter-row.removed .filter-row-head h3 { color: var(--text-3); text-decoration: line-through; }
+.filter-panel .filter-chips button.chip.off { background: var(--surface); border-color: var(--border); }
+.filter-chips:empty { display: none; }
+.filter-chips { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.filter-panel .filter-chips button.chip.active::before { content: "✓"; margin-right: var(--s-2); }
 .filter-head-actions { display: flex; align-items: center; gap: var(--s-2); }
 .chip.off { text-decoration: line-through; opacity: 0.7; }
 #perf-card .kpis { margin-bottom: var(--s-5); grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); }
