@@ -1170,4 +1170,6 @@ Série de retouches demandée par James (fil 3 sur 3 de la liste du 27/11, aprè
 
 **Non fait.** Les consignes affichées en bandeau (tutoriel, « Complète la date… ») passent en gris neutre : `showMessage(texte, "info")`. Retours verts manquants sur les profils : avec le fil D-154. Les textes du terminal et du lancement ne changent pas.
 
-**Non vérifié.** Aucun essai à l'écran : changement de texte seulement, tests et lint passent.
+**Style des bandeaux.** Un seul style, celui de l'alerte jaune : fond de carte, barre colorée de 4 px à gauche, texte de la couleur du sens. Vert = succès, rouge = erreur, bleu (`--accent`) = consigne neutre, jaune = alerte. Captures clair et sombre regardées dans Chromium.
+
+**Non vérifié.** Mac et Windows (WebKit, WebView2) : essais seulement dans Chromium.
