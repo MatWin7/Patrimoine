@@ -105,6 +105,9 @@ function chartTheme() {
   Chart.defaults.plugins.legend.labels.boxWidth = 8;
   Chart.defaults.plugins.tooltip.padding = 10;
   Chart.defaults.plugins.tooltip.cornerRadius = 8;
+  // Carrés de couleur des lignes d'une infobulle : un vide entre eux, ils ne se touchent plus (D-153).
+  Chart.defaults.plugins.tooltip.boxPadding = 4;
+  Chart.defaults.plugins.tooltip.bodySpacing = 6;
   Chart.defaults.plugins.tooltip.multiKeyBackground = "transparent";
   Chart.defaults.plugins.tooltip.callbacks.labelColor = tooltipSwatch;
 }
@@ -275,6 +278,7 @@ function gainsConfig(lines, horizontal = false, onPick = null) {
       plugins: {
         legend: { display: false },
         tooltip: {
+          displayColors: false, // le vert ou le rouge de la barre dit déjà gain ou perte (D-153)
           callbacks: {
             label: (ctx) => {
               const p = lines[ctx.dataIndex];
@@ -513,9 +517,9 @@ function drawHistory(points) {
         {
           label: "Argent net placé", // achats moins ventes, cadeaux exclus (D-110)
           data: points.map((p) => Number(p.invested)),
-          borderColor: css("--series-2"), // orange : tranche nettement sur le bleu de la valeur
-          backgroundColor: css("--series-2"),
-          borderDash: [6, 4],
+          borderColor: css("--series-7"), // violet : ni le bleu de la valeur, ni le rouge de l'inflation (D-153)
+          backgroundColor: css("--series-7"),
+          borderDash: [8, 4],
           stepped: true, // ne bouge qu'aux achats et ventes
         },
         // Pouvoir d'achat de l'argent placé : il baisse quand les prix montent (D-045, D-110).

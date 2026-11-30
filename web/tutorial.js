@@ -355,14 +355,55 @@
     });
   }
 
+  // Proposition de la démo (D-153) : à la fin du tutoriel comme quand on le passe, tant que le
+  // profil est vide et qu'aucun profil Démo n'existe, pour avoir de quoi parcourir l'app.
+  async function demoWanted() {
+    if (inDemo() || !isEmpty()) return false;
+    try {
+      const res = await api("/api/profiles");
+      return !(res.profiles ?? []).some((p) => p.demo);
+    } catch {
+      return false;
+    }
+  }
+
+  function showDemoOffer() {
+    const error = el("p", { className: "error", hidden: true });
+    const create = el("button", { type: "button", className: "primary", textContent: "Créer le profil Démo" });
+    create.addEventListener("click", async () => {
+      create.disabled = true;
+      try {
+        const created = await api("/api/profiles/demo", { method: "POST" });
+        await api(`/api/profiles/${encodeURIComponent(created.id)}/open`, { method: "POST", body: "{}" });
+        location.reload();
+      } catch (err) {
+        create.disabled = false;
+        error.textContent = frenchError(err.message);
+        error.hidden = false;
+      }
+    });
+    const later = el("button", { type: "button", textContent: "Plus tard" });
+    later.addEventListener("click", () => dialog.close());
+    $("tutorial-title").textContent = "Parcourir avec des données fictives ?";
+    $("tutorial-text").replaceChildren("Le profil Démo remplit l'app d'exemples pour la découvrir.", " ", tip("Il reste à côté de ton profil, sans le toucher. Tu peux le supprimer à tout moment depuis Réglages, carte « Profils »."));
+    $("tutorial-step").replaceChildren();
+    $("tutorial-content").replaceChildren(error, el("div", { className: "form-actions tutorial-actions" }, later, create));
+  }
+
+  // Ferme le tutoriel, ou propose la démo si elle a du sens.
+  async function closeOrOfferDemo() {
+    if (await demoWanted()) showDemoOffer();
+    else dialog.close();
+  }
+
   async function finish() {
     try {
       await markDone();
     } catch (err) {
       showMessage(err.message, true);
     }
-    dialog.close();
     location.hash = "#apercu";
+    await closeOrOfferDemo();
   }
 
   function show(i) {
@@ -382,7 +423,8 @@
     const skip = el("button", { type: "button", textContent: i === STEPS.length - 1 ? "Fermer" : "Passer le tutoriel" });
     skip.addEventListener("click", async () => {
       if (i < STEPS.length - 1) await markDone().catch((err) => showMessage(err.message, true));
-      dialog.close();
+      if (i < STEPS.length - 1) await closeOrOfferDemo();
+      else dialog.close();
     });
     footer.append(skip);
     if (i > 0) {
