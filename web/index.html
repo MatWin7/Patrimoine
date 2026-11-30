@@ -73,7 +73,7 @@
       <div class="topbar-actions">
         <!-- Lignes prises en compte (D-069, D-094) : bouton sur les onglets qui suivent le filtre,
              le choix s'ouvre en panneau par-dessus la page, sans la décaler. -->
-        <button id="filter-toggle" type="button" class="icon-button filter-toggle" popovertarget="filter-panel" aria-label="Lignes prises en compte" hidden><svg class="ic" aria-hidden="true"><use href="#i-list-filter"/></svg></button>
+        <button id="filter-toggle" type="button" class="icon-button filter-toggle" popovertarget="filter-panel" title="Filtres" aria-label="Filtres" hidden><svg class="ic" aria-hidden="true"><use href="#i-list-filter"/></svg></button>
         <button id="refresh-prices" type="button" class="icon-button" title="Actualiser les cours" aria-label="Actualiser les cours"><svg class="ic" aria-hidden="true"><use href="#i-refresh-cw"/></svg></button>
         <a id="settings-link" class="icon-button" href="#reglages" data-tab="reglages" title="Réglages" aria-label="Réglages"><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg></a>
         <button id="profile-toggle" type="button" class="profile-toggle" popovertarget="profile-panel" hidden><span class="avatar" id="profile-avatar" aria-hidden="true"></span><span id="profile-name"></span></button>
@@ -83,10 +83,12 @@
   <h1 class="current-page" id="current-page"></h1>
   <div id="filter-panel" class="filter-panel" popover aria-labelledby="filter-panel-title">
     <div class="card-head">
-      <h2 id="filter-panel-title">Lignes prises en compte <button type="button" class="tip" data-tip="Un compte se retire en entier, espèces comprises ; une ligne, de ce compte seulement. Suivi par Vue d'ensemble, Performance, Visualisations et Projection ; Positions, Revenus, Allocation cible et Fiscalité restent complets." aria-label="Plus d'infos">?</button></h2>
-      <button type="button" class="icon" popovertarget="filter-panel" popovertargetaction="hide" aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+      <h2 id="filter-panel-title">Filtres <button type="button" class="tip" data-tip="Clique sur un compte ou une ligne pour la retirer du calcul : un compte se retire en entier, espèces comprises ; une ligne, de ce compte seulement. Suivi par Vue d'ensemble, Performance, Visualisations et Projection ; Positions, Revenus, Allocation cible et Fiscalité restent complets." aria-label="Plus d'infos">?</button></h2>
+      <div class="filter-head-actions">
+        <button type="button" id="filter-reset" class="secondary" hidden>Tout compter</button>
+        <button type="button" class="icon" popovertarget="filter-panel" popovertargetaction="hide" aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+      </div>
     </div>
-    <p class="muted small">Clique sur un compte ou une ligne pour le retirer.</p>
     <div id="line-filter"></div>
   </div>
 

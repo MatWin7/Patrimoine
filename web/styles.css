@@ -176,9 +176,12 @@ h1 { font-size: var(--t-2xl); font-weight: 600; letter-spacing: -0.02em; margin:
 }
 .icon-button:hover { color: var(--text); background: var(--hover); }
 a.icon-button.active { color: var(--on-inverse); background: var(--inverse); }
-.icon-button:disabled .ic { animation: spin 0.9s linear infinite; }
+/* Actualisation en cours : l'icône tourne sur tous les systèmes (D-153). Le mouvement est gardé même
+   si le système réduit les animations (Windows les coupe souvent) : c'est le seul signe que ça travaille,
+   il est seulement plus lent. */
+.icon-button:disabled .ic, .icon-button[aria-busy="true"] .ic { animation: spin 0.9s linear infinite; transform-origin: 50% 50%; transform-box: fill-box; }
 @keyframes spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .icon-button:disabled .ic { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .icon-button:disabled .ic, .icon-button[aria-busy="true"] .ic { animation-duration: 2.4s; } }
 /* État du serveur : un point rouge à côté du nom, visible seulement en cas de problème. */
 .status-dot { width: 10px; height: 10px; flex: none; border-radius: 50%; background: var(--text-3); }
 .status-dot.ok { background: var(--ok); }
@@ -276,6 +279,13 @@ label:not(.check, .inline, .crop-zoom) > :is(input:not([type="checkbox"], [type=
 label:not(.check, .inline, .crop-zoom) > :is(select, input:not([type="checkbox"], [type="radio"], [type="color"], [type="range"], [type="file"])) {
   box-sizing: border-box; height: var(--field-h);
 }
+/* Même hauteur partout (D-153), sur tous les systèmes : toute liste hors tableau, les champs en ligne des
+   barres d'outils et les sélecteurs à segments (Jour/Semaine..., périodes) valent un champ de saisie.
+   Une hauteur fixée, pas un minimum : sur Mac, une liste ignore sinon le remplissage. */
+select:not(td select, th select), .segmented,
+label.inline > input:not([type="checkbox"], [type="radio"], [type="color"], [type="range"], [type="file"]) {
+  box-sizing: border-box; height: var(--field-h);
+}
 input, select, textarea {
   font: inherit; font-size: var(--t-md); color: var(--text);
   background: var(--field); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--s-2) var(--s-3);
@@ -357,9 +367,9 @@ button.link { border: none; background: none; box-shadow: none; color: var(--ko)
 /* Section Performance */
 .perf-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3) var(--s-4); margin-bottom: var(--s-4); }
 /* Sélecteur à segments : un rail gris, le choix actif en pastille foncée (claire en thème sombre), comme l'onglet ouvert. */
-.segmented { display: inline-flex; gap: 2px; background: var(--surface-2); border-radius: var(--radius); padding: var(--s-1); }
+.segmented { display: inline-flex; align-items: stretch; gap: 2px; background: var(--surface-2); border-radius: var(--radius); padding: var(--s-1); }
 #target-level { margin-bottom: var(--s-4); }
-.segmented button { display: inline-flex; align-items: center; gap: var(--s-2); border: none; background: none; box-shadow: none; min-height: 28px; padding: 0 var(--s-3); border-radius: var(--r-sm); color: var(--text-2); font-size: var(--t-sm); }
+.segmented button { display: inline-flex; align-items: center; gap: var(--s-2); border: none; background: none; box-shadow: none; min-height: 0; padding: 0 var(--s-3); border-radius: var(--r-sm); color: var(--text-2); font-size: var(--t-sm); }
 .segmented button:hover { color: var(--text); }
 .segmented button.active { background: var(--inverse); color: var(--on-inverse); box-shadow: var(--shadow-sm); }
 label.inline { flex-direction: row; align-items: center; gap: var(--s-2); font-size: var(--t-sm); }
@@ -388,9 +398,9 @@ button.chip.active { background: var(--accent); color: var(--on-accent); box-sha
 .filter-panel .card-head { margin-bottom: var(--s-1); }
 .filter-panel h2 { margin: 0; }
 .filter-panel > p { margin: 0 0 var(--s-3); }
-.filter-row { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; padding: var(--s-2) 0; border-top: 1px solid var(--border); }
+.filter-row { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; padding: var(--s-3) 0; border-top: 1px solid var(--border); }
 .filter-row .filter-account { font-weight: 500; margin-right: var(--s-2); }
-.filter-panel .filter-reset { margin-top: var(--s-2); }
+.filter-head-actions { display: flex; align-items: center; gap: var(--s-2); }
 .chip.off { text-decoration: line-through; opacity: 0.7; }
 #perf-card .kpis { margin-bottom: var(--s-5); grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); }
 #perf-card .perf-chart-head { margin-top: var(--s-5); }
@@ -480,7 +490,7 @@ button.icon:hover { color: var(--text); background: var(--hover); }
 /* Croix et double flèche dessinées en SVG (D-150) : le caractère « ⤢ » ou « ✕ » vient d'une police de
    secours, minuscule sur Mac. Au clavier, le repère est un fond (comme au survol), pas un contour bleu. */
 button.icon { display: inline-flex; align-items: center; justify-content: center; }
-button.icon .ic { width: 22px; height: 22px; }
+button.icon .ic { width: 18px; height: 18px; }
 button.icon:focus-visible { outline: none; color: var(--text); background: var(--hover); }
 
 /* Fenêtre « agrandir » (élément <dialog> natif) */

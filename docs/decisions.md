@@ -1143,3 +1143,17 @@ Série de retouches demandée par James (fil 3 sur 3 de la liste du 27/11, aprè
 **Écartés.** Notarisation (99 $ par an, aucune dépense) ; certificat auto-signé stable (inutile ici, à revoir si le cas revient) ; mise à jour par la corbeille (ne suffisait pas).
 
 **Non vérifié.** Un seul essai de remplacement ; une vraie montée de version (0.1.0 vers 0.2.0) le confirmera. Idée notée, hors de cette décision : copie des sauvegardes dans un dossier visible par défaut sur Mac (BACKUP_COPY_DIR, D-114).
+
+## D-153 · 2026-11-30 · Retouches de l'interface du 30/11 : démo proposée, courbes, hauteur commune, Filtres
+
+**Démo au premier lancement.** Quand le tutoriel est passé (« Passer le tutoriel ») ou terminé (« Terminer »), et seulement si le profil est vide et qu'aucun profil Démo n'existe, la même fenêtre propose « Créer le profil Démo » ou « Plus tard ». Le profil Démo reste à côté du vrai profil, sans le toucher.
+
+**Courbes de Vue d'ensemble.** « Argent net placé » passe de l'orange au violet (`--series-7`), car l'orange et le rouge de « Placé moins l'inflation » se confondaient ; le rouge reste (il montre une perte). Le carré de couleur de l'infobulle de Plus/moins-values est retiré : la barre verte ou rouge dit déjà gain ou perte.
+
+**Hauteur commune.** Toute liste hors tableau, les champs en ligne des barres d'outils et les sélecteurs à segments (Jour/Semaine…, périodes) ont la hauteur `--field-h`, une hauteur fixe (pas un minimum) pour que Mac (WebKit) ne l'ignore pas. Une seule règle, valable sur tous les systèmes. Les doubles flèches et croix passent de 22 à 18 px.
+
+**Actualiser les cours.** L'icône tourne pendant l'actualisation même quand le système réduit les animations (Windows les coupe souvent : le tour s'arrêtait là), plus lentement dans ce cas.
+
+**Filtres.** Le bouton de la barre du haut s'appelle « Filtres » (infobulle, titre du panneau) ; la phrase d'aide passe dans l'infobulle « ? » et « Tout compter » en haut du panneau, visible seulement quand un filtre agit.
+
+**Non vérifié.** Mac et Windows (WebKit, WebView2) : essais seulement dans Chromium.

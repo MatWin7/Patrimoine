@@ -130,20 +130,21 @@ function renderLineFilter() {
     }
     return row;
   });
-  const reset = chip("Tout compter", !filterActive(), () => setFilter({ accounts: [], lines: [] }), "Remettre toutes les lignes");
-  reset.classList.remove("off");
-  reset.classList.add("filter-reset");
-  $("line-filter").replaceChildren(...rows, reset);
+  // « Tout compter » dans l'en-tête du panneau, visible seulement quand un filtre agit.
+  const reset = $("filter-reset");
+  reset.hidden = !filterActive();
+  reset.onclick = () => setFilter({ accounts: [], lines: [] });
+  $("line-filter").replaceChildren(...rows);
 }
 
-// Bouton « Lignes » de la barre du haut : remplace le bandeau de chaque onglet (D-094). En
+// Bouton « Filtres » de la barre du haut : remplace le bandeau de chaque onglet (D-094). En
 // accent quand des lignes sont retirées, le détail dans son infobulle native.
 function renderFilterButton() {
   const button = $("filter-toggle");
   button.hidden = !filterUseful || !FILTERED_PAGES.has(currentPage);
   button.classList.toggle("active", filterActive());
   // Icône seule : le détail est dans l'infobulle, l'icône en accent montre que le filtre agit.
-  button.title = filterActive() ? `Calcul sans : ${filterSummary()}` : "Choisir les lignes comptées";
+  button.title = filterActive() ? `Calcul sans : ${filterSummary()}` : "Filtres";
 }
 
 function changePerf(update) {
