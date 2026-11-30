@@ -111,7 +111,7 @@ def reorder_debts(body: OrderIn) -> None:
 def update_debt(debt_id: int, body: DebtIn) -> dict:
     with db.connection() as conn:
         if repository.update_debt(conn, debt_id, _debt_values(body)) is None:
-            raise HTTPException(status_code=404, detail="Dette inconnue.")
+            raise HTTPException(status_code=404, detail="Dette introuvable. Recharge la page.")
     return {"id": debt_id}
 
 
@@ -120,7 +120,7 @@ def delete_debt(debt_id: int) -> None:
     """Supprime la dette et ses capitaux saisis, sauvegarde de la base juste avant (D-074)."""
     with db.connection() as conn:
         if repository.get_debt(conn, debt_id) is None:
-            raise HTTPException(status_code=404, detail="Dette inconnue.")
+            raise HTTPException(status_code=404, detail="Dette introuvable. Recharge la page.")
     backup_before_delete()
     with db.connection() as conn:
         repository.delete_debt(conn, debt_id)
@@ -132,7 +132,7 @@ def save_debt_balance(debt_id: int, body: DebtBalanceIn) -> None:
     with db.connection() as conn:
         debt = repository.get_debt(conn, debt_id)
         if debt is None:
-            raise HTTPException(status_code=404, detail="Dette inconnue.")
+            raise HTTPException(status_code=404, detail="Dette introuvable. Recharge la page.")
         if body.balance_date < debt.start_date:
             raise HTTPException(status_code=422, detail="Date antérieure au début du prêt.")
         repository.save_debt_balance(conn, debt_id, body.balance_date, body.balance)
@@ -142,4 +142,6 @@ def save_debt_balance(debt_id: int, body: DebtBalanceIn) -> None:
 def delete_debt_balance(debt_id: int, balance_date: date) -> None:
     with db.connection() as conn:
         if not repository.delete_debt_balance(conn, debt_id, balance_date):
-            raise HTTPException(status_code=404, detail="Capital saisi inconnu.")
+            raise HTTPException(
+                status_code=404, detail="Capital saisi introuvable. Recharge la page."
+            )

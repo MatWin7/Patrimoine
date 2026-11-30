@@ -28,7 +28,9 @@ def create_benchmark(body: BenchmarkIn) -> dict:
 def update_benchmark(benchmark_id: int, body: BenchmarkIn) -> dict:
     with db.connection() as conn:
         if repository.get_benchmark(conn, benchmark_id) is None:
-            raise HTTPException(status_code=404, detail="Entrée inconnue.")
+            raise HTTPException(
+                status_code=404, detail="Cet élément n'existe plus. Recharge la page."
+            )
         return repository.update_benchmark(
             conn, benchmark_id, body.kind, body.label, body.grp, body.ticker, body.rate
         )
@@ -39,7 +41,9 @@ def move_benchmark(benchmark_id: int, step: Annotated[int, Query(ge=-1, le=1)]) 
     """Monte (step=-1) ou descend (step=1) une entrée d'un cran."""
     with db.connection() as conn:
         if repository.get_benchmark(conn, benchmark_id) is None:
-            raise HTTPException(status_code=404, detail="Entrée inconnue.")
+            raise HTTPException(
+                status_code=404, detail="Cet élément n'existe plus. Recharge la page."
+            )
         repository.move_benchmark(conn, benchmark_id, step)
 
 
@@ -47,4 +51,6 @@ def move_benchmark(benchmark_id: int, step: Annotated[int, Query(ge=-1, le=1)]) 
 def delete_benchmark(benchmark_id: int) -> None:
     with db.connection() as conn:
         if not repository.delete_benchmark(conn, benchmark_id):
-            raise HTTPException(status_code=404, detail="Entrée inconnue.")
+            raise HTTPException(
+                status_code=404, detail="Cet élément n'existe plus. Recharge la page."
+            )

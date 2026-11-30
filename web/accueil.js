@@ -60,7 +60,7 @@
     if (window.patrimoineProfile) headers["X-Profile-Id"] = window.patrimoineProfile.id;
     const res = await fetch(path, { ...options, headers });
     if (res.ok) return res.json();
-    let detail = "Action impossible pour l'instant.";
+    let detail = "Action impossible pour l'instant. Réessaie dans un moment.";
     try {
       const data = await res.json();
       if (typeof data.detail === "string") detail = data.detail;
@@ -96,7 +96,7 @@
   // trop. Redessiner dans un canvas ne garde que les pixels.
   async function reduce(file) {
     if (!/^image\/(jpeg|png|webp)$/.test(file.type)) throw new Error("Image refusée : JPEG, PNG ou WebP.");
-    if (file.size > MAX_SOURCE_BYTES) throw new Error("Image trop lourde : 40 Mo au plus.");
+    if (file.size > MAX_SOURCE_BYTES) throw new Error("Image trop lourde (40 Mo au plus).");
     const img = await loadImage(file);
     if (!img.naturalWidth || !img.naturalHeight) throw new Error("Image illisible.");
     const scale = Math.min(1, MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight));

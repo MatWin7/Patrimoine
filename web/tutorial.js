@@ -351,7 +351,7 @@
         cardId = "card-operation";
       }
       $(cardId)?.scrollIntoView({ behavior: "smooth", block: "start" });
-      showMessage(hint);
+      showMessage(hint, "info");
     });
   }
 

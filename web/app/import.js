@@ -193,7 +193,7 @@ async function previewImport() {
   try {
     await runPreview(run);
   } catch (err) {
-    if (run === previewRun) $("import-summary").textContent = "Aperçu impossible pour l'instant : corrige ou réessaie.";
+    if (run === previewRun) $("import-summary").textContent = "Aperçu impossible. Vérifie le fichier ou réessaie.";
     throw err;
   } finally {
     if (run === previewRun) {

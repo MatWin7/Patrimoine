@@ -114,7 +114,7 @@ def test_valeur_refusee(client):
     fe = actif(client, "Fonds euros fictif", "fonds_euros")
     etf = actif(client, "ETF fictif", "etf", ticker="FAKE.PA")
     res = valeur(client, fe, "2025-01-01", "100")
-    assert res.status_code == 422 and "Aucune part" in res.json()["detail"]
+    assert res.status_code == 422 and "Tu ne détenais pas" in res.json()["detail"]
     assert valeur(client, etf, "2025-01-01", "100").status_code == 422
     futur = date.today().replace(year=date.today().year + 1).isoformat()
     assert valeur(client, fe, futur, "1").status_code == 422

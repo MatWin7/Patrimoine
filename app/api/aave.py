@@ -43,7 +43,10 @@ def aave_chains(client: HttpClient) -> list[dict]:
     try:
         rows = defi_sync.chains(client, date.today())
     except providers.ProviderError as err:
-        raise HTTPException(status_code=502, detail=f"Aave injoignable : {err}") from err
+        raise HTTPException(
+            status_code=502,
+            detail="Impossible de joindre Aave pour l'instant. Réessaie dans un moment.",
+        ) from err
     return [{"chain_id": c, "name": n} for c, n in rows]
 
 
@@ -53,7 +56,10 @@ def aave_reserves(client: HttpClient, chain_id: Annotated[int, Query(gt=0)]) -> 
     try:
         rows = defi_sync.reserves(client, chain_id, date.today())
     except providers.ProviderError as err:
-        raise HTTPException(status_code=502, detail=f"Aave injoignable : {err}") from err
+        raise HTTPException(
+            status_code=502,
+            detail="Impossible de joindre Aave pour l'instant. Réessaie dans un moment.",
+        ) from err
     return [
         r
         | {
@@ -171,9 +177,14 @@ def create_aave_line(body: DefiLineIn, client: HttpClient) -> list[dict]:
         )
         chain = dict(defi_sync.chains(client, date.today())).get(body.chain_id, str(body.chain_id))
     except providers.ProviderError as err:
-        raise HTTPException(status_code=502, detail=f"Aave injoignable : {err}") from err
+        raise HTTPException(
+            status_code=502,
+            detail="Impossible de joindre Aave pour l'instant. Réessaie dans un moment.",
+        ) from err
     except StopIteration as err:
-        raise HTTPException(status_code=422, detail="Marché ou jeton inconnu chez Aave.") from err
+        raise HTTPException(
+            status_code=422, detail="Ce marché ou ce jeton n'existe pas chez Aave."
+        ) from err
     with db.connection() as conn:
         if body.account_id is None:
             name = f"Aave {chain}"
@@ -186,7 +197,9 @@ def create_aave_line(body: DefiLineIn, client: HttpClient) -> list[dict]:
         account = repository.get_account(conn, body.account_id)
         asset = repository.get_asset(conn, body.asset_id)
         if account is None or asset is None:
-            raise HTTPException(status_code=404, detail="Compte ou actif inconnu.")
+            raise HTTPException(
+                status_code=404, detail="Compte ou actif introuvable. Recharge la page."
+            )
         if asset.asset_class != "crypto":
             raise HTTPException(status_code=422, detail="Seul un actif crypto peut être suivi.")
         try:
@@ -260,7 +273,7 @@ def _defi_move(
     price = body.unit_price or _token_price(conn, asset, body.op_date, client)
     other = body.other_account_id
     if other is not None and repository.get_account(conn, other) is None:
-        raise HTTPException(status_code=404, detail="Compte inconnu.")
+        raise HTTPException(status_code=404, detail="Compte introuvable. Recharge la page.")
     if other == account_id:
         raise HTTPException(status_code=422, detail="Choisis un autre compte que celui d'Aave.")
     common = {"asset_id": asset_id, "op_date": body.op_date, "quantity": body.quantity}
@@ -296,7 +309,9 @@ def move_aave_line(line_id: int, body: DefiMoveIn, client: HttpClient) -> list[d
         with db.connection() as conn:
             line = defi_sync.get_line(conn, line_id)
             if line is None:
-                raise HTTPException(status_code=404, detail="Ligne suivie inconnue.")
+                raise HTTPException(
+                    status_code=404, detail="Cette ligne n'est plus suivie. Recharge la page."
+                )
             _defi_move(conn, line.account_id, line.asset_id, body, client)
             conn.commit()
             out = _defi_lines_out(conn, update_defi(conn, client))
@@ -310,7 +325,9 @@ def delete_aave_line(line_id: int) -> None:
     """Arrête le suivi : les intérêts estimés de la ligne sont retirés (sauvegarde avant)."""
     with db.connection() as conn:
         if defi_sync.get_line(conn, line_id) is None:
-            raise HTTPException(status_code=404, detail="Ligne suivie inconnue.")
+            raise HTTPException(
+                status_code=404, detail="Cette ligne n'est plus suivie. Recharge la page."
+            )
     backup_before_delete()
     try:
         with db.connection() as conn:
@@ -325,11 +342,13 @@ def check_aave_line(line_id: int, body: DefiCheckIn) -> dict:
     """Solde lu dans Aave : renvoie l'écart avec l'estimation, puis recale les intérêts."""
     today = date.today()
     if body.check_date > today:
-        raise HTTPException(status_code=422, detail="Date future.")
+        raise HTTPException(status_code=422, detail="La date ne peut pas être dans le futur.")
     with db.connection() as conn:
         line = defi_sync.get_line(conn, line_id)
         if line is None:
-            raise HTTPException(status_code=404, detail="Ligne suivie inconnue.")
+            raise HTTPException(
+                status_code=404, detail="Cette ligne n'est plus suivie. Recharge la page."
+            )
         before = defi_sync.estimate_line(
             conn, line, repository.list_operations(conn), body.check_date
         )
@@ -349,7 +368,9 @@ def check_aave_line(line_id: int, body: DefiCheckIn) -> dict:
 def delete_aave_check(line_id: int, check_date: date) -> None:
     with db.connection() as conn:
         if not defi_sync.delete_check(conn, line_id, check_date):
-            raise HTTPException(status_code=404, detail="Solde vérifié inconnu.")
+            raise HTTPException(
+                status_code=404, detail="Solde vérifié introuvable. Recharge la page."
+            )
         conn.commit()
         defi_sync.safe_sync(conn, date.today())
 
@@ -492,11 +513,18 @@ def create_aave_borrow(body: DefiBorrowIn, client: HttpClient) -> dict:
         )
         chain = dict(defi_sync.chains(client, date.today())).get(body.chain_id, str(body.chain_id))
     except providers.ProviderError as err:
-        raise HTTPException(status_code=502, detail=f"Aave injoignable : {err}") from err
+        raise HTTPException(
+            status_code=502,
+            detail="Impossible de joindre Aave pour l'instant. Réessaie dans un moment.",
+        ) from err
     except StopIteration as err:
-        raise HTTPException(status_code=422, detail="Marché ou jeton inconnu chez Aave.") from err
+        raise HTTPException(
+            status_code=422, detail="Ce marché ou ce jeton n'existe pas chez Aave."
+        ) from err
     if not reserve["borrowable"]:
-        raise HTTPException(status_code=422, detail="Ce jeton ne s'emprunte pas sur ce marché.")
+        raise HTTPException(
+            status_code=422, detail="Ce jeton ne peut pas être emprunté sur ce marché."
+        )
     with db.connection() as conn:
         asset = repository.get_asset(conn, body.asset_id)
         if asset is None or asset.asset_class != "crypto":
@@ -518,7 +546,7 @@ def move_aave_borrow(borrow_id: int, body: DefiBorrowMoveIn) -> dict:
     with db.connection() as conn:
         borrow = defi_sync.get_borrow(conn, borrow_id)
         if borrow is None:
-            raise HTTPException(status_code=404, detail="Emprunt inconnu.")
+            raise HTTPException(status_code=404, detail="Emprunt introuvable. Recharge la page.")
         quantity = body.quantity if body.direction == "emprunt" else -body.quantity
         if quantity < 0:
             est = defi_sync.estimate_borrow(conn, borrow, body.op_date)
@@ -526,7 +554,7 @@ def move_aave_borrow(borrow_id: int, body: DefiBorrowMoveIn) -> dict:
             if body.quantity > owed * Decimal("1.001"):  # marge : estimation au jour près
                 raise HTTPException(
                     status_code=422,
-                    detail=f"Remboursement supérieur à la dette estimée ({quantity_text(owed)}).",
+                    detail=f"Tu rembourses plus que la dette estimée ({quantity_text(owed)}).",
                 )
         defi_sync.add_borrow_flow(conn, borrow_id, body.op_date, quantity)
         conn.commit()
@@ -538,11 +566,11 @@ def move_aave_borrow(borrow_id: int, body: DefiBorrowMoveIn) -> dict:
 def check_aave_borrow(borrow_id: int, body: DefiCheckIn) -> dict:
     """Dette lue dans Aave : renvoie l'écart avec l'estimation, qui repart de ce chiffre."""
     if body.check_date > date.today():
-        raise HTTPException(status_code=422, detail="Date future.")
+        raise HTTPException(status_code=422, detail="La date ne peut pas être dans le futur.")
     with db.connection() as conn:
         borrow = defi_sync.get_borrow(conn, borrow_id)
         if borrow is None:
-            raise HTTPException(status_code=404, detail="Emprunt inconnu.")
+            raise HTTPException(status_code=404, detail="Emprunt introuvable. Recharge la page.")
         before = defi_sync.estimate_borrow(conn, borrow, body.check_date)
         defi_sync.save_borrow_check(conn, borrow_id, body.check_date, body.quantity)
         conn.commit()
@@ -559,7 +587,9 @@ def check_aave_borrow(borrow_id: int, body: DefiCheckIn) -> dict:
 def delete_aave_borrow_check(borrow_id: int, check_date: date) -> None:
     with db.connection() as conn:
         if not defi_sync.delete_borrow_check(conn, borrow_id, check_date):
-            raise HTTPException(status_code=404, detail="Dette vérifiée inconnue.")
+            raise HTTPException(
+                status_code=404, detail="Dette vérifiée introuvable. Recharge la page."
+            )
 
 
 @router.delete("/api/aave/borrows/{borrow_id}", status_code=204)
@@ -567,7 +597,7 @@ def delete_aave_borrow(borrow_id: int) -> None:
     """Arrête le suivi de l'emprunt, sauvegarde de la base juste avant (D-074)."""
     with db.connection() as conn:
         if defi_sync.get_borrow(conn, borrow_id) is None:
-            raise HTTPException(status_code=404, detail="Emprunt inconnu.")
+            raise HTTPException(status_code=404, detail="Emprunt introuvable. Recharge la page.")
     backup_before_delete()
     with db.connection() as conn:
         defi_sync.delete_borrow(conn, borrow_id)

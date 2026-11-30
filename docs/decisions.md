@@ -1159,3 +1159,17 @@ Série de retouches demandée par James (fil 3 sur 3 de la liste du 27/11, aprè
 **Retour de James (même jour).** Les segments se remplissent : le texte et le rectangle du survol occupent toute la hauteur du sélecteur (le `align-self: end` de tous les boutons les empêchait de s'étirer). Panneau Filtres refait : un bloc par compte (nom, « Retirer le compte », lignes en pastilles cochées). Carrés de couleur des infobulles de graphiques espacés (`boxPadding`, `bodySpacing`).
 
 **Non vérifié.** Mac et Windows (WebKit, WebView2) : essais seulement dans Chromium.
+
+## D-157 · 2026-11-30 · Messages de l'app : une seule voix, en français simple
+
+**Règles.** Tutoiement partout, jamais d'infinitif (« Réessaie », « Recharge »). Chaque erreur dit quoi faire. Plus de texte technique brut après les deux-points (message SQLite, `{err}` d'une source de prix) : le détail reste dans le diagnostic. Phrase complète, majuscule et point final. « introuvable » pour un élément qui n'existe plus, au lieu de « inconnu ».
+
+**Appliqué à** : refus du serveur (profil, nom de site, autre origine), profils (code, restauration, photo), page de démarrage, dossier de copie, Aave, comptes, actifs, listes, import (motifs de l'aperçu en majuscule), valeurs saisies, messages verts d'écart Aave.
+
+**Pourquoi.** James a relu la liste complète des messages : certains mêlaient infinitif et tutoiement, d'autres montraient du jargon (« code SQL », « BCE nécessaire »).
+
+**Non fait.** Les consignes affichées en bandeau (tutoriel, « Complète la date… ») passent en gris neutre : `showMessage(texte, "info")`. Retours verts manquants sur les profils : avec le fil D-154. Les textes du terminal et du lancement ne changent pas.
+
+**Style des bandeaux.** Un seul style, celui de l'alerte jaune : fond de carte, barre colorée de 4 px à gauche, texte de la couleur du sens. Vert = succès, rouge = erreur, bleu (`--accent`) = consigne neutre, jaune = alerte. Captures clair et sombre regardées dans Chromium.
+
+**Non vérifié.** Mac et Windows (WebKit, WebView2) : essais seulement dans Chromium.

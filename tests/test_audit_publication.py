@@ -139,9 +139,9 @@ def test_arrondi_d_un_total_de_plus_de_26_chiffres():
 def test_import_bornes_des_nombres_et_des_dates():
     assert parse_decimal("1 234,56 €") == D("1234.56")
     assert parse_date("02/01/2025") == date(2025, 1, 2)
-    with pytest.raises(ValueError, match="hors bornes"):
+    with pytest.raises(ValueError, match="trop grand"):
         parse_decimal("1E+40")
-    with pytest.raises(ValueError, match="date illisible"):
+    with pytest.raises(ValueError, match="Date illisible"):
         parse_date("0202-01-02")
 
 

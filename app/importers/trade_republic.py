@@ -126,11 +126,11 @@ def _trade(number: int, row: dict[str, str], op_type: str) -> CsvLine:
     if line.asset is None:
         raise ValueError("ISIN manquant")
     if not quantity:
-        raise ValueError("quantité manquante ou nulle")
+        raise ValueError("Quantité manquante ou à zéro")
     if price is None:
         amount = _num(row, "amount")
         if not amount:
-            raise ValueError("prix manquant")
+            raise ValueError("Prix manquant")
         price = abs(amount) / abs(quantity)
     plan = op_type == "achat" and bool(PLAN_WORDS.search(_plain(row.get("description", ""))))
     return replace(
@@ -148,7 +148,7 @@ def _income(number: int, row: dict[str, str], note: str | None = None) -> CsvLin
     line = _base(number, row)
     amount = _num(row, "amount")
     if not amount:
-        raise ValueError("montant manquant ou nul")
+        raise ValueError("Montant manquant ou à zéro")
     tax = _num(row, "tax")
     withheld = -tax if tax and tax < 0 else None  # positif = remboursement, pas une retenue
     return replace(line, op_type="dividende", amount=abs(amount), note=note, tax_withheld=withheld)
@@ -158,7 +158,7 @@ def _cash(number: int, row: dict[str, str], op_type: str) -> CsvLine:
     line = _base(number, row)
     amount = _num(row, "amount")
     if not amount:
-        raise ValueError("montant manquant ou nul")
+        raise ValueError("Montant manquant ou à zéro")
     return replace(line, op_type=op_type, amount=abs(amount), asset=None, asset_name=None)
 
 
@@ -189,7 +189,7 @@ def _one(number: int, row: dict[str, str]) -> CsvLine:
         return _skip(number, "virement entre le compte espèces et le PEA (compté côté PEA)")
     if not has_asset and row["category"].upper() == "CASH":
         return _skip(number, f"opération du compte espèces ({kind})")
-    raise ValueError(f"type Trade Republic inconnu « {kind} » : à saisir à la main")
+    raise ValueError(f"Type Trade Republic inconnu : « {kind} ». Saisis cette opération à la main")
 
 
 def _grouped(rows: list[tuple[int, dict[str, str]]]) -> list[CsvLine]:
@@ -212,7 +212,7 @@ def _grouped(rows: list[tuple[int, dict[str, str]]]) -> list[CsvLine]:
             if net == 0:
                 out.append(_skip(number, "transfert interne de titres (entrée et sortie)"))
             elif net > 0:
-                message = "titres reçus sans prix : à saisir comme « Titres déjà détenus »"
+                message = "Titres reçus sans prix : saisis-les comme « Titres déjà détenus »"
                 out.append(CsvLine(number, error=message))
             else:
                 out.append(CsvLine(number, error="titres sortis du compte : à saisir à la main"))
@@ -297,7 +297,7 @@ def _rewards(lines: list[CsvLine], rewards: list[tuple[int, dict[str, str]]]) ->
         label = REWARDS[row["type"].strip().upper()]
         amount = abs(_num(row, "amount") or Decimal("0"))
         if not amount:
-            out.append(CsvLine(number, error="montant manquant ou nul"))
+            out.append(CsvLine(number, error="Montant manquant ou à zéro"))
             continue
         day, symbol, part = parse_date(row["date"]), row["symbol"].strip(), part_of(row)
         buys = [
@@ -361,7 +361,7 @@ def parse(header: list[str], data: list[list[str]], first: int = 2) -> list[CsvL
 
 def _checked(line: CsvLine) -> CsvLine:
     if line.op_date and line.op_date > date.today():
-        return CsvLine(line.line, error="date dans le futur")
+        return CsvLine(line.line, error="Date dans le futur")
     if line.op_type and line.currency and not re.fullmatch(r"[A-Z]{3}", line.currency):
         return CsvLine(line.line, error=f"devise illisible « {line.currency} »")
     return line

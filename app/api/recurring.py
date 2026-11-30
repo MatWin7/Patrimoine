@@ -77,11 +77,13 @@ def list_recurring() -> dict:
 def _save_recurring(body: RecurringIn, recurring_id: int | None = None) -> dict:
     with db.connection() as conn:
         if recurring_id is not None and repository.get_recurring(conn, recurring_id) is None:
-            raise HTTPException(status_code=404, detail="Achat programmé inconnu.")
+            raise HTTPException(
+                status_code=404, detail="Achat programmé introuvable. Recharge la page."
+            )
         if repository.get_account(conn, body.account_id) is None:
-            raise HTTPException(status_code=404, detail="Compte inconnu.")
+            raise HTTPException(status_code=404, detail="Compte introuvable. Recharge la page.")
         if repository.get_asset(conn, body.asset_id) is None:
-            raise HTTPException(status_code=404, detail="Actif inconnu.")
+            raise HTTPException(status_code=404, detail="Actif introuvable. Recharge la page.")
         r = repository.save_recurring(
             conn,
             recurring_id,
@@ -113,7 +115,9 @@ def delete_recurring(recurring_id: int) -> None:
     """Supprime le modèle ; les achats déjà validés restent des opérations ordinaires."""
     with db.connection() as conn:
         if not repository.delete_recurring(conn, recurring_id):
-            raise HTTPException(status_code=404, detail="Achat programmé inconnu.")
+            raise HTTPException(
+                status_code=404, detail="Achat programmé introuvable. Recharge la page."
+            )
 
 
 def _oldest_due(conn, recurring_id: int, due_date: date) -> dict:
@@ -121,7 +125,9 @@ def _oldest_due(conn, recurring_id: int, due_date: date) -> dict:
     l'ordre, pour qu'aucune ne soit sautée sans être vue)."""
     r = repository.get_recurring(conn, recurring_id)
     if r is None:
-        raise HTTPException(status_code=404, detail="Achat programmé inconnu.")
+        raise HTTPException(
+            status_code=404, detail="Achat programmé introuvable. Recharge la page."
+        )
     due = _pending(r, date.today())
     if not due or due[0] != due_date:
         expected = due[0].strftime("%d/%m/%Y") if due else "aucune"

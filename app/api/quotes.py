@@ -35,7 +35,10 @@ def check_quote(
         else:
             raise HTTPException(status_code=422, detail="Indique un ticker ou un id CoinGecko.")
     except providers.ProviderError as err:
-        raise HTTPException(status_code=404, detail=f"Cours introuvable : {err}") from err
+        raise HTTPException(
+            status_code=404,
+            detail="Cours introuvable pour ce ticker. Vérifie qu'il est correct (ex. CW8.PA).",
+        ) from err
     return {"price": price_text(price.price), "currency": price.currency, "source": price.source}
 
 
@@ -51,5 +54,9 @@ def find_ticker(client: HttpClient, isin: str, currency: str = "EUR") -> dict:
     try:
         quotes = tickers.search(client, isin, currency)
     except providers.ProviderError as err:
-        raise HTTPException(status_code=502, detail=f"Recherche Yahoo impossible : {err}") from err
+        raise HTTPException(
+            status_code=502,
+            detail="La recherche du ticker a échoué. "
+            "Réessaie dans un moment ou saisis-le toi-même.",
+        ) from err
     return {"source": "yahoo", "quotes": quotes}

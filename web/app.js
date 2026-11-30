@@ -51,14 +51,16 @@ const signClass = (value) => (value.startsWith("-") ? "num ko" : "num ok");
 const MESSAGE_DELAY = { error: 15000, ok: 5000 };
 let messageTimer;
 
+// `isError` : true = rouge ; "info" = gris neutre (consigne, pas un succès) ; sinon vert.
 function showMessage(text, isError = false) {
   const el = $("message");
-  el.querySelector("[data-text]").textContent = isError ? frenchError(text) : text;
-  el.className = isError ? "toast ko" : "toast ok";
+  const isInfo = isError === "info";
+  el.querySelector("[data-text]").textContent = isError === true ? frenchError(text) : text;
+  el.className = isError === true ? "toast ko" : isInfo ? "toast info" : "toast ok";
   el.hidden = false;
   syncToasts();
   clearTimeout(messageTimer);
-  messageTimer = setTimeout(() => hideToast(el), isError ? MESSAGE_DELAY.error : MESSAGE_DELAY.ok);
+  messageTimer = setTimeout(() => hideToast(el), isError === true ? MESSAGE_DELAY.error : MESSAGE_DELAY.ok);
 }
 
 // Champs « Depuis le / Jusqu'au » (Performance, Comparaison, D-148). `bounds` ({ min, max },
@@ -161,7 +163,7 @@ async function api(path, options = {}) {
         return e.loc?.length > 1 ? `${fieldLabel(e.loc.at(-1))} : ${reason}` : reason;
       }).join(" ; ")
       : data?.detail;
-    throw new Error(frenchError(detail || `Erreur du serveur (code ${res.status}).`));
+    throw new Error(frenchError(detail || `Erreur inattendue. Recharge la page ; si ça continue, copie le diagnostic (Réglages, Aide).`));
   }
   if (data === null) throw new Error(frenchError("Unexpected token"));
   return data;

@@ -151,7 +151,7 @@ $("form-debt-balance").addEventListener("submit", async (event) => {
   try {
     await api(`/api/debts/${debtBalanceTarget.id}/balances`, { method: "POST", body: JSON.stringify(body) });
     $("dlg-debt-balance").close();
-    showMessage("Capital enregistré, calcul recalé.");
+    showMessage("Capital enregistré : le calcul est mis à jour.");
     await refresh();
   } catch (err) {
     showMessage(err.message, true);
@@ -361,7 +361,7 @@ $("form-borrow-check").addEventListener("submit", (event) => {
   form.hidden = true;
   borrowAction(
     api(`/api/aave/borrows/${borrowTarget.id}/checks`, { method: "POST", body: JSON.stringify(body) }),
-    (out) => (out.gap === null ? "Dette enregistrée." : `Écart avec l'estimation : ${formatDecimal(out.gap)} ${symbol}. Dette recalée.`),
+    (out) => (out.gap === null ? "Dette enregistrée." : `L'estimation était à ${formatDecimal(out.gap)} ${symbol} du solde réel. Dette recalculée.`),
   );
 });
 

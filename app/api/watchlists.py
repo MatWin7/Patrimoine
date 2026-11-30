@@ -25,7 +25,7 @@ WATCH_MAX_ITEMS = 60
 def _watchlist_or_404(conn: sqlite3.Connection, watchlist_id: int) -> dict:
     found = repository.get_watchlist(conn, watchlist_id)
     if found is None:
-        raise HTTPException(status_code=404, detail="Liste inconnue.")
+        raise HTTPException(status_code=404, detail="Liste introuvable. Recharge la page.")
     return found
 
 
@@ -58,7 +58,7 @@ def rename_watchlist(watchlist_id: int, body: WatchlistIn) -> dict:
 def delete_watchlist(watchlist_id: int) -> None:
     with db.connection() as conn:
         if not repository.delete_watchlist(conn, watchlist_id):
-            raise HTTPException(status_code=404, detail="Liste inconnue.")
+            raise HTTPException(status_code=404, detail="Liste introuvable. Recharge la page.")
 
 
 @router.post("/api/watchlists/{watchlist_id}/items", status_code=201)
@@ -75,8 +75,8 @@ def add_watchlist_item(watchlist_id: int, body: WatchlistItemIn) -> dict:
                 if not ticker:
                     raise HTTPException(
                         status_code=400,
-                        detail=f"Crypto « {body.ticker.lower()} » inconnue : saisis son ticker"
-                        " Yahoo (ex. BTC-EUR, trouvé sur finance.yahoo.com).",
+                        detail=f"Crypto « {body.ticker.lower()} » introuvable. Saisis son ticker"
+                        " Yahoo (ex. BTC-EUR, visible sur finance.yahoo.com).",
                     )
             return repository.add_watchlist_item(conn, watchlist_id, body.label, ticker)
     except sqlite3.IntegrityError as err:
@@ -98,7 +98,9 @@ def reorder_watchlist_items(watchlist_id: int, body: OrderIn) -> None:
 def delete_watchlist_item(watchlist_id: int, item_id: int) -> None:
     with db.connection() as conn:
         if not repository.delete_watchlist_item(conn, watchlist_id, item_id):
-            raise HTTPException(status_code=404, detail="Actif inconnu dans cette liste.")
+            raise HTTPException(
+                status_code=404, detail="Cet actif n'est plus dans la liste. Recharge la page."
+            )
 
 
 def _coin_today_row(client: httpx2.Client, row: dict, coin: str, key: str | None) -> dict:
