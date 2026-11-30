@@ -24,20 +24,20 @@ def save_operation(conn, body: TradeIn | CashIn, operation_id: int | None = None
     La devise est celle de l'actif pour un achat ou une vente, celle du compte sinon."""
     account = repository.get_account(conn, body.account_id)
     if account is None:
-        raise HTTPException(status_code=404, detail="Compte inconnu.")
+        raise HTTPException(status_code=404, detail="Compte introuvable. Recharge la page.")
     if isinstance(body, CashIn):
         currency = account.currency
         if body.asset_id is not None:  # dividende : dans la devise de l'actif, comme l'import
             asset = repository.get_asset(conn, body.asset_id)
             if asset is None:
-                raise HTTPException(status_code=404, detail="Actif inconnu.")
+                raise HTTPException(status_code=404, detail="Actif introuvable. Recharge la page.")
             currency = asset.currency
         fields = (body.account_id, body.asset_id, body.op_date, body.op_type, None, None)
         fields += (body.amount, ZERO, currency, body.note)
     else:
         asset = repository.get_asset(conn, body.asset_id)
         if asset is None:
-            raise HTTPException(status_code=404, detail="Actif inconnu.")
+            raise HTTPException(status_code=404, detail="Actif introuvable. Recharge la page.")
         quantity, unit_price = body.quantity, body.unit_price
         if quantity is None:
             # Valeur saisie (D-056) : le montant devient des parts au dernier prix connu.
@@ -67,7 +67,9 @@ def save_operation(conn, body: TradeIn | CashIn, operation_id: int | None = None
     if (offered, withheld, kind) != (op.offered, op.tax_withheld, op.reward_kind):
         op = repository.set_offered_withheld(conn, op.id, offered, withheld, kind)
     if body.to_account_id is not None and repository.get_account(conn, body.to_account_id) is None:
-        raise HTTPException(status_code=404, detail="Compte de destination inconnu.")
+        raise HTTPException(
+            status_code=404, detail="Compte de destination introuvable. Recharge la page."
+        )
     if (body.to_account_id, body.destination) != (op.to_account_id, op.destination):
         op = repository.set_transfer(conn, op.id, body.to_account_id, body.destination)
     return op
@@ -89,12 +91,12 @@ def _editable_or_raise(op: Operation | None) -> None:
     recalculés à chaque passage : on les corrige avec « Vérifier » dans l'onglet Rendements
     crypto."""
     if op is None:
-        raise HTTPException(status_code=404, detail="Opération inconnue.")
+        raise HTTPException(status_code=404, detail="Opération introuvable. Recharge la page.")
     if op.source == defi_sync.SOURCE:
         raise HTTPException(
             status_code=409,
-            detail="Intérêts Aave calculés par l'app : corrige-les avec « Vérifier » dans "
-            "l'onglet Rendements crypto.",
+            detail="Ces intérêts sont calculés par l'app. Pour les corriger, utilise « Vérifier » "
+            "dans l'onglet Rendements crypto.",
         )
 
 

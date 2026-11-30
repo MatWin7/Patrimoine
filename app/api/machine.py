@@ -120,7 +120,7 @@ def start_page_image() -> Response:
 @router.put("/api/start/image")
 async def start_page_set_image(request: Request) -> dict:
     """Corps de la requête = l'image, déjà réduite et réencodée en JPEG par la page."""
-    data = await body_up_to(request, startpage.IMAGE_MAX_BYTES, "Image trop lourde : 3 Mo au plus.")
+    data = await body_up_to(request, startpage.IMAGE_MAX_BYTES, "Image trop lourde (3 Mo au plus).")
     try:
         return await run_in_threadpool(startpage.set_image, data)
     except startpage.StartPageError as err:

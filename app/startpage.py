@@ -84,9 +84,9 @@ def check_text(value: str | None) -> str | None:
     if value is None:
         return None
     if any(ord(char) < 32 and char not in "\t\n\r" or ord(char) == 127 for char in value):
-        raise StartPageError("Mot d'accueil refusé : caractère invalide.")
+        raise StartPageError("Mot d'accueil refusé : il contient un caractère non autorisé.")
     if any(char in BIDI_CONTROLS for char in value):
-        raise StartPageError("Mot d'accueil refusé : caractère invalide.")
+        raise StartPageError("Mot d'accueil refusé : il contient un caractère non autorisé.")
     text = " ".join(value.split())
     if len(text) > TEXT_MAX:
         raise StartPageError(f"Mot d'accueil trop long : {TEXT_MAX} caractères au plus.")
@@ -100,9 +100,9 @@ def update(changes: dict) -> dict:
         if "fond" in changes:
             background = changes["fond"] or "auto"
             if background not in BACKGROUNDS:
-                raise StartPageError("Fond inconnu.")
+                raise StartPageError("Ce fond n'existe pas. Choisis-en un dans la liste.")
             if background == IMAGE and _image_stamp() is None:
-                raise StartPageError("Aucune image enregistrée : en choisir une d'abord.")
+                raise StartPageError("Aucune image enregistrée : choisis-en une d'abord.")
             stored["fond"] = background
         if "texte" in changes:
             text = check_text(changes["texte"])
@@ -118,7 +118,7 @@ def set_image(data: bytes) -> dict:
     """Enregistre l'image personnelle et la choisit comme fond. Écrite d'un bloc : jamais un
     fichier à moitié écrit, même si l'app est fermée au mauvais moment."""
     if len(data) > IMAGE_MAX_BYTES:
-        raise StartPageError("Image trop lourde : 3 Mo au plus.")
+        raise StartPageError("Image trop lourde (3 Mo au plus).")
     if not data.startswith(JPEG_START) or not data.rstrip(b"\x00").endswith(JPEG_END):
         raise StartPageError("Image illisible : un fichier JPEG est attendu.")
     with settings.file_lock:

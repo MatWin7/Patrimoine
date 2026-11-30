@@ -67,8 +67,8 @@ def save_valuation(conn: sqlite3.Connection, asset: Asset, day: date, value: Dec
     quantity = quantity_on(conn, asset.id, day)
     if quantity <= 0:
         raise ValueError(
-            f"Aucune part de « {asset.name} » détenue le {day:%d/%m/%Y} : "
-            "saisis d'abord l'achat ou les titres déjà détenus."
+            f"Tu ne détenais pas « {asset.name} » le {day:%d/%m/%Y}. "
+            "Saisis d'abord l'achat, ou « Titres déjà détenus »."
         )
     conn.execute(
         "INSERT OR REPLACE INTO price_history (asset_id, price_date, close, currency, source)"

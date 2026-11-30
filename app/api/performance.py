@@ -191,7 +191,11 @@ def _reference_closes(
     try:
         return prices.benchmark_history(client, ticker.upper(), start, today)
     except providers.ProviderError as err:
-        raise HTTPException(status_code=502, detail=f"Indice {ticker} : {err}") from err
+        raise HTTPException(
+            status_code=502,
+            detail=f"Impossible de charger l'indice {ticker} pour l'instant. "
+            "Réessaie dans un moment.",
+        ) from err
 
 
 @router.get("/api/benchmark")
@@ -218,7 +222,11 @@ def benchmark(
         )
     in_eur = [(d, convert(c, currency, "EUR", rates)) for d, c in closes]
     if any(c is None for _, c in in_eur):
-        raise HTTPException(status_code=502, detail=f"Taux de change {currency} : {fx_error}")
+        raise HTTPException(
+            status_code=502,
+            detail=f"Impossible de charger le taux {currency} pour l'instant. "
+            "Réessaie dans un moment.",
+        )
     points = [(d, v) for d, v, _ in series["points"] if d <= end]
     before = [v for d, v in points if d < start]
     start_value = before[-1] if before else ZERO

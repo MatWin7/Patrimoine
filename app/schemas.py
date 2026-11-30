@@ -38,12 +38,12 @@ def _check_bounds(value: object) -> None:
         if not value.is_finite():
             raise ValueError("Nombre invalide.")
         if abs(value) > MAX_NUMBER:
-            raise ValueError("Nombre trop grand (au plus un million de milliards).")
+            raise ValueError("Ce nombre est trop grand.")
         if -value.as_tuple().exponent > MAX_DECIMALS:
-            raise ValueError(f"Trop de décimales ({MAX_DECIMALS} au plus).")
+            raise ValueError(f"Trop de chiffres après la virgule ({MAX_DECIMALS} au plus).")
     elif isinstance(value, date):
         if not MIN_DATE <= value <= MAX_DATE:
-            raise ValueError("Date invalide (entre 1900 et 2200).")
+            raise ValueError("Date invalide : choisis une date entre 1900 et 2200.")
     elif isinstance(value, dict):
         for item in value.values():
             _check_bounds(item)
@@ -174,9 +174,9 @@ class AssetIn(Entree):
         # n'ont souvent pas de cours public (fonds euros, immobilier, SCPI...).
         priced = self.asset_class in ("action", "etf", "crypto")
         if priced and self.ticker is None and self.coingecko_id is None:
-            raise ValueError("Un ticker (ex. CW8.PA) ou un id CoinGecko est obligatoire.")
+            raise ValueError("Indique le ticker (ex. CW8.PA) ou l'identifiant CoinGecko.")
         if self.asset_class == "crypto" and self.coingecko_id is None:
-            raise ValueError("Une crypto a besoin de son id CoinGecko (ex. bitcoin).")
+            raise ValueError("Pour une crypto, indique son identifiant CoinGecko (ex. bitcoin).")
         return self
 
 
@@ -342,7 +342,7 @@ class RecurringIn(Entree):
     @model_validator(mode="after")
     def jour_de_la_semaine(self) -> "RecurringIn":
         if self.frequency in ("hebdomadaire", "bimensuel") and self.day > 7:
-            raise ValueError("jour de la semaine : 1 (lundi) à 7 (dimanche)")
+            raise ValueError("Jour de la semaine : de 1 (lundi) à 7 (dimanche).")
         return self
 
 

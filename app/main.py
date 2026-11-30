@@ -103,14 +103,16 @@ async def profile_scope(request: Request, call_next):
     if profile is None:
         if _without_profile(request):
             return await call_next(request)
-        return PlainTextResponse("Choisir un profil", 401, headers={"X-Profile": "required"})
+        return PlainTextResponse(
+            "Choisis d'abord un profil.", 401, headers={"X-Profile": "required"}
+        )
     # Les onglets d'un même navigateur partagent le cookie : un onglet resté sur Marie alors
     # qu'un autre a ouvert Paul annonce « Marie » dans X-Profile-Id et reçoit 409 au lieu
     # d'écrire chez Paul. En-tête absent (anciennes pages) : accepté.
     expected = request.headers.get("x-profile-id")
     if expected is not None and expected != profile.id and not _without_profile(request):
         return PlainTextResponse(
-            "Profil changé dans un autre onglet : recharger la page",
+            "Un autre profil est ouvert dans un autre onglet. Recharge la page.",
             409,
             headers={"X-Profile": "changed"},
         )
@@ -134,7 +136,7 @@ ALLOWED_HOSTS = {"localhost", "127.0.0.1"}
 async def check_host(request: Request, call_next):
     host = request.headers.get("host", "").rsplit(":", 1)[0].lower()
     if host not in ALLOWED_HOSTS:
-        return PlainTextResponse("Nom de site refusé : ouvrir l'app par http://localhost", 400)
+        return PlainTextResponse("Adresse refusée. Ouvre l'app avec http://localhost.", 400)
     return await call_next(request)
 
 
@@ -151,10 +153,10 @@ async def check_origin(request: Request, call_next):
         fetch_site = request.headers.get("sec-fetch-site")
         origin = request.headers.get("origin")
         if fetch_site is not None and fetch_site not in SAME_SITE_VALUES:
-            return PlainTextResponse("Requête venue d'un autre site : refusée", 403)
+            return PlainTextResponse("Demande refusée : elle ne vient pas de l'app.", 403)
         if request.method in UNSAFE_METHODS and origin is not None:
             if origin != f"http://{request.headers.get('host', '')}":
-                return PlainTextResponse("Requête venue d'un autre site : refusée", 403)
+                return PlainTextResponse("Demande refusée : elle ne vient pas de l'app.", 403)
     return await call_next(request)
 
 

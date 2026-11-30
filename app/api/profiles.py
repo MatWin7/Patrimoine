@@ -54,7 +54,7 @@ def create_profile(body: ProfileIn, request: Request, response: Response) -> dic
     """Ajoute un profil. Il faut être dans un profil ouvert, sauf au tout premier ajout : la base
     actuelle devient alors le profil « Principal », ouvert d'office pour ce navigateur."""
     if os.environ.get("PATRIMOINE_DB"):
-        raise HTTPException(409, "PATRIMOINE_DB force une base unique : profils indisponibles.")
+        raise HTTPException(409, "Les profils sont désactivés sur cette installation.")
     first = not profiles.enabled()
     try:
         profile = profiles.create(body.name, body.code or None, adopt_empty=body.adopt_empty)
@@ -69,7 +69,7 @@ def create_profile(body: ProfileIn, request: Request, response: Response) -> dic
 def create_demo_profile(response: Response) -> dict:
     """Ajoute le profil Démo (données fictives), ou le remet à neuf s'il existe (D-098)."""
     if os.environ.get("PATRIMOINE_DB"):
-        raise HTTPException(409, "PATRIMOINE_DB force une base unique : profils indisponibles.")
+        raise HTTPException(409, "Les profils sont désactivés sur cette installation.")
     first = not profiles.enabled()
     try:
         profile = profiles.create_demo()
@@ -108,7 +108,7 @@ def patch_profile(profile_id: str, body: ProfilePatchIn, request: Request) -> di
     try:
         if body.tutorial_done is not None:
             if current is None or current.id != profile_id:
-                raise HTTPException(403, "Seul le profil ouvert peut changer ce réglage.")
+                raise HTTPException(403, "Tu ne peux changer ce réglage que sur le profil ouvert.")
             profiles.set_tutorial_done(profile_id, body.tutorial_done)
         if body.name is not None:
             profiles.rename(profile_id, body.name)
@@ -171,7 +171,7 @@ async def restore_profile(request: Request, response: Response, name: str = Quer
     """Nouveau profil à partir d'une base exportée (corps de la requête = le fichier .db),
     vérifiée avant d'être acceptée (D-098). Jamais par-dessus un profil existant."""
     if os.environ.get("PATRIMOINE_DB"):
-        raise HTTPException(409, "PATRIMOINE_DB force une base unique : profils indisponibles.")
+        raise HTTPException(409, "Les profils sont désactivés sur cette installation.")
     too_big = "Fichier trop gros pour une base de l'app."
     data = await body_up_to(request, profiles.RESTORE_MAX_BYTES, too_big)
     first = not profiles.enabled()

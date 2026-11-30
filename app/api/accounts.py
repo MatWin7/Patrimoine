@@ -75,7 +75,7 @@ def update_account(account_id: int, body: AccountIn) -> dict:
     try:
         with db.connection() as conn:
             if repository.get_account(conn, account_id) is None:
-                raise HTTPException(status_code=404, detail="Compte inconnu.")
+                raise HTTPException(status_code=404, detail="Compte introuvable. Recharge la page.")
             account = repository.update_account(
                 conn, account_id, body.name, body.kind, body.institution, body.currency, body.cash
             )
@@ -100,7 +100,7 @@ def _remove(kind: str, item_id: int, operations: str | None, vers: int | None) -
     with db.connection() as conn:
         item = get(conn, item_id)
         if item is None:
-            raise HTTPException(status_code=404, detail=f"{noun} inconnu.")
+            raise HTTPException(status_code=404, detail=f"{noun} introuvable. Recharge la page.")
         used = repository.count_operations(conn, **{f"{kind}_id": item_id})
     if not used:
         with db.connection() as conn:
@@ -150,7 +150,7 @@ def reconcile_account(account_id: int, body: ReconcileIn) -> dict:
     with db.connection() as conn:
         account = repository.get_account(conn, account_id)
         if account is None:
-            raise HTTPException(status_code=404, detail="Compte inconnu.")
+            raise HTTPException(status_code=404, detail="Compte introuvable. Recharge la page.")
         assets = {a.id: a for a in repository.list_assets(conn)}
         # Arrivées des transferts comprises (D-085) : des titres reçus d'un autre compte de
         # l'app sont bien détenus ici, et leur vente n'est pas une vente à découvert (D-138).
@@ -258,7 +258,7 @@ def update_asset(asset_id: int, body: AssetIn, client: HttpClient) -> dict:
         with db.connection() as conn:
             asset = repository.get_asset(conn, asset_id)
             if asset is None:
-                raise HTTPException(status_code=404, detail="Actif inconnu.")
+                raise HTTPException(status_code=404, detail="Actif introuvable. Recharge la page.")
             changed = body.currency != asset.currency
             if changed:
                 _convert_asset(conn, asset, body.currency, client)
@@ -304,8 +304,8 @@ def _convert_asset(conn, asset: Asset, currency: str, client) -> None:
     except LookupError:
         raise HTTPException(
             status_code=503,
-            detail=f"Taux de change {asset.currency} → {currency} indisponible : réessaie plus "
-            "tard (connexion à la BCE nécessaire pour convertir les opérations).",
+            detail=f"Le taux {asset.currency} → {currency} est indisponible pour l'instant. "
+            "Réessaie plus tard (connexion Internet nécessaire).",
         ) from None
 
 
@@ -317,7 +317,7 @@ def delete_asset(asset_id: int, operations: OpsChoice = None, vers: int | None =
 def _manual_asset(conn, asset_id: int):
     asset = repository.get_asset(conn, asset_id)
     if asset is None:
-        raise HTTPException(status_code=404, detail="Actif inconnu.")
+        raise HTTPException(status_code=404, detail="Actif introuvable. Recharge la page.")
     if not asset.manual:
         raise HTTPException(
             status_code=422, detail="Cet actif a un cours en ligne : sa valeur n'est pas saisie."

@@ -120,7 +120,7 @@ def save_targets(body: TargetsIn) -> dict:
     with db.connection() as conn:
         known = {a.id for a in repository.list_assets(conn)}
         if set(body.targets) - known:
-            raise HTTPException(status_code=404, detail="Actif inconnu.")
+            raise HTTPException(status_code=404, detail="Actif introuvable. Recharge la page.")
         repository.save_targets(conn, body.targets)
     return targets_report()
 

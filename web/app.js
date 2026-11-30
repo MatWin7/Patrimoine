@@ -161,7 +161,7 @@ async function api(path, options = {}) {
         return e.loc?.length > 1 ? `${fieldLabel(e.loc.at(-1))} : ${reason}` : reason;
       }).join(" ; ")
       : data?.detail;
-    throw new Error(frenchError(detail || `Erreur du serveur (code ${res.status}).`));
+    throw new Error(frenchError(detail || `Erreur inattendue. Recharge la page ; si ça continue, copie le diagnostic (Réglages, Aide).`));
   }
   if (data === null) throw new Error(frenchError("Unexpected token"));
   return data;

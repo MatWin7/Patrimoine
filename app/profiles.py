@@ -281,7 +281,7 @@ def set_photo(profile_id: str, photo: str | None) -> Profile:
     if photo:
         match = re.fullmatch(r"data:(image/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]+={0,2})", photo)
         if not match or len(photo) > PHOTO_MAX_CHARS:
-            raise ProfileError("Photo refusée : JPEG, PNG ou WebP, petite vignette.")
+            raise ProfileError("Photo refusée : utilise une petite image JPEG, PNG ou WebP.")
         try:
             raw = base64.b64decode(match.group(2), validate=True)
         except ValueError as err:
@@ -321,7 +321,7 @@ def check_restored(path: Path) -> int:
     try:
         conn.execute("PRAGMA trusted_schema = OFF")
         if conn.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
-            raise ProfileError("Base abîmée : restauration refusée.")
+            raise ProfileError("Ce fichier est abîmé : la restauration est refusée.")
         rows = conn.execute("SELECT type, name FROM sqlite_master").fetchall()
         version = conn.execute("PRAGMA user_version").fetchone()[0]
     except sqlite3.DatabaseError as err:
@@ -329,13 +329,16 @@ def check_restored(path: Path) -> int:
     finally:
         conn.close()
     if any(kind in ("trigger", "view") for kind, _ in rows):
-        raise ProfileError("Base refusée : elle contient du code SQL qui n'est pas celui de l'app.")
+        raise ProfileError("Ce fichier n'est pas une sauvegarde valide de Patrimoine.")
     known = _known_tables()
     unknown = {n for kind, n in rows if kind == "table" and not n.startswith("sqlite_")} - known
     if unknown:
-        raise ProfileError("Base refusée : tables inconnues de l'app.")
+        raise ProfileError("Ce fichier n'est pas une sauvegarde de Patrimoine.")
     if not 1 <= version <= db.SCHEMA_VERSION:
-        raise ProfileError("Base d'une version de l'app plus récente ou inconnue : refusée.")
+        raise ProfileError(
+            "Cette sauvegarde vient d'une version plus récente de Patrimoine. "
+            "Mets l'app à jour d'abord."
+        )
     if version < db.SCHEMA_VERSION:
         db.migrate(path)
     return version
@@ -514,7 +517,7 @@ def _verify_code(profile: Profile, code: str, message: str = "Code incorrect.") 
         fails = _failures.setdefault(profile.id, _Failures())
         if fails.until and now < fails.until:
             seconds = int((fails.until - now).total_seconds()) + 1
-            raise LockedOut(f"Trop d'essais : réessayer dans {seconds} s.")
+            raise LockedOut(f"Trop d'essais. Réessaie dans {seconds} secondes.")
         # L'essai est compté avant la comparaison, qui est lente exprès (scrypt) : des essais
         # lancés en même temps passaient tous avant que le premier échec soit compté.
         fails.count += 1

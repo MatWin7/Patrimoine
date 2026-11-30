@@ -18,7 +18,7 @@
       throw new Error(SERVER_DOWN);
     }
     if (res.ok) return res.status === 204 || !json ? res : res.json();
-    let detail = "Action impossible pour l'instant.";
+    let detail = "Action impossible pour l'instant. Réessaie dans un moment.";
     try {
       const data = await res.json();
       if (typeof data.detail === "string") detail = frenchError(data.detail);

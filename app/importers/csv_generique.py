@@ -59,13 +59,15 @@ def read_rows(text: str) -> list[list[str]]:
         if any(cell.strip() for cell in row)
     ]
     if not rows:
-        raise CsvError("Fichier vide.")
+        raise CsvError("Ce fichier est vide.")
     # Chaque ligne entière entre guillemets (CSV ré-enregistré par Excel) : une seule cellule
     # par ligne, qui contient la vraie ligne ; on la relit.
     if all(len(row) == 1 for row in rows) and any(sep in rows[0][0] for sep in ";,\t"):
         return read_rows("\n".join(row[0] for row in rows))
     if len(rows) > MAX_ROWS + 1:
-        raise CsvError(f"Fichier trop long : {MAX_ROWS} lignes au plus par import.")
+        raise CsvError(
+            f"Ce fichier a trop de lignes ({MAX_ROWS} au plus). Découpe-le en plusieurs fichiers."
+        )
     return rows
 
 
@@ -144,12 +146,12 @@ def parse_decimal(text: str) -> Decimal | None:
     try:
         value = Decimal(cleaned)
     except InvalidOperation:
-        raise ValueError(f"nombre illisible « {text} »") from None
+        raise ValueError(f"Nombre illisible : « {text} »") from None
     if not value.is_finite():
-        raise ValueError(f"nombre illisible « {text} »")
+        raise ValueError(f"Nombre illisible : « {text} »")
     if abs(value) > MAX_NUMBER or -value.as_tuple().exponent > MAX_DECIMALS:
         # Mêmes bornes que la saisie (D-138) : un nombre démesuré rendrait les totaux illisibles.
-        raise ValueError(f"nombre hors bornes « {text} »")
+        raise ValueError(f"Nombre trop grand : « {text} »")
     return value
 
 
@@ -167,7 +169,7 @@ def parse_date(text: str) -> date:
         if day < MIN_DATE:  # « 01/02/202 » : l'an 202, une faute de frappe (D-138)
             break
         return day
-    raise ValueError(f"date illisible « {text} »")
+    raise ValueError(f"Date illisible : « {text} »")
 
 
 # Mots qui désignent un type d'opération (texte simplifié par _plain), dans cet ordre.
@@ -188,7 +190,7 @@ def parse_type(text: str) -> str:
     for op_type, words in TYPE_WORDS:
         if any(re.search(rf"\b{w}", plain) for w in words):
             return op_type
-    raise ValueError(f"type d'opération inconnu « {text} »")
+    raise ValueError(f"Type d'opération inconnu : « {text} »")
 
 
 @dataclass(frozen=True)
@@ -240,10 +242,10 @@ def parse_line(number: int, row: list[str], mapping: dict[str, int | None]) -> C
 
     try:
         if not cell("date"):
-            raise ValueError("date manquante")
+            raise ValueError("Date manquante")
         op_date = parse_date(cell("date"))
         if not cell("type"):
-            raise ValueError("type d'opération manquant")
+            raise ValueError("Type d'opération manquant")
         op_type = parse_type(cell("type"))
         numbers = {f: parse_decimal(cell(f)) for f in ("quantity", "unit_price", "amount", "fees")}
         quantity, unit_price, amount, fees = (
@@ -254,27 +256,27 @@ def parse_line(number: int, row: list[str], mapping: dict[str, int | None]) -> C
         asset_name = cell("asset_name") or None
         if op_type in TRADES:
             if asset is None:
-                raise ValueError("actif manquant")
+                raise ValueError("Actif manquant")
             if not quantity:
-                raise ValueError("quantité manquante ou nulle")
+                raise ValueError("Quantité manquante ou à zéro")
             if unit_price is None and amount:
                 unit_price = amount / quantity
             if unit_price is None:
-                raise ValueError("prix unitaire (ou montant) manquant")
+                raise ValueError("Prix manquant (prix unitaire ou montant)")
             amount = None
         else:
             if not amount:
-                raise ValueError("montant manquant ou nul")
+                raise ValueError("Montant manquant ou à zéro")
             if op_type != "dividende":
                 asset = asset_name = None  # versement, retrait, frais : pas d'actif
             elif asset is None:
-                raise ValueError("actif du dividende manquant")
+                raise ValueError("Actif du dividende manquant")
             quantity = unit_price = None
         if op_date > date.today():
-            raise ValueError("date dans le futur")
+            raise ValueError("Date dans le futur")
         currency = cell("currency").upper() or None
         if currency is not None and not re.fullmatch(r"[A-Z]{3}", currency):
-            raise ValueError(f"devise illisible « {cell('currency')} »")
+            raise ValueError(f"Devise illisible : « {cell('currency')} »")
         return CsvLine(
             number,
             op_date,

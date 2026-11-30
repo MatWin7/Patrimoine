@@ -46,7 +46,10 @@ def category_of(asset: Asset) -> str:
 
 def conflict(err: sqlite3.IntegrityError) -> HTTPException:
     """Contrainte SQL violée (nom déjà pris, ISIN ou ticker en double...) -> 409."""
-    return HTTPException(status_code=409, detail=f"Refusé par la base : {err}")
+    return HTTPException(
+        status_code=409,
+        detail="Impossible d'enregistrer : cet élément existe déjà ou est encore utilisé.",
+    )
 
 
 def account_out(account: Account) -> dict:
@@ -127,7 +130,7 @@ def backup_before_delete() -> None:
         backup.backup(path, folder / "sauvegardes", label="avant-suppression")
     except (OSError, sqlite3.Error) as err:
         raise HTTPException(
-            status_code=500, detail=f"Sauvegarde impossible, rien n'est supprimé : {err}"
+            status_code=500, detail=f"La sauvegarde a échoué, donc rien n'a été supprimé : {err}"
         ) from err
 
 

@@ -174,7 +174,9 @@ def check_coingecko_key(value: object) -> str | None:
     if value is None or value == "":
         return None
     if not isinstance(value, str) or not COINGECKO_KEY.fullmatch(value.strip()):
-        raise SettingsError("Clé CoinGecko refusée : lettres, chiffres, - et _ seulement.")
+        raise SettingsError(
+            "Clé refusée : utilise seulement des lettres, des chiffres, « - » et « _ »."
+        )
     return value.strip()
 
 
@@ -198,7 +200,9 @@ def check_copy_dir(value: str, *, strict: bool = True, must_exist: bool = True) 
     réseau, et dossier déjà existant au moment du choix (`must_exist`), pour qu'une requête ne
     puisse pas créer de dossier n'importe où."""
     if len(value) > MAX_PATH or any(ord(char) < 32 for char in value):
-        raise RuntimeError("Dossier de copie refusé : chemin trop long ou caractère invalide")
+        raise RuntimeError(
+            "Ce dossier n'est pas utilisable : chemin trop long ou caractère interdit."
+        )
     path = Path(value).expanduser()
     if not path.is_absolute():
         raise RuntimeError(f"Le dossier de copie doit être un chemin complet, pas {value!r}")
@@ -228,7 +232,7 @@ def check_copy_dir(value: str, *, strict: bool = True, must_exist: bool = True) 
         if is_network_path(resolved):  # lien symbolique vers un partage
             raise network
         if must_exist and not path.is_dir():
-            raise RuntimeError(f"Dossier introuvable : {value} (le créer d'abord)")
+            raise RuntimeError(f"Ce dossier n'existe pas : crée-le d'abord ({value}).")
     return path
 
 
@@ -364,7 +368,9 @@ def prepare(changes: dict) -> dict:
         if env is None:
             raise SettingsError(f"Réglage inconnu : {name}")
         if where := source(env):
-            raise SettingsError(f"Réglage fixé par {where} ({env}) : le changer là-bas.")
+            raise SettingsError(
+                f"Ce réglage est imposé par {where} ({env}). Modifie-le à cet endroit."
+            )
         if name in NUMBERS:
             cleaned = check_number(name, value)
         elif name == "coingecko_api_key":

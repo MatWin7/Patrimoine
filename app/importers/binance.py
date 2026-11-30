@@ -166,7 +166,7 @@ def _time(text: str) -> datetime:
         if moment.year < MIN_YEAR:  # jamais une date d'avant Binance : faute de frappe (D-138)
             break
         return moment
-    raise ValueError(f"date illisible « {text} »")
+    raise ValueError(f"Date illisible : « {text} »")
 
 
 def _day(moment: datetime) -> date:
@@ -802,7 +802,7 @@ def parse(
                 continue
             symbol = cell("coin").upper()
             if not re.fullmatch(r"[A-Z0-9]{1,20}", symbol):
-                raise ValueError(f"jeton illisible « {cell('coin')} »")
+                raise ValueError(f"Jeton illisible : « {cell('coin')} »")
             operation = cell("operation")
             rows.append(
                 Row(number, _time(cell("time")), operation, _plain(operation), symbol, change)

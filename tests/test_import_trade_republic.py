@@ -66,7 +66,7 @@ def test_types_reconnus_et_lignes_ignorees():
     )
     assert lines[27].op_date == date(2025, 7, 1) and lines[28].skip.startswith("regroupée")
     assert (lines[29].op_type, lines[29].quantity, lines[29].fees) == ("vente", D("1"), D("1.00"))
-    assert "inconnu « WEIRD_EVENT »" in lines[30].error
+    assert "inconnu : « WEIRD_EVENT »" in lines[30].error
 
 
 def test_actions_offertes():

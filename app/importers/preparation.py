@@ -141,7 +141,7 @@ def prepare(
         if line.currency and line.currency != currency and line.convertible and asset and fx:
             line = convert_line(line, currency, fx)
         if line.currency and line.currency != currency:
-            message = f"devise {line.currency} différente de celle attendue ({currency})"
+            message = f"Devise {line.currency} au lieu de {currency} (celle du compte)"
             if asset and asset.asset_class in ("action", "etf"):
                 message += f" : choisis pour cet actif une cotation en {line.currency}"
             elif asset:
@@ -161,9 +161,9 @@ def prepare(
             key = fingerprint(account.id, line, asset.id if asset else None, occurrence)
         prepared = Prepared(line, "ok", None, asset, currency, key, account)
         if key in imported:
-            prepared = replace(prepared, status="deja_importee", message="déjà importée")
+            prepared = replace(prepared, status="deja_importee", message="Déjà importée")
         elif any(_same_manual(op, line, account.id, asset.id if asset else None) for op in manual):
-            message = "une opération identique a déjà été saisie à la main"
+            message = "Une opération identique existe déjà (saisie à la main)"
             prepared = replace(prepared, status="deja_saisie", message=message)
         out.append(prepared)
     return _price_mergers(out, operations)
@@ -216,7 +216,7 @@ def _price_mergers(prepared: list[Prepared], operations: list[Operation]) -> lis
         if any(prepared[i].status != "ok" for i in pair):
             for i in pair:
                 if prepared[i].status == "ok":
-                    message = "fusion incomplète : l'autre ligne n'est pas importable"
+                    message = "Échange incomplet : l'autre ligne n'est pas importable"
                     prepared[i] = replace(prepared[i], status="erreur", message=message)
             continue
         sale = next(i for i in pair if prepared[i].csv.op_type == "vente")
@@ -249,7 +249,9 @@ def _price_mergers(prepared: list[Prepared], operations: list[Operation]) -> lis
         quantity = prepared[sale].csv.quantity
         if held is None or held.quantity < quantity:
             for i in pair:
-                message = "fusion : ancien titre pas (assez) détenu à cette date"
+                message = (
+                    "Échange impossible : tu ne détenais pas assez de l'ancien titre à cette date"
+                )
                 prepared[i] = replace(prepared[i], status="erreur", message=message)
             continue
         cost = held.cost * quantity / held.quantity

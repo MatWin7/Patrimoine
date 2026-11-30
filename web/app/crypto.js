@@ -124,7 +124,7 @@ $("form-aave-check").addEventListener("submit", (event) => {
   form.hidden = true;
   aaveAction(
     api(`/api/aave/lines/${aaveCheckLine.id}/checks`, { method: "POST", body: JSON.stringify(body) }),
-    (out) => (out.gap === null ? "Solde enregistré." : `Écart avec l'estimation : ${formatDecimal(out.gap)} ${symbol}. Intérêts recalés.`),
+    (out) => (out.gap === null ? "Solde enregistré." : `L'estimation était à ${formatDecimal(out.gap)} ${symbol} du solde réel. Intérêts recalculés.`),
   );
 });
 
