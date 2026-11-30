@@ -12,6 +12,7 @@ la page de la release sur GitHub.
 
 ### Application
 
+- Profils : « Modifier » (ex-« Renommer ») dans Réglages change le nom et le code (l'ancien code est redemandé) ; le code ne se change plus depuis le menu du profil ; cadenas à côté des profils protégés ; un message vert confirme chaque action ; œil des champs de code refait (on ne pouvait plus écrire après un clic) ; espace en trop retirée dans « Code de … » (D-154).
 - Retouches : au premier lancement, la démo est proposée après le tutoriel (passé ou terminé) ; « Argent net placé » en violet, distinct de la courbe rouge de l'inflation ; plus de carré de couleur au survol de Plus/moins-values ; doubles flèches plus petites ; listes, champs en ligne et sélecteurs Jour/Semaine… à la hauteur d'un champ sur tous les systèmes ; l'icône d'actualisation des cours tourne partout ; le bouton « Lignes » devient « Filtres », panneau allégé (D-153).
 - Mac : une nouvelle version remplace l'ancienne sans bloquer (l'icône rebondissait dans le Dock sans fenêtre) : chaque build porte son propre numéro ; parade dans le README pour les anciennes versions (D-152).
 - Messages : une seule voix (tutoiement, ce qu'il faut faire, plus de texte technique ni de « inconnu » : « introuvable ») pour les refus du serveur, profils, page de démarrage, dossier de copie, Aave, comptes, actifs, listes, import et valeurs saisies ; les bandeaux vert, rouge et bleu (consigne) prennent le style de l'alerte jaune : barre colorée à gauche (D-157).

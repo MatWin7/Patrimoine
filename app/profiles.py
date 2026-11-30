@@ -259,11 +259,20 @@ def _update(profile_id: str, **changes) -> Profile:
         return profile
 
 
-def rename(profile_id: str, name: str) -> Profile:
+def rename(profile_id: str, name: str, code: str | None = None) -> Profile:
+    """Renomme un profil. `code` (D-154) : renommer un AUTRE profil que celui ouvert demande son
+    code s'il en a un, comme le supprimer ; None = profil ouvert, déjà passé par son code."""
     name = _clean_name(name)
+    profile = get(profile_id)
+    if profile is None:
+        raise ProfileError("Profil inconnu.")
+    if name == profile.name:
+        return profile  # rien ne change : pas d'essai de code compté
     others = [p for p in load() if p.id != profile_id]
     if any(p.name.casefold() == name.casefold() for p in others):
         raise ProfileError("Un profil porte déjà ce nom.")
+    if code is not None:
+        _verify_code(profile, code)
     return _update(profile_id, name=name)
 
 
@@ -508,8 +517,9 @@ _failures: dict[str, _Failures] = {}
 
 def _verify_code(profile: Profile, code: str, message: str = "Code incorrect.") -> None:
     """Vérifie le code d'un profil en comptant les essais ratés : cinq de suite ferment toutes
-    les portes une minute (ouvrir, supprimer, changer le code). Avant D-138, seule l'ouverture
-    comptait : la suppression laissait essayer des codes sans limite. Sans code : rien à faire."""
+    les portes une minute (ouvrir, renommer depuis un autre profil, supprimer, changer le code).
+    Avant D-138, seule l'ouverture comptait : la suppression laissait essayer des codes sans
+    limite. Sans code : rien à faire."""
     if profile.code is None:
         return
     now = _now()

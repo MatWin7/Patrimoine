@@ -562,8 +562,12 @@ class ProfileOpenIn(Entree):
 
 
 class ProfilePatchIn(Entree):
+    """Renommer un profil, ou « tutoriel vu ». `code` : celui du profil renommé quand ce n'est
+    pas le profil ouvert et qu'il en a un (D-154)."""
+
     name: ProfileName | None = None
     tutorial_done: bool | None = None
+    code: ProfileCode = ""
 
 
 class ProfilePhotoIn(Entree):

@@ -54,6 +54,38 @@
     return el;
   }
 
+  // Cadenas d'un profil qui a un code : écran « Qui consulte ? », menu du profil, carte Profils
+  // de Réglages (D-154). Placé par la feuille de style selon l'endroit.
+  function lockIcon() {
+    const lock = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    lock.setAttribute("class", "ic picker-lock");
+    lock.setAttribute("role", "img");
+    lock.setAttribute("aria-label", "Protégé par un code");
+    lock.innerHTML = '<title>Protégé par un code</title><use href="#i-lock"/>';
+    return lock;
+  }
+
+  // Message vert après une action sur les profils (D-154) : la page se recharge juste après,
+  // le texte attend donc dans la session de l'onglet et s'affiche une fois l'app chargée.
+  const FLASH_KEY = "patrimoine.message";
+  function reloadWith(text) {
+    try {
+      if (text) sessionStorage.setItem(FLASH_KEY, text);
+    } catch {
+      // stockage refusé (navigation privée) : pas de message, l'action est faite quand même
+    }
+    location.reload();
+  }
+  function takeFlash() {
+    try {
+      const text = sessionStorage.getItem(FLASH_KEY);
+      sessionStorage.removeItem(FLASH_KEY);
+      return text;
+    } catch {
+      return null;
+    }
+  }
+
   // La page de l'app, en plusieurs fichiers (D-139) : app.js (formats, API, tri, questions) puis
   // un fichier par partie de l'écran, dans web/app/. Ils partagent leurs fonctions comme un seul
   // script et s'exécutent dans cet ordre (`async = false`) : un fichier ne se sert, à son
@@ -83,17 +115,22 @@
   ];
 
   function loadApp() {
+    const flash = takeFlash();
     for (const src of APP_FILES) {
       const script = document.createElement("script");
       script.src = src;
       script.async = false;
       document.body.append(script);
+      // Après le dernier fichier, showMessage (app.js) existe : message vert laissé avant le
+      // rechargement (profil enregistré, supprimé...).
+      if (flash && src === APP_FILES.at(-1)) script.onload = () => showMessage(flash);
     }
   }
 
   // --- Écran « Qui consulte ? » -----------------------------------------------------------
 
   function showPicker(state) {
+    takeFlash(); // profil fermé ou supprimé : pas de message vert laissé pour plus tard
     document.querySelector("main").hidden = true;
     $("profile-picker").hidden = false;
     const form = $("picker-code");
@@ -117,13 +154,8 @@
       name.textContent = p.name;
       button.append(avatar(p), name);
       if (p.has_code) {
-        // Cadenas en haut à droite de la tuile : ce profil demande un code.
-        const lock = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-        lock.setAttribute("class", "ic picker-lock");
-        lock.setAttribute("aria-hidden", "true");
-        lock.innerHTML = '<use href="#i-lock"/>';
         button.title = "Protégé par un code";
-        button.append(lock);
+        button.append(lockIcon());
       }
       button.addEventListener("click", () => {
         if (!p.has_code) return open(p);
@@ -180,13 +212,8 @@
       name.textContent = p.name;
       button.append(avatar(p), name);
       if (p.has_code) {
-        // Cadenas en haut à droite de la tuile : ce profil demande un code.
-        const lock = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-        lock.setAttribute("class", "ic picker-lock");
-        lock.setAttribute("aria-hidden", "true");
-        lock.innerHTML = '<use href="#i-lock"/>';
         button.title = "Protégé par un code";
-        button.append(lock);
+        button.append(lockIcon());
       }
       button.addEventListener("click", () => {
         if (!p.has_code) return open(p);
@@ -218,7 +245,6 @@
 
   function showCurrent(profile, state) {
     $("demo-banner").hidden = !profile.demo || demoNoticeClosed;
-    $("form-profile-code").hidden = !!profile.demo; // données fictives : pas de code à proposer
     const toggle = $("profile-toggle");
     toggle.hidden = false;
     avatar(profile, $("profile-avatar"));
@@ -252,6 +278,7 @@
         Object.assign(profile, updated);
         syncPhoto();
         showError($("profile-photo-error"), "");
+        if (typeof showMessage === "function") showMessage(photo ? "Photo enregistrée." : "Photo retirée.");
       } catch (err) {
         showError($("profile-photo-error"), err.message);
       }
@@ -343,41 +370,23 @@
     });
     $("profile-photo-remove").addEventListener("click", () => savePhoto(null));
 
-    const form = $("form-profile-code");
-    const syncCode = () => {
-      $("profile-code-current").hidden = !profile.has_code;
-      $("profile-code-remove").hidden = !profile.has_code;
-      $("profile-code-title").firstChild.textContent = profile.has_code ? "Changer le code " : "Choisir un code ";
-    };
-    syncCode();
-    async function save(newCode) {
-      try {
-        const updated = await fetch(`/api/profiles/${encodeURIComponent(profile.id)}/code`, {
-          method: "PUT",
-          headers: { ...JSON_HEADERS, "X-Profile-Id": profile.id },
-          body: JSON.stringify({ current: form.current.value, new: newCode }),
-        }).then(async (res) => {
-          const data = await res.json().catch(() => ({}));
-          if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Code refusé.");
-          return data;
-        });
-        Object.assign(profile, updated);
-        form.reset();
-        syncCode();
-        showError($("profile-code-error"), "");
-        if (typeof showMessage === "function") showMessage(newCode ? "Code enregistré." : "Code retiré.");
-      } catch (err) {
-        showError($("profile-code-error"), err.message);
-      }
-    }
-    form.addEventListener("submit", (e) => {
-      e.preventDefault();
-      save(form.new.value);
+    // Nom et code : « Modifier » de la carte Profils (D-154). Le lien du panneau y mène et
+    // ouvre le formulaire de son propre profil.
+    const edit = $("profile-edit-link");
+    edit.hidden = !!profile.demo; // profil Démo : ni code ni nom à changer, il se recrée
+    edit.addEventListener("click", () => {
+      $("profile-panel").hidePopover?.();
+      location.hash = "#reglages";
+      // La page Réglages s'affiche à l'événement « hashchange » : formulaire ouvert juste après.
+      setTimeout(() => {
+        const li = document.querySelector(`#profiles-list li[data-id="${CSS.escape(profile.id)}"]`);
+        li?.querySelector("[data-edit]")?.click();
+        li?.scrollIntoView({ block: "center", behavior: "smooth" });
+      }, 0);
     });
-    $("profile-code-remove").addEventListener("click", () => save(null));
   }
 
-  // --- Carte « Profils » de Réglages : ajouter, renommer, exporter, restaurer, supprimer -------
+  // --- Carte « Profils » de Réglages : ajouter, modifier, exporter, restaurer, supprimer -------
 
   function linkButton(text, className, onClick) {
     const button = document.createElement("button");
@@ -388,7 +397,7 @@
     return button;
   }
 
-  // Petit formulaire sous une ligne de la liste (renommer, supprimer) ; un seul ouvert à la fois.
+  // Petit formulaire sous une ligne de la liste (modifier, supprimer) ; un seul ouvert à la fois.
   function openInline(li, build) {
     document.querySelectorAll(".profile-inline").forEach((el) => el.remove());
     const form = document.createElement("form");
@@ -397,7 +406,10 @@
     error.className = "ko small";
     error.hidden = true;
     build(form, error);
-    form.append(error);
+    // Erreur juste au-dessus des boutons, près du champ en cause.
+    const buttons = form.querySelector(".picker-actions");
+    if (buttons) buttons.before(error);
+    else form.append(error);
     li.after(form);
     form.querySelector("input")?.focus();
   }
@@ -421,18 +433,80 @@
     return box;
   }
 
-  function renameForm(li, p) {
+  // « Modifier » (D-154) : le nom, et le code de son propre profil (le poser, le changer ou le
+  // retirer, l'ancien redemandé). Le code d'un autre profil ne se change que depuis ce profil
+  // (le serveur refuse) ; le renommer demande son code s'il en a un, comme le supprimer.
+  function editForm(li, p, profilesList, mine) {
     openInline(li, (form, error) => {
       const name = input("name", { value: p.name, maxLength: 40, required: true });
-      form.append(field("Nouveau nom", name), actions("Renommer"));
-      form.addEventListener("submit", async (e) => {
-        e.preventDefault();
+      form.append(field("Nom", name));
+      let current = null;
+      let fresh = null;
+      if (mine) {
+        if (p.has_code) {
+          current = input("current", { type: "password", autocomplete: "current-password" });
+          form.append(field("Code actuel", current));
+        }
+        fresh = input("new", { type: "password", autocomplete: "new-password", minLength: 4, placeholder: p.has_code ? "Vide : inchangé" : "Facultatif" });
+        form.append(field(p.has_code ? "Nouveau code" : "Code", fresh));
+      } else {
+        if (p.has_code) {
+          current = input("code", { type: "password", autocomplete: "current-password", required: true });
+          form.append(field(`Code de ${p.name}`, current));
+        }
+        const note = document.createElement("p");
+        note.className = "muted small";
+        note.textContent = "Le code se règle depuis ce profil, une fois ouvert.";
+        form.append(note);
+      }
+      const box = actions("Enregistrer");
+      if (mine && p.has_code) {
+        box.prepend(linkButton("Retirer le code", "link", () => {
+          if (!current.value) {
+            showError(error, "Tape ton code actuel pour le retirer.");
+            current.focus();
+            return;
+          }
+          save(null);
+        }));
+      }
+      form.append(box);
+
+      // code : undefined = inchangé, null = retiré, texte = nouveau code.
+      async function save(code) {
+        const newName = name.value.trim().replace(/\s+/g, " ");
+        const renamed = newName !== p.name;
+        if (renamed && profilesList.some((o) => o.id !== p.id && o.name.toLocaleLowerCase() === newName.toLocaleLowerCase())) {
+          showError(error, "Un profil porte déjà ce nom.");
+          return;
+        }
+        if (code === undefined && !renamed) {
+          form.remove(); // rien à enregistrer
+          return;
+        }
+        if (code !== undefined && p.has_code && !current.value) {
+          showError(error, "Tape ton code actuel pour le changer.");
+          current.focus();
+          return;
+        }
         try {
-          await send(`/api/profiles/${encodeURIComponent(p.id)}`, { method: "PATCH", body: { name: name.value } });
-          location.reload();
+          // Le code d'abord : un code actuel faux arrête tout, sans nom changé à moitié.
+          if (code !== undefined) {
+            await send(`/api/profiles/${encodeURIComponent(p.id)}/code`, { method: "PUT", body: { current: current?.value ?? "", new: code } });
+          }
+          if (renamed) {
+            await send(`/api/profiles/${encodeURIComponent(p.id)}`, { method: "PATCH", body: { name: newName, code: mine ? "" : current?.value ?? "" } });
+          }
+          if (renamed) reloadWith(`Profil ${newName} enregistré.`);
+          else reloadWith(code ? "Code enregistré." : "Code retiré.");
         } catch (err) {
           showError(error, err.message);
+          current?.select();
         }
+      }
+      form.addEventListener("submit", (e) => {
+        e.preventDefault();
+        save(fresh?.value ? fresh.value : undefined);
       });
     });
   }
@@ -451,7 +525,7 @@
         e.preventDefault();
         try {
           await send(`/api/profiles/${encodeURIComponent(p.id)}`, { method: "DELETE", body: { confirm: confirm.value, code: code.value } });
-          location.reload();
+          reloadWith(`Profil ${p.name} supprimé.`);
         } catch (err) {
           showError(error, err.message);
         }
@@ -468,15 +542,16 @@
       link.download = name;
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      if (typeof showMessage === "function") showMessage("Copie de tes données téléchargée.");
     } catch (err) {
       showError($("profile-new-error"), err.message);
     }
   }
 
-  async function addDemo() {
+  async function addDemo(again = false) {
     try {
       await call("/api/profiles/demo");
-      location.reload();
+      reloadWith(again ? "Profil Démo remis à neuf." : "Profil Démo enregistré.");
     } catch (err) {
       showError($("profile-new-error"), err.message);
     }
@@ -492,22 +567,26 @@
       name.className = "profile-row-name";
       name.textContent = p.name;
       li.append(avatar(p), name);
-      if (current && p.id === current.id) {
+      const mine = !!current && p.id === current.id;
+      if (mine) {
         // À gauche, collé au nom (le reste de la ligne : les boutons, à droite).
         const tag = document.createElement("span");
         tag.className = "muted small";
-        tag.textContent = " (Actif)";
+        tag.textContent = "(Actif)";
         name.append(tag);
       }
+      if (p.has_code) name.append(lockIcon());
       const tools = document.createElement("span");
       tools.className = "profile-row-actions";
       if (p.demo) {
         // Profil Démo : tout y est fictif, il se remet à neuf au lieu de s'exporter.
-        tools.append(linkButton("Recréer", "link edit", () => addDemo()));
+        tools.append(linkButton("Recréer", "link edit", () => addDemo(true)));
       } else {
-        tools.append(linkButton("Renommer", "link edit", () => renameForm(li, p)));
+        const edit = linkButton("Modifier", "link edit", () => editForm(li, p, state.profiles, mine));
+        edit.dataset.edit = "";
+        tools.append(edit);
         // Exporter : seulement ses propres données (le serveur refuse celles d'un autre).
-        if (current && p.id === current.id) tools.append(linkButton("Exporter", "link edit", () => exportProfile(p)));
+        if (mine) tools.append(linkButton("Exporter", "link edit", () => exportProfile(p)));
       }
       if (state.profiles.length > 1) tools.append(linkButton("Supprimer", "link", () => deleteForm(li, p)));
       li.append(tools);
@@ -515,14 +594,14 @@
     }));
     list.hidden = !state.enabled;
     $("profile-demo-add").hidden = state.profiles.some((p) => p.demo);
-    $("profile-demo-add").addEventListener("click", addDemo);
+    $("profile-demo-add").addEventListener("click", () => addDemo());
 
     const form = $("form-profile-new");
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
       try {
-        await call("/api/profiles", { name: form.name.value });
-        location.reload();
+        const created = await call("/api/profiles", { name: form.name.value });
+        reloadWith(`Profil ${created.name} enregistré.`);
       } catch (err) {
         showError($("profile-new-error"), err.message);
       }
@@ -544,8 +623,8 @@
       button.disabled = true;
       button.setAttribute("aria-busy", "true");
       try {
-        await send(`/api/profiles/restore?name=${encodeURIComponent(restore.name.value)}`, { raw: await file.arrayBuffer() });
-        location.reload();
+        const restored = await send(`/api/profiles/restore?name=${encodeURIComponent(restore.name.value)}`, { raw: await file.arrayBuffer() });
+        reloadWith(`Profil ${restored.name} restauré.`);
       } catch (err) {
         showError($("profile-restore-error"), err.message);
       } finally {

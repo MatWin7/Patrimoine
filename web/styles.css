@@ -871,7 +871,9 @@ button.tip[hidden] { display: none; }
 .profile-photo .avatar { width: 48px; height: 48px; font-size: var(--t-xl); }
 .photo-pick { cursor: pointer; color: var(--accent); font-size: var(--t-md); }
 .photo-pick:hover { text-decoration: underline; }
-.profile-photo .link { margin-left: auto; }
+/* « Retirer » suit « Choisir une photo » ; « Modifier » (nom et code, D-154) tout à droite. */
+.profile-photo .link { margin-left: 0; align-self: center; } /* les boutons se calent sinon en bas (align-self: end) */
+.profile-photo .profile-edit-link { margin-left: auto; }
 .profile-toggle { display: inline-flex; align-items: center; gap: var(--s-2); padding: var(--s-1) var(--s-3) var(--s-1) var(--s-1); margin-left: var(--s-1); border-radius: 999px; background: var(--surface); box-shadow: var(--shadow-button); }
 .profile-toggle:hover { background: var(--control-hover); }
 .profile-toggle .avatar { width: 28px; height: 28px; }
@@ -888,7 +890,20 @@ button.tip[hidden] { display: none; }
 /* Dans la liste du bouton de profil, le cadenas suit la ligne (à droite du nom) au lieu de se poser sur le coin du panneau. */
 .picker-profile-row .picker-lock { position: static; flex: none; margin-left: auto; }
 .profile-open label { display: flex; flex-direction: row; align-items: center; gap: var(--s-2); white-space: nowrap; }
-.profile-open label input { flex: 1; min-width: 0; }
+.profile-open label input, .profile-open label .reveal { flex: 1; min-width: 0; }
+/* Œil des champs de code (D-154) : notre bouton, dans le champ à droite ; celui que WebView2
+   (Edge) dessine seul est masqué (on ne pouvait plus écrire après un clic dessus). */
+input::-ms-reveal, input::-ms-clear { display: none; }
+.reveal { position: relative; display: flex; margin-top: auto; }
+.reveal > input { flex: 1; min-width: 0; box-sizing: border-box; height: var(--field-h); padding-right: var(--field-h); }
+button.reveal-toggle {
+  position: absolute; top: 0; right: 0; bottom: 0; width: var(--field-h); padding: 0; align-self: auto;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--text-3); background: none; border: none; box-shadow: none; border-radius: var(--radius);
+}
+button.reveal-toggle:hover { color: var(--text); background: none; }
+button.reveal-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; }
+button.reveal-toggle .ic { width: 18px; height: 18px; }
 .profile-open { display: flex; flex-direction: column; gap: var(--s-3); margin-bottom: var(--s-3); padding: var(--s-3) var(--s-4); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
 .crop-dialog { width: min(320px, calc(100vw - 32px)); }
 .crop-dialog canvas { display: block; width: 100%; height: auto; aspect-ratio: 1; margin: var(--s-3) 0; border-radius: var(--radius); background: var(--surface-2); cursor: grab; touch-action: none; }
@@ -897,14 +912,16 @@ label.crop-zoom { display: flex; flex-direction: row; align-items: center; gap: 
 .ask-dialog { width: min(420px, calc(100vw - 32px)); }
 .ask-dialog form { display: flex; flex-direction: column; gap: var(--s-3); }
 .ask-dialog .picker-actions { margin-top: var(--s-1); }
-.profile-code { display: flex; flex-direction: column; gap: var(--s-3); margin-top: var(--s-4); padding-top: var(--s-4); border-top: 1px solid var(--border); }
-.profile-code h3 { margin: 0; font-size: var(--t-md); }
-.profile-code .picker-actions { justify-content: space-between; }
-.profile-code button[type="submit"] { margin-left: auto; }
 .profiles-list { list-style: none; margin: 0 0 var(--s-4); padding: 0; }
 .profiles-list li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); padding: var(--s-2) 0; border-top: 1px solid var(--border); }
 .profiles-list li:first-child { border-top: none; }
-.profile-row-name { flex: 1; }
+.profile-row-name { flex: 1; display: inline-flex; align-items: center; gap: var(--s-2); }
+/* Cadenas du profil qui a un code (D-154), collé au nom comme dans le menu du profil. */
+.profile-row-name .picker-lock { position: static; flex: none; }
+/* « Retirer le code » à gauche des boutons ; sur un téléphone, seul sur sa ligne au-dessus. */
+.profile-inline .picker-actions { flex-wrap: wrap; }
+.profile-inline .picker-actions .link { margin-right: auto; }
+@media (max-width: 480px) { .profile-inline .picker-actions .link { flex-basis: 100%; text-align: left; } }
 .profile-row-actions { display: flex; gap: var(--s-3); margin-left: auto; }
 .profile-inline { display: flex; flex-direction: column; gap: var(--s-3); margin: 0 0 var(--s-3); padding: var(--s-3) var(--s-4); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
 .profile-inline button.danger { background: var(--ko); border-color: var(--ko); color: var(--on-accent); }

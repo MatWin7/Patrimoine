@@ -155,6 +155,33 @@ def test_seul_le_profil_ouvert_change_son_code(data_dir):
         assert client.post("/api/profiles/marie/open", json={"code": "2222"}).status_code == 200
 
 
+def test_renommer_un_autre_profil_protege_demande_son_code(data_dir):
+    """D-154 : comme pour la suppression, le nom d'un autre profil protégé ne change qu'avec son
+    code ; son propre profil (déjà ouvert) et un profil sans code se renomment sans."""
+    profiles.create("Marie", code="1111")
+    profiles.create("Paul")
+    with TestClient(app) as client:
+        client.post("/api/profiles/principal/open", json={})
+        sans = client.patch("/api/profiles/marie", json={"name": "Marie D."})
+        assert sans.status_code == 400 and profiles.get("marie").name == "Marie"
+        faux = client.patch("/api/profiles/marie", json={"name": "Marie D.", "code": "0000"})
+        assert faux.status_code == 400
+        ok = client.patch("/api/profiles/marie", json={"name": "Marie D.", "code": "1111"})
+        assert ok.status_code == 200 and ok.json()["name"] == "Marie D."
+        assert client.patch("/api/profiles/paul", json={"name": "Paul B."}).status_code == 200
+        assert client.patch("/api/profiles/principal", json={"name": "Moi"}).status_code == 200
+        client.post("/api/profiles/marie/open", json={"code": "1111"})
+        assert client.patch("/api/profiles/marie", json={"name": "Marie"}).status_code == 200
+    # Les essais ratés comptent avec ceux des autres portes (ouvrir, supprimer) : cinq de suite
+    # bloquent aussi le renommage.
+    for _ in range(profiles.MAX_FAILURES):
+        with pytest.raises(profiles.ProfileError):
+            profiles.rename("marie", "Autre", code="9999")
+    with pytest.raises(profiles.LockedOut):
+        profiles.rename("marie", "Autre", code="1111")
+    assert profiles.get("marie").name == "Marie"
+
+
 def test_profil_demo_refuse_un_code(data_dir):
     demo = profiles.create_demo()
     with pytest.raises(profiles.ProfileError):
