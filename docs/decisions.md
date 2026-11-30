@@ -1173,3 +1173,19 @@ Série de retouches demandée par James (fil 3 sur 3 de la liste du 27/11, aprè
 **Style des bandeaux.** Un seul style, celui de l'alerte jaune : fond de carte, barre colorée de 4 px à gauche, texte de la couleur du sens. Vert = succès, rouge = erreur, bleu (`--accent`) = consigne neutre, jaune = alerte. Captures clair et sombre regardées dans Chromium.
 
 **Non vérifié.** Mac et Windows (WebKit, WebView2) : essais seulement dans Chromium.
+
+## D-154 · 2026-11-30 · Profils : « Modifier » (nom et code) dans la carte Profils, cadenas, œil des champs de code
+
+**Un seul endroit.** Le nom et le code d'un profil se règlent par « Modifier » (ex-« Renommer ») dans la carte Profils de Réglages. Le formulaire du code quitte le menu du profil (en haut à droite), qui garde la photo, « Changer de compte » et un lien « Modifier le nom ou le code » vers ce formulaire.
+
+**Qui change quoi.** Son propre profil : le nom sans code (il est ouvert), le code en redonnant l'ancien (poser, changer, ou « Retirer le code »). Un autre profil : son nom seulement, et s'il a un code, il est demandé (comme pour le supprimer, D-098) ; le serveur le vérifie avec le même compteur d'essais que l'ouverture et la suppression (5 ratés : 1 min de blocage, D-138). Son code ne se change jamais depuis un autre profil : poser un code sur le profil d'un autre l'en priverait. Le code est envoyé avant le nom : un code actuel faux n'enregistre rien (le nom en double est vérifié dans la page avant l'envoi).
+
+**Cadenas.** Le même dessin (`lockIcon` de `web/profiles.js`) sur l'écran « Qui consulte ? », dans le menu du profil et, nouveau, dans la carte Profils à côté du nom.
+
+**Œil des champs de code.** WebView2 (Edge) dessine seul un œil dans un champ de mot de passe ; après un clic dessus, on ne pouvait plus écrire. Il est masqué (`::-ms-reveal`) et remplacé par un bouton à nous (`web/entree.js`), le même sur Windows, Mac et Linux : il montre ou cache le code sans quitter le champ ni déplacer le curseur, et le code redevient caché à l'envoi du formulaire. Posé sur tout champ « password », y compris ceux créés plus tard (carte Profils, tutoriel, clé CoinGecko).
+
+**Messages verts.** Après une action sur les profils, un message dit qu'elle est faite (tutoiement, « enregistré » / « supprimé ») : profil enregistré, code enregistré ou retiré, profil supprimé, restauré, Démo enregistré ou remis à neuf, photo enregistrée ou retirée, copie téléchargée. La page se recharge après la plupart de ces actions : le texte attend dans `sessionStorage` (onglet seulement, aucun montant) et s'affiche une fois l'app chargée ; il est jeté si l'écran « Qui consulte ? » s'affiche.
+
+**Corrections.** « Code de <profil> » du menu du profil : le texte et le nom forment un seul bloc (l'écart du `gap` faisait une espace en trop). « Annuler » de ce formulaire en bouton d'accompagnement, comme « Retour » sur l'écran d'accueil.
+
+**Non vérifié.** Windows (WebView2) et Mac (WebKit) : essais seulement dans Chromium. Le masquage de l'œil d'Edge ne peut pas être essayé ici.

@@ -102,8 +102,8 @@ def lock_profile(request: Request, response: Response) -> None:
 
 @router.patch("/api/profiles/{profile_id}")
 def patch_profile(profile_id: str, body: ProfilePatchIn, request: Request) -> dict:
-    """Renommer un profil (depuis n'importe quel profil ouvert : le nom n'est pas secret) ;
-    « tutoriel vu » seulement pour son propre profil."""
+    """Renommer un profil depuis n'importe quel profil ouvert ; celui d'un autre profil protégé
+    demande son code, comme la suppression (D-154). « Tutoriel vu » : son propre profil seul."""
     current = _current(request)
     try:
         if body.tutorial_done is not None:
@@ -111,7 +111,8 @@ def patch_profile(profile_id: str, body: ProfilePatchIn, request: Request) -> di
                 raise HTTPException(403, "Tu ne peux changer ce réglage que sur le profil ouvert.")
             profiles.set_tutorial_done(profile_id, body.tutorial_done)
         if body.name is not None:
-            profiles.rename(profile_id, body.name)
+            mine = current is not None and current.id == profile_id
+            profiles.rename(profile_id, body.name, code=None if mine else body.code)
     except profiles.ProfileError as err:
         raise _profile_error(err) from err
     return profiles.get(profile_id).public()
