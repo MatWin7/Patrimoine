@@ -1168,6 +1168,6 @@ Série de retouches demandée par James (fil 3 sur 3 de la liste du 27/11, aprè
 
 **Pourquoi.** James a relu la liste complète des messages : certains mêlaient infinitif et tutoiement, d'autres montraient du jargon (« code SQL », « BCE nécessaire »).
 
-**Non fait.** Messages verts de consigne (tutoriel, « Complète la date… ») : ils restent verts, un ton neutre est à décider. Retours verts manquants sur les profils : avec le fil D-154. Les textes du terminal et du lancement ne changent pas.
+**Non fait.** Les consignes affichées en bandeau (tutoriel, « Complète la date… ») passent en gris neutre : `showMessage(texte, "info")`. Retours verts manquants sur les profils : avec le fil D-154. Les textes du terminal et du lancement ne changent pas.
 
 **Non vérifié.** Aucun essai à l'écran : changement de texte seulement, tests et lint passent.

@@ -357,6 +357,7 @@ button.link { border: none; background: none; box-shadow: none; color: var(--ko)
 .toast button.icon { flex: none; padding: 0 var(--s-1); }
 .toast.ok { background: var(--ok-soft); }
 .toast.ko { background: var(--ko-soft); }
+.toast.info { background: var(--surface-2); }
 .toast.warn { border-left: 4px solid var(--warn); background: var(--surface); }
 .muted { color: var(--text-2); font-size: var(--t-md); }
 .small { font-size: var(--t-sm); }

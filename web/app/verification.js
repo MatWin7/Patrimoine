@@ -145,7 +145,7 @@ function prefillOperation(type, line) {
   syncOperationForm(form);
   form.scrollIntoView({ behavior: "smooth", block: "center" });
   form.unit_price.focus();
-  showMessage(`Complète la date et le prix de ${type === "achat" ? "l'achat" : "la vente"} d'après ton relevé.`);
+  showMessage(`Complète la date et le prix de ${type === "achat" ? "l'achat" : "la vente"} d'après ton relevé.`, "info");
 }
 
 let presetAsset = {};
