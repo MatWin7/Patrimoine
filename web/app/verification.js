@@ -158,6 +158,8 @@ function openAsset(asset = null, preset = {}) {
   fillForm(form, asset, { asset_class: "etf", currency: "EUR", ...fields });
   presetAsset = fields; // champs du relevé : gardés visibles même hors de la classe
   $("asset-ticker-choices").hidden = true;
+  showFillResult("", "info");
+  checkTickerField();
   // Actif créé depuis un relevé : rappel de la devise à respecter (D-071).
   $("asset-currency-hint").hidden = !hint;
   $("asset-currency-hint").textContent = hint ?? "";
@@ -390,40 +392,117 @@ async function checkHealth() {
   el.title = text;
   el.firstElementChild.textContent = text;
 }
-// « Chercher le ticker » (D-083) : table locale, sinon Yahoo, à partir de l'ISIN saisi ; les
-// cotations dans la devise du formulaire d'abord. Un clic sur l'une remplit ticker et devise.
-$("asset-find-ticker").addEventListener("click", async (event) => {
+// « Remplir » (D-155, reprend « Chercher le ticker », D-083). Le champ accepte un ticker Yahoo
+// ou un ISIN. Ticker : nom, devise, classe et place viennent de Yahoo (/api/tickers/info) ; ISIN :
+// table locale, sinon Yahoo, et un clic sur une cotation complète la fiche de la même façon.
+// Seul l'identifiant part, jamais un montant.
+const ISIN_RE = /^[A-Z]{2}[A-Z0-9]{9}[0-9]$/;
+const FILL_CLASSES = { etf: "ETF", action: "Action", fonds: "Fonds", crypto: "Crypto" };
+
+function showFillResult(text, kind) {
+  const el = $("asset-fill-result");
+  el.textContent = text;
+  el.className = `wide filter-banner fill-result ${kind}`;
+  el.hidden = !text;
+}
+
+// Un ISIN dans ce champ ne ferait pas de ticker : le navigateur refuse l'envoi tant qu'il y reste.
+function checkTickerField() {
+  const field = $("form-asset").ticker;
+  field.setCustomValidity(ISIN_RE.test(field.value.trim().toUpperCase())
+    ? "Clique sur « Remplir » pour trouver le ticker de cet ISIN." : "");
+}
+$("form-asset").ticker.addEventListener("input", checkTickerField);
+
+// Complète la fiche d'après un ticker. Le nom n'écrase jamais celui que tu as saisi.
+async function fillFromTicker(ticker, isin = "") {
   const form = $("form-asset");
-  const isin = form.isin.value.trim().toUpperCase();
+  const info = await api(`/api/tickers/info?${new URLSearchParams({ ticker })}`);
+  const done = [];
+  const missing = [];
+  form.ticker.value = info.ticker;
+  checkTickerField();
+  if (info.name) {
+    if (!form.name.value.trim()) {
+      form.name.value = info.name;
+      done.push("nom");
+    }
+  } else {
+    missing.push("nom");
+  }
+  if (info.currency) {
+    form.currency.value = info.currency;
+    done.push(`devise (${info.currency})`);
+  } else {
+    missing.push("devise");
+  }
+  if (info.asset_class) {
+    if (form.asset_class.value !== info.asset_class) {
+      form.asset_class.value = info.asset_class;
+      syncAssetForm();
+    }
+    done.push(`classe (${FILL_CLASSES[info.asset_class]})`);
+  } else {
+    missing.push("classe");
+  }
+  const foundIsin = isin || info.isin;
+  if (foundIsin && !form.isin.value.trim()) form.isin.value = foundIsin;
+  if (foundIsin) done.push("ISIN");
+  else if (!form.isin.value.trim() && !form.isin.closest("[hidden]")) missing.push("ISIN");
+  if (info.exchange) done.push(`place : ${info.exchange}`);
+  // Yahoo ne donne jamais les frais courants (TER) : à lire sur le DIC du fonds.
+  if (!form.ter.closest("[hidden]") && !form.ter.value.trim()) missing.push("frais courants");
+  const text = `${done.length ? `Rempli : ${done.join(", ")}.` : "Rien à compléter."}${missing.length ? ` Non trouvé chez Yahoo : ${missing.join(", ")}. À saisir toi-même.` : ""}`;
+  showFillResult(text, missing.length ? "info" : "ok");
+}
+
+$("asset-fill").addEventListener("click", async (event) => {
+  const form = $("form-asset");
+  const button = event.currentTarget;
+  const value = form.ticker.value.trim().toUpperCase();
   const box = $("asset-ticker-choices");
-  if (!/^[A-Z]{2}[A-Z0-9]{9}[0-9]$/.test(isin)) {
-    showMessage("Saisis d'abord l'ISIN du titre (12 caractères, ex. FR0011871128).", true);
+  box.hidden = true;
+  if (!value) {
+    showFillResult("Saisis d'abord un ticker Yahoo (ex. CW8.PA) ou un ISIN (ex. LU1681043599).", "ko");
     return;
   }
-  const currency = form.currency.value.trim().toUpperCase() || "EUR";
-  event.target.disabled = true;
-  event.target.setAttribute("aria-busy", "true");
+  button.disabled = true;
+  button.setAttribute("aria-busy", "true");
   try {
-    const data = await api(`/api/tickers?${new URLSearchParams({ isin, currency })}`);
-    const label = document.createElement("span");
-    label.className = "muted small";
-    label.textContent = data.quotes.length ? "Cotations trouvées :" : "Aucune cotation trouvée chez Yahoo : saisis le ticker à la main.";
-    box.replaceChildren(label, ...data.quotes.map((q) => zoomChip(
+    if (!ISIN_RE.test(value)) {
+      showFillResult("", "info");
+      await fillFromTicker(value);
+      return;
+    }
+    const currency = form.currency.value.trim().toUpperCase() || "EUR";
+    const data = await api(`/api/tickers?${new URLSearchParams({ isin: value, currency })}`);
+    if (data.quotes.length === 1) {
+      await fillFromTicker(data.quotes[0].ticker, value);
+      return;
+    }
+    if (!data.quotes.length) {
+      showFillResult("Aucune cotation trouvée chez Yahoo pour cet ISIN. Saisis le ticker à la main.", "ko");
+      return;
+    }
+    showFillResult("Plusieurs cotations trouvées : choisis celle que tu suis.", "info");
+    box.replaceChildren(...data.quotes.map((q) => zoomChip(
       `${q.ticker} · ${q.currency}${q.price ? ` · ${formatDecimal(q.price, q.currency)}` : ""}`,
-      q.ticker === form.ticker.value.trim().toUpperCase(),
-      () => {
-        form.ticker.value = q.ticker;
-        form.currency.value = q.currency;
-        if (!form.name.value.trim() && q.name) form.name.value = q.name;
+      false,
+      async () => {
         box.hidden = true;
+        try {
+          await fillFromTicker(q.ticker, value);
+        } catch (err) {
+          showFillResult(frenchError(err.message), "ko");
+        }
       },
     )));
     box.hidden = false;
   } catch (err) {
-    showMessage(err.message, true);
+    showFillResult(frenchError(err.message), "ko");
   } finally {
-    event.target.disabled = false;
-    event.target.removeAttribute("aria-busy");
+    button.disabled = false;
+    button.removeAttribute("aria-busy");
   }
 });
 

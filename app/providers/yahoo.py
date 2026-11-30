@@ -60,6 +60,38 @@ def get_price(client: httpx2.Client, ticker: str) -> Price:
     return Price(price / unit, currency, "yahoo", datetime.now(UTC), previous)
 
 
+# Type d'instrument de Yahoo -> classe d'actif de l'app (D-155). Les autres types (indice,
+# future, devise...) n'ont pas de classe : le champ reste à choisir.
+CLASSES = {"ETF": "etf", "EQUITY": "action", "MUTUALFUND": "fonds", "CRYPTOCURRENCY": "crypto"}
+
+
+def get_info(client: httpx2.Client, ticker: str) -> dict:
+    """Fiche d'un ticker d'après la même réponse que le cours (D-155) : nom, devise, classe,
+    place de cotation. Une information absente chez Yahoo vaut None. Seul le ticker part."""
+    data = get_json(
+        client,
+        URL.format(ticker=quote(ticker, safe="")),
+        params={"range": "1d", "interval": "1d"},
+    )
+    try:
+        meta = data["chart"]["result"][0]["meta"]
+        positive_decimal(meta["regularMarketPrice"])
+    except (KeyError, IndexError, TypeError) as err:
+        raise ProviderError(f"ticker {ticker} introuvable chez Yahoo") from err
+    try:
+        currency = _currency(meta, ticker)[0]
+    except ProviderError:
+        currency = None
+    name = meta.get("longName") or meta.get("shortName")
+    exchange = meta.get("fullExchangeName") or meta.get("exchangeName")
+    return {
+        "name": name.strip() if isinstance(name, str) and name.strip() else None,
+        "currency": currency,
+        "asset_class": CLASSES.get(meta.get("instrumentType")),
+        "exchange": exchange if isinstance(exchange, str) and exchange else None,
+    }
+
+
 def get_history(
     client: httpx2.Client, ticker: str, start: date, end: date
 ) -> tuple[str, list[tuple[date, Decimal]]]:

@@ -60,3 +60,20 @@ def find_ticker(client: HttpClient, isin: str, currency: str = "EUR") -> dict:
             "Réessaie dans un moment ou saisis-le toi-même.",
         ) from err
     return {"source": "yahoo", "quotes": quotes}
+
+
+@router.get("/api/tickers/info")
+def ticker_info(client: HttpClient, ticker: str) -> dict:
+    """Fiche d'un ticker Yahoo (D-155) pour le bouton « Remplir » : nom, devise, classe, place,
+    et l'ISIN quand la table locale le connaît. Seul le ticker part chez Yahoo."""
+    ticker = ticker.strip().upper()
+    if not re.fullmatch(r"[A-Z0-9^][A-Z0-9.^=-]{0,19}", ticker):
+        raise HTTPException(status_code=422, detail="Ticker invalide.")
+    try:
+        info = yahoo.get_info(client, ticker)
+    except providers.ProviderError as err:
+        raise HTTPException(
+            status_code=404,
+            detail="Ticker introuvable chez Yahoo. Vérifie-le (ex. CW8.PA).",
+        ) from err
+    return {"ticker": ticker, "isin": tickers.isin_of(ticker), **info}

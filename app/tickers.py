@@ -57,6 +57,15 @@ def known(isin: str, currency: str) -> str | None:
     return KNOWN.get(isin.strip().upper(), {}).get(currency.strip().upper())
 
 
+def isin_of(ticker: str) -> str | None:
+    """ISIN d'un ticker de la table locale (Yahoo ne donne pas l'ISIN), sinon None."""
+    ticker = ticker.strip().upper()
+    for isin, by_currency in KNOWN.items():
+        if ticker in by_currency.values():
+            return isin
+    return None
+
+
 def _rank(symbol: str, isin: str) -> tuple[int, int]:
     if symbol.startswith(isin):
         return (2, 0)
