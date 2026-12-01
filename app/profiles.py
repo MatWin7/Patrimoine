@@ -566,8 +566,10 @@ def open_session(profile_id: str, code: str = "", just_created: bool = False) ->
     return token
 
 
-def session_profile(token: str | None) -> Profile | None:
-    """Profil d'un jeton encore valide ; prolonge la session. None si absent, inconnu, expiré."""
+def session_profile(token: str | None, touch: bool = True) -> Profile | None:
+    """Profil d'un jeton encore valide. None si absent, inconnu, expiré. `touch` prolonge la
+    session : faux pour les appels que la page lance seule sans que personne n'y touche
+    (état du serveur chaque minute, cours actualisés), qui la gardaient ouverte sans fin (D-161)."""
     if not token:
         return None
     now = _now()
@@ -578,7 +580,8 @@ def session_profile(token: str | None) -> Profile | None:
         if now - session.last_seen > idle_limit():
             del _sessions[token]
             return None
-        session.last_seen = now
+        if touch:
+            session.last_seen = now
     profile = get(session.profile_id)
     if profile is None:  # profil retiré de la liste pendant la session
         close_session(token)

@@ -135,6 +135,9 @@ $("message").querySelector("[data-close-toast]").addEventListener("click", () =>
 function profileHeaders() {
   const headers = { "Content-Type": "application/json" };
   if (window.patrimoineProfile) headers["X-Profile-Id"] = window.patrimoineProfile.id;
+  // Personne n'a touché à la page depuis une minute et demie : cet appel part tout seul (état
+  // du serveur, cours actualisés) et ne repousse pas le verrouillage (D-161).
+  if (window.patrimoineInactivite?.idle()) headers["X-Idle"] = "1";
   return headers;
 }
 
