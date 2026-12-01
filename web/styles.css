@@ -355,10 +355,10 @@ button.link { border: none; background: none; box-shadow: none; color: var(--ko)
 #toasts .toast { margin: 0; box-shadow: var(--shadow); }
 .toast.fading { opacity: 0; }
 .toast button.icon { flex: none; padding: 0 var(--s-1); }
-/* Messages (bandeaux, toasts) : un cadre fin de la couleur du message tout autour, plus épais
-   à gauche ; texte en couleur du texte (D-157, D-158). */
+/* Messages (bandeaux, toasts) : cadre de la couleur du message, épais à gauche et à droite,
+   fin en haut et en bas ; texte en couleur du texte (D-157, D-158). */
 .toast.ok, .toast.ko, .toast.info, .toast.warn, .fill-result, .delete-warning {
-  border: 1px solid var(--bar, var(--accent)); border-left-width: 4px; color: var(--text);
+  border: 1px solid var(--bar, var(--accent)); border-width: 1px 4px; color: var(--text);
 }
 .toast.ok, .toast.ko, .toast.info, .toast.warn { background: var(--surface); }
 .fill-result.ok, .fill-result.ko, .fill-result.warn { color: var(--text); } /* devant .ok, .warn */
