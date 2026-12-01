@@ -328,6 +328,18 @@
       <p class="filter-banner fill-result warn" id="geo-missing" hidden></p>
       <p class="muted small" id="geo-note"></p>
     </section>
+    <section class="card" data-card="exposition-secteurs">
+      <div class="card-head">
+        <h2>Exposition par secteur <button type="button" class="tip" data-tip="Part en actions seulement (actions, ETF et fonds actions) : obligations, espèces, livrets, immobilier, fonds euros, or et crypto n'ont pas de secteur. Chaque ligne est répartie selon les secteurs de sa fiche (Gérer, Actifs) : secteur Yahoo d'une action (« Remplir »), fichier de l'émetteur d'un ETF, ou saisie. Sans rien de saisi, un ETF prend le modèle de son indice. Secteurs : classification GICS de MSCI et S&amp;P." aria-label="Plus d'infos">?</button></h2>
+        <span class="muted small">Dans quels secteurs ta part en actions est investie</span>
+      </div>
+      <div class="table-fit"><table id="sector-table">
+        <thead><tr><th data-sort="name"><button type="button" class="sort">Secteur</button></th><th class="sector-bar-col" aria-hidden="true"></th><th class="num" data-sort="pct"><button type="button" class="sort">Part</button></th><th class="num" data-sort="value"><button type="button" class="sort">Valeur</button></th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+      <p class="filter-banner fill-result warn" id="sector-missing" hidden></p>
+      <p class="muted small" id="sector-note"></p>
+    </section>
     <section class="card" data-card="listes-de-suivi">
       <div class="card-head">
         <h2>Listes de suivi</h2>
@@ -1345,6 +1357,13 @@
       <div class="wide geo-rows" id="asset-geo-rows" hidden>
         <div id="asset-geo-list"></div>
         <p class="geo-rows-foot"><button type="button" class="chip" id="asset-geo-add">Ajouter un pays</button> <span class="muted small" id="asset-geo-total"></span></p>
+      </div>
+      <label data-for="action etf fonds"><span class="lab">Exposition par secteur <button type="button" class="tip" data-tip="Secteurs où l'actif est investi, pour la carte « Exposition par secteur » de l'onglet Visualisations. Automatique : un ETF prend le modèle de son indice (positions SPDR et fiche STOXX de fin 2026), ou le secteur écrit dans son nom. Action : « Remplir » choisit le secteur donné par Yahoo. « Fichier de l'émetteur » remplit aussi les secteurs. Un ETF obligataire ou monétaire ne compte pas." aria-label="Plus d'infos">?</button></span>
+        <select id="asset-sector-model"></select>
+      </label>
+      <div class="wide geo-rows" id="asset-sector-rows" hidden>
+        <div id="asset-sector-list"></div>
+        <p class="geo-rows-foot"><button type="button" class="chip" id="asset-sector-add">Ajouter un secteur</button> <span class="muted small" id="asset-sector-total"></span></p>
       </div>
       <p class="wide filter-banner fill-result" id="asset-geo-file-result" role="status" hidden></p>
       <p class="muted small wide" id="asset-help"></p>

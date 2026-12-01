@@ -396,6 +396,26 @@ def set_asset_countries(conn: sqlite3.Connection, asset_id: int, parts: dict[str
     )
 
 
+# --- Exposition par secteur (D-159) -----------------------------------------------------
+
+
+def list_asset_sectors(conn: sqlite3.Connection) -> dict[int, dict[str, Decimal]]:
+    """Répartitions enregistrées : {id d'actif: {clé de secteur: part en %}}."""
+    out: dict[int, dict[str, Decimal]] = {}
+    for row in conn.execute("SELECT asset_id, sector, weight FROM asset_sector ORDER BY rowid"):
+        out.setdefault(row["asset_id"], {})[row["sector"]] = from_db(row["weight"])
+    return out
+
+
+def set_asset_sectors(conn: sqlite3.Connection, asset_id: int, parts: dict[str, Decimal]) -> None:
+    """Remplace la répartition par secteur d'un actif ; vide = revenir à celle devinée."""
+    conn.execute("DELETE FROM asset_sector WHERE asset_id = ?", (asset_id,))
+    conn.executemany(
+        "INSERT INTO asset_sector (asset_id, sector, weight) VALUES (?, ?, ?)",
+        [(asset_id, key, to_db(weight)) for key, weight in parts.items()],
+    )
+
+
 # --- Allocation cible (D-058) --------------------------------------------------
 
 

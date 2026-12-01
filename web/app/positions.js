@@ -614,5 +614,6 @@ function renderPortfolio(portfolio, view = portfolio) {
   if (currentPage === "visualisations") { // sans attendre l'historique
     renderTreemap();
     renderExposure();
+    renderSectors();
   }
 }

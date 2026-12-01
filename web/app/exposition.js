@@ -207,6 +207,7 @@ async function openAssetGeo(assetId) {
     geoRef = null;
   }
   select.disabled = !geoRef;
+  openAssetSectors(assetId); // secteurs (D-159), mêmes données
   if (!geoRef) {
     select.replaceChildren(new Option("Indisponible", "auto"));
     return;
@@ -335,6 +336,7 @@ async function readGeoFile(file) {
         syncGeoModel();
         showGeoFileResult(`${filled}${why} Choisis le modèle de son indice, ou le fichier d'un ETF physique sur le même indice.`, "warn");
       }
+      fillSectorsFromFile(res);
       fillTickerFromIsin(res.fund);
       return;
     }
@@ -345,7 +347,8 @@ async function readGeoFile(file) {
     const facts = [`${count} pays`];
     if (res.as_of) facts.push(`positions du ${frDate(res.as_of)}`);
     if (Number(res.weight_ignored) > 0) facts.push(`${formatDecimal(res.weight_ignored)} % ignorés (liquidités, dérivés, pays inconnus)`);
-    showGeoFileResult(`${filled}Répartition lue : ${facts.join(", ")}.${res.by_isin ? " Pays déduits des ISIN, moins précis." : ""} Vérifie puis enregistre.`, res.by_isin || res.unknown.length ? "warn" : "ok");
+    const sectors = fillSectorsFromFile(res);
+    showGeoFileResult(`${filled}Répartition lue : ${facts.join(", ")}.${res.by_isin ? " Pays déduits des ISIN, moins précis." : ""}${sectors} Vérifie puis enregistre.`, res.by_isin || res.unknown.length ? "warn" : "ok");
     fillTickerFromIsin(res.fund);
   } catch (err) {
     showGeoFileResult(err.message, "ko");

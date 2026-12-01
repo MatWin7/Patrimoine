@@ -1115,3 +1115,10 @@ td { padding: var(--s-2) var(--s-3); font-size: var(--t-sm); }
 /* Frais courants des fonds : lignes plus aérées, comptes en tête de groupe, chiffres alignés. */
 #ter-lines-table td, #ter-lines-table th { padding-top: var(--s-3); padding-bottom: var(--s-3); }
 #ter-lines-table td.num { font-variant-numeric: tabular-nums; }
+
+/* Exposition par secteur (D-159) : barre proportionnelle à la plus grosse part, dans le tableau. */
+#sector-table td:first-child { white-space: normal; }
+.sector-bar-col { width: 40%; }
+.sector-bar { display: block; height: var(--s-2); border-radius: var(--r-xs); background: var(--surface-2); overflow: hidden; }
+.sector-bar > span { display: block; height: 100%; border-radius: var(--r-xs); background: var(--accent); }
+@media (max-width: 480px) { .sector-bar-col { width: 25%; } #sector-table th, #sector-table td { padding-left: var(--s-1); padding-right: var(--s-1); } }

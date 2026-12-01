@@ -301,6 +301,7 @@ const SORT_DEFAULTS = {
   "rewards-recent-table": { key: "date", dir: "desc" },
   "outbound-table": { key: null, dir: "asc" },
   "geo-table": { key: "pct", dir: "desc" },
+  "sector-table": { key: "pct", dir: "desc" },
 };
 const sortNumeric = {};
 

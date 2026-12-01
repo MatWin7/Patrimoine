@@ -246,6 +246,10 @@ def create_asset(body: AssetIn) -> dict:
             repository.set_asset_category(conn, asset.id, body.category)
             if body.countries is not None:
                 repository.set_asset_countries(conn, asset.id, _countries(body))
+            if body.sectors is not None:
+                repository.set_asset_sectors(
+                    conn, asset.id, {c.sector: c.weight for c in body.sectors}
+                )
             asset = repository.get_asset(conn, asset.id)
     except sqlite3.IntegrityError as err:
         raise conflict(err) from err
@@ -279,6 +283,10 @@ def update_asset(asset_id: int, body: AssetIn, client: HttpClient) -> dict:
             repository.set_asset_category(conn, asset_id, body.category)
             if body.countries is not None:
                 repository.set_asset_countries(conn, asset_id, _countries(body))
+            if body.sectors is not None:
+                repository.set_asset_sectors(
+                    conn, asset_id, {c.sector: c.weight for c in body.sectors}
+                )
             asset = repository.get_asset(conn, asset_id)
             if changed and not asset.ticker and not asset.coingecko_id:
                 valuations.refresh_latest(conn, asset)  # valeur saisie, dans la nouvelle devise

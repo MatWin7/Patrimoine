@@ -5,7 +5,7 @@ import re
 
 from fastapi import APIRouter, HTTPException
 
-from app import config, providers, tickers
+from app import config, providers, secteurs, tickers
 from app.api.common import price_text
 from app.api.deps import HttpClient
 from app.providers import coingecko, yahoo
@@ -76,4 +76,11 @@ def ticker_info(client: HttpClient, ticker: str) -> dict:
             status_code=404,
             detail="Ticker introuvable chez Yahoo. Vérifie-le (ex. CW8.PA).",
         ) from err
-    return {"ticker": ticker, "isin": tickers.isin_of(ticker), **info}
+    # Secteur d'une action (D-159) : recherche Yahoo, sans bloquer la fiche si elle échoue.
+    sector = None
+    if info.get("asset_class") == "action":
+        try:
+            sector = secteurs.secteur(yahoo.get_sector(client, ticker) or "")
+        except providers.ProviderError:
+            sector = None
+    return {"ticker": ticker, "isin": tickers.isin_of(ticker), **info, "sector": sector}

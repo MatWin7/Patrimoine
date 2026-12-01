@@ -11,7 +11,7 @@ from typing import Annotated, Literal
 import httpx2
 from fastapi import APIRouter, Depends, HTTPException, Query
 
-from app import config, db, geo, prices, repository
+from app import config, db, geo, prices, repository, secteurs
 from app.analytics import eroded_invested, extend_index, smooth_index, yearly_inflation
 from app.api.aave import update_defi
 from app.api.common import CLASS_LABELS, LIVRETS, category_of, money_or_none, pct, price_text
@@ -110,6 +110,33 @@ def _detail_slices(valued, cash_accounts, assets) -> dict[str, list]:
     for a in cash_accounts:
         detail.setdefault(_cash_class(a), []).append((a.name, a.cash, a.currency))
     return detail
+
+
+def _sectors_out(lines, saved) -> dict:
+    """Exposition par secteur (D-159), sur la part en actions : valeur en EUR et part de chaque
+    secteur, lignes sans secteur connu, lignes devinées, et ce qui reste hors actions.
+    « Autres » (part non classée) garde sa valeur mais ne compte pas dans les % (comme pour
+    les pays) : les parts se lisent sur la part classée. La part des lignes sans secteur se
+    lit sur toute la part en actions."""
+    result = secteurs.exposition(lines, saved)
+    equities = result["actions"]
+    classed = sum((v for k, v in result["secteurs"].items() if k != secteurs.AUTRES), Decimal(0))
+
+    def row(key, value):
+        share = None if key == secteurs.AUTRES else pct(ratio(value, classed))
+        return {"code": key, "name": secteurs.nom(key), "value": money(value), "pct": share}
+
+    rows = sorted(result["secteurs"].items(), key=lambda kv: (kv[0] == secteurs.AUTRES, -kv[1]))
+    return {
+        "sectors": [row(k, v) for k, v in rows],
+        "missing": [
+            {"asset": name, "value": money(v), "pct": pct(ratio(v, equities))}
+            for name, v in sorted(result["manquants"].items(), key=lambda kv: -kv[1])
+        ],
+        "guessed": [{"asset": n, "why": why} for n, why in sorted(result["devines"].items())],
+        "equities": money(equities),
+        "outside": money(result["hors_actions"]),
+    }
 
 
 def _exposure_out(lines, saved) -> dict:
@@ -275,6 +302,7 @@ def portfolio(client: HttpClient, keep: Filter, force: bool = False, scope: Scop
             _update_fx_history(conn, operations, currencies, client, date.today())
         fx = RateHistory(rates, prices.rate_series(conn, currencies))
         saved_countries = repository.list_asset_countries(conn)
+        saved_sectors = repository.list_asset_sectors(conn)
     market = {i: (q.price.price, q.price.currency) for i, q in quotes.items() if q.price}
     valued = with_market_prices(positions, market, rates)
     held_value = [(p.value, p.currency) for p in valued]  # brut, avant le périmètre
@@ -409,6 +437,11 @@ def portfolio(client: HttpClient, keep: Filter, force: bool = False, scope: Scop
                 (None, convert(a.cash, a.currency, "EUR", rates), a.currency) for a in cash_accounts
             ],
             saved_countries,
+        ),
+        "sectors": _sectors_out(
+            [(assets[p.asset_id], value_eur(p)) for p in valued]
+            + [(None, convert(a.cash, a.currency, "EUR", rates)) for a in cash_accounts],
+            saved_sectors,
         ),
         "filtered": bool(keep),
         "fx_error": fx_error,

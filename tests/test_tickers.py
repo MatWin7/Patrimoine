@@ -62,8 +62,15 @@ def test_api_tickers(client):
 
 
 def yahoo_fiche(request: httpx2.Request) -> httpx2.Response:
+    if request.url.path.endswith("/search"):
+        # Secteur d'une action (D-159) : seul le ticker est cherché.
+        assert request.url.params["q"] == "ACTF.PA"
+        quotes = [{"symbol": "ACTF.PA", "quoteType": "EQUITY", "sectorDisp": "Healthcare"}]
+        return httpx2.Response(200, content=json.dumps({"quotes": quotes}))
     symbol = request.url.path.rsplit("/", 1)[-1]
-    if symbol == "FAKE.DE":
+    if symbol == "ACTF.PA":
+        meta = {"currency": "EUR", "regularMarketPrice": 5, "instrumentType": "EQUITY"}
+    elif symbol == "FAKE.DE":
         meta = {
             "currency": "EUR",
             "regularMarketPrice": 10,
@@ -89,7 +96,10 @@ def test_api_fiche_d_un_ticker():
             "currency": "EUR",
             "asset_class": "etf",
             "exchange": "XETRA",
+            "sector": None,
         }
+        res = c.get("/api/tickers/info", params={"ticker": "ACTF.PA"}).json()
+        assert res["asset_class"] == "action" and res["sector"] == "sante"
         # Type inconnu et nom absent : None, pas d'invention ; l'ISIN vient de la table locale.
         res = c.get("/api/tickers/info", params={"ticker": "CW8.PA"}).json()
         assert res["name"] is None and res["asset_class"] is None

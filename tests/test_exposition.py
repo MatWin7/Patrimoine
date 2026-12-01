@@ -137,7 +137,13 @@ def test_api_saisie_relue_et_exposition(client):
     body = {"name": "Fonds fictif", "asset_class": "etf", "ticker": "FICT.PA"}
     asset = client.post("/api/assets", json=body).json()
     ref = client.get("/api/geo").json()
-    assert ref["assets"][str(asset["id"])] == {"saved": [], "guess": None}
+    assert ref["assets"][str(asset["id"])] == {
+        "saved": [],
+        "guess": None,
+        "equities": True,
+        "sector_saved": [],
+        "sector_guess": None,
+    }
     assert ref["countries"][0]["code"] == "EZ" and len(ref["countries"]) > 200
     assert {t["key"] for t in ref["templates"]} >= {"msci-world", "sp-500", "msci-em"}
 
