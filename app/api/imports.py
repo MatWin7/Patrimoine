@@ -17,12 +17,12 @@ from fastapi import APIRouter, HTTPException
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import StreamingResponse
 
-from app import config, db, prices, repository, tickers
+from app import config, db, import_maps, prices, repository, tickers
 from app.api.deps import HttpClient
 from app.importers import binance, csv_generique, preparation, trade_republic
 from app.models import Account, Asset
 from app.portfolio import TRADES, ZERO, PositionError, RateHistory, compute_positions
-from app.schemas import ImportIn, SplitIn
+from app.schemas import ForgetMappingIn, ImportIn, SplitIn
 
 router = APIRouter()
 
@@ -41,6 +41,7 @@ class _Import:
     accounts: dict[str | None, Account]
     account_ids: set[int]  # tous les comptes de l'app (destinations possibles, D-085)
     auto_assets: list[str]  # actifs déjà revendus créés sans demander (D-085)
+    saved_name: str | None = None  # nom de la correspondance retenue reprise (D-162)
 
 
 def _part_accounts(profile, parts: list[str], accounts: list[Account], body: ImportIn):
@@ -135,6 +136,7 @@ def _read_import(
     first = 2 if body.header else 1
     mapping = dict.fromkeys(csv_generique.FIELDS)
     profile = None
+    saved_name = None
     if body.profile in PROFILES:
         profile = PROFILES[body.profile]
     elif body.profile is None and body.header:
@@ -174,7 +176,11 @@ def _read_import(
         account = next((a for a in all_accounts if a.id == body.account_id), None)
         if account is None:
             raise HTTPException(status_code=422, detail="Choisis le compte où importer ce fichier.")
-        if body.mapping is None:
+        saved = import_maps.find(header) if body.mapping is None and body.header else None
+        if saved is not None:
+            saved_name, saved_mapping = saved
+            mapping.update(saved_mapping)
+        elif body.mapping is None:
             mapping.update(csv_generique.guess_mapping(header))
         else:
             for field, column in body.mapping.items():
@@ -207,7 +213,9 @@ def _read_import(
         conn, accounts, lines, assets, repository.list_operations(conn), fx
     )
     account_ids = {a.id for a in all_accounts}
-    return _Import(header, mapping, profile, prepared, parts, plans, accounts, account_ids, auto)
+    return _Import(
+        header, mapping, profile, prepared, parts, plans, accounts, account_ids, auto, saved_name
+    )
 
 
 CRYPTO_CURRENCY = "USD"  # cotation par défaut d'une crypto (D-085), modifiable par actif
@@ -347,6 +355,7 @@ def _preview_data(body: ImportIn, client: httpx2.Client, progress: Progress = _n
         "counts": _import_counts(imp.prepared),
         "plans": plans,
         "auto_assets": imp.auto_assets,
+        "saved_mapping": imp.saved_name,
     }
 
 
@@ -503,12 +512,27 @@ def import_operations(body: ImportIn, client: HttpClient) -> dict:
         raise HTTPException(
             status_code=422, detail=f"Import annulé, rien n'a été enregistré : {err}"
         ) from err
+    if imp.profile is None and body.header and body.remember_mapping:
+        # Colonnes retenues pour ce type de fichier (D-162) : seulement après un import réussi.
+        import_maps.remember(imp.header, imp.mapping, imp.accounts[None].name)
     return {
         "imported": len(ready),
         "plans": created,
         "counts": _import_counts(imp.prepared),
         "auto_assets": imp.auto_assets,
     }
+
+
+@router.get("/api/import/mappings")
+def import_mappings() -> list[dict]:
+    """Correspondances de colonnes retenues (D-162), pour la liste de Réglages."""
+    return import_maps.listing()
+
+
+@router.post("/api/import/mapping/forget")
+def import_forget_mapping(body: ForgetMappingIn) -> dict:
+    """Oublie la correspondance retenue pour ces titres de colonnes (D-162)."""
+    return {"forgotten": import_maps.forget(body.columns)}
 
 
 def _import_plans(conn, imp: _Import, chosen: set[str]) -> int:
