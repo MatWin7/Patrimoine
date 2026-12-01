@@ -8,6 +8,8 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 const GEO_ZONES = new Set(["EZ", "ZZ"]); // zone euro, monde : pas de tracé sur la carte
 let worldMap = null; // promesse du fond de carte, chargé une fois
 let geoRef = null; // pays, modèles d'indices, répartition de chaque actif
+const GEO_KEY = PREF + "exposition";
+const geoPref = loadPref(GEO_KEY, { level: "pays" }); // pays ou continent
 
 function loadWorldMap() {
   worldMap ??= fetch("vendor/monde.json").then((r) => {
@@ -31,7 +33,13 @@ function geoTipText(row) {
 async function renderExposure() {
   const exposure = overviewPortfolio?.exposure;
   const box = $("geo-map");
-  const rows = (exposure?.countries ?? []).map((c) => ({ ...c, pct: c.pct ?? "0" }));
+  const byContinent = geoPref.level === "continent";
+  $("geo-level").value = geoPref.level;
+  $("geo-col-name").textContent = byContinent ? "Continent" : "Pays";
+  const source = byContinent ? exposure?.continents : exposure?.countries;
+  const rows = (source ?? []).map((c) => ({ ...c, pct: c.pct ?? "0" }));
+  // Zone d'un tracé : le pays, ou son continent (code hors liste : Autres).
+  const zoneOf = (code) => (byContinent ? exposure?.continent_of?.[code] ?? "autres" : code);
   fillSortable("geo-table", rows, (row) => {
     const tr = document.createElement("tr");
     tr.dataset.code = row.code;
@@ -63,15 +71,15 @@ async function renderExposure() {
     return;
   }
   const byCode = new Map(rows.map((r) => [r.code, r]));
-  const max = Math.max(0, ...rows.filter((r) => !GEO_ZONES.has(r.code)).map((r) => Number(r.pct)));
+  const max = Math.max(0, ...rows.filter((r) => !GEO_ZONES.has(r.code) && r.code !== "autres").map((r) => Number(r.pct)));
   const svg = document.createElementNS(SVG_NS, "svg");
   svg.setAttribute("viewBox", `0 0 ${map.largeur} ${map.hauteur}`);
   svg.setAttribute("aria-hidden", "true");
   for (const [code, d] of Object.entries(map.pays)) {
     const path = document.createElementNS(SVG_NS, "path");
     path.setAttribute("d", d);
-    path.dataset.code = code;
-    const row = byCode.get(code);
+    path.dataset.code = zoneOf(code);
+    const row = byCode.get(path.dataset.code);
     if (row && Number(row.pct) > 0) {
       path.classList.add("on");
       path.style.fill = geoShade(Number(row.pct), max); // CSSOM : permis par la CSP
@@ -103,7 +111,7 @@ async function renderExposure() {
   $("geo-table").tBodies[0].onpointerover = (event) => {
     const code = event.target.closest("tr")?.dataset.code;
     for (const p of svg.querySelectorAll("path.hot")) p.classList.remove("hot");
-    if (code) svg.querySelector(`path[data-code="${code}"]`)?.classList.add("hot");
+    if (code) for (const p of svg.querySelectorAll(`path[data-code="${CSS.escape(code)}"]`)) p.classList.add("hot");
   };
   $("geo-table").tBodies[0].onpointerleave = () => {
     for (const p of svg.querySelectorAll("path.hot")) p.classList.remove("hot");
@@ -111,6 +119,11 @@ async function renderExposure() {
 }
 
 bindSortable("geo-table", ["pct", "value"]);
+$("geo-level").addEventListener("change", (event) => {
+  geoPref.level = event.target.value;
+  savePref(GEO_KEY, geoPref);
+  renderExposure();
+});
 
 // --- Fiche de l'actif : choix de la répartition --------------------------------------------
 // Une liste : Automatique (devinée par l'app), un modèle d'indice, un seul pays ou une
@@ -163,7 +176,7 @@ function customParts() {
 function showGeoTotal() {
   const total = customParts().reduce((t, p) => t + Number(p.weight), 0);
   const rest = 100 - total;
-  $("asset-geo-total").textContent = `Total : ${formatDecimal(String(Math.round(total * 100) / 100))} %${rest > 0.005 ? ` ; le reste (${formatDecimal(String(Math.round(rest * 100) / 100))} %) compte en « Monde »` : ""}`;
+  $("asset-geo-total").textContent = `Total : ${formatDecimal(String(Math.round(total * 100) / 100))} %${rest > 0.005 ? ` ; le reste (${formatDecimal(String(Math.round(rest * 100) / 100))} %) compte en « Autres »` : ""}`;
 }
 
 function syncGeoModel() {
@@ -173,10 +186,10 @@ function syncGeoModel() {
   const id = $("form-asset").dataset.id;
   const guess = geoRef?.assets[id]?.guess;
   const template = geoRef?.templates.find((t) => t.key === model);
-  $("asset-geo-why").textContent = model === "auto"
-    ? (id ? (guess ? `Devinée : ${guess.why}.` : "Rien à deviner : l'actif compte en « sans pays connu ».") : "L'app la devine à l'enregistrement.")
-    : template ? template.parts.slice(0, 4).map((p) => `${geoName(p.country)} ${formatDecimal(p.weight)} %`).join(", ") + (template.parts.length > 4 ? "…" : "") : "";
-  $("asset-geo-why").hidden = !$("asset-geo-why").textContent;
+  // Détail au survol de la liste : raison de la répartition devinée, ou parts du modèle.
+  $("asset-geo-model").title = model === "auto"
+    ? (guess ? `Devinée : ${guess.why}.` : id ? "Rien à deviner : l'actif compte en « sans pays connu »." : "L'app la devine à l'enregistrement.")
+    : template ? template.parts.map((p) => `${geoName(p.country)} ${formatDecimal(p.weight)} %`).join(", ") : "";
   if (model === "perso" && !$("asset-geo-list").children.length) {
     // Point de départ : la répartition devinée, à corriger.
     for (const p of guess?.parts ?? []) $("asset-geo-list").append(geoRow(p.country, p.weight));
@@ -198,7 +211,11 @@ async function openAssetGeo(assetId) {
     select.replaceChildren(new Option("Indisponible", "auto"));
     return;
   }
-  const options = [new Option("Automatique", "auto")];
+  // « Automatique » montre ce que l'app a deviné : un pays, un indice ou « sans pays ».
+  const guess = geoRef.assets[assetId]?.guess;
+  const template = guess && geoRef.templates.find((t) => partsKey(t.parts) === partsKey(guess.parts));
+  const result = !assetId ? "" : !guess ? "sans pays" : guess.parts.length === 1 ? geoName(guess.parts[0].country) : template?.label.split(",")[0] ?? "devinée";
+  const options = [new Option(result ? `Auto · ${result}` : "Automatique", "auto")];
   const group = document.createElement("optgroup");
   group.label = "Indices";
   group.append(...geoRef.templates.map((t) => new Option(t.label, t.key)));

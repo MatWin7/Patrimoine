@@ -692,8 +692,6 @@ tr.group-row td { font-weight: 500; background: var(--surface-2); }
 .import-dialog.busy #import-summary { font-style: italic; }
 
 /* Champ ticker + bouton « Remplir » (D-155) et résultat : même style que les messages. */
-.fill-row { display: flex; align-items: center; gap: var(--s-2); }
-.fill-row input { flex: 1; min-width: 0; }
 .fill-result { margin: 0; background: var(--surface); border-left: 4px solid var(--accent); }
 .fill-result.ok { border-left-color: var(--ok); }
 .fill-result.ko { border-left-color: var(--ko); }
@@ -718,8 +716,7 @@ tr.group-row td { font-weight: 500; background: var(--surface-2); }
 #geo-table td:first-child { white-space: normal; }
 @media (max-width: 480px) { #geo-table th, #geo-table td { padding-left: var(--s-1); padding-right: var(--s-1); } }
 #geo-missing { margin: var(--s-4) 0 var(--s-2); }
-.geo-field { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: var(--s-2) var(--s-3); align-items: end; }
-.geo-field > p, .geo-rows { grid-column: 1 / -1; margin: 0; }
+.geo-rows { margin: 0; }
 .geo-row { display: grid; grid-template-columns: minmax(0, 1fr) 90px auto; max-width: 480px; gap: var(--s-2); align-items: center; margin-bottom: var(--s-2); }
 .geo-rows-foot { display: flex; align-items: center; gap: var(--s-3); flex-wrap: wrap; margin: 0; }
 

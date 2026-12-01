@@ -1,14 +1,14 @@
 """Exposition géographique du patrimoine (D-156) : où les placements sont investis, par pays.
 
 Fonctions pures. Une répartition est un dict {code pays: part en %} ; codes ISO 3166-1
-alpha-2, plus EZ (zone euro, sans pays précis) et ZZ (monde, autres pays). La part qui manque
-pour atteindre 100 % va dans ZZ.
+alpha-2, plus EZ (zone euro, sans pays précis) et ZZ (« Autres » : or, crypto, petits pays).
+La part qui manque pour atteindre 100 % va dans ZZ.
 
 D'où vient la répartition d'un actif, dans l'ordre :
 1. celle saisie dans sa fiche (table asset_country) ;
 2. sinon une répartition devinée sans réseau : pays de l'ISIN ou de la place de cotation d'une
    action, indice reconnu dans le nom d'un ETF ou d'un fonds, devise d'un stablecoin, France
-   pour l'immobilier, les SCPI et les fonds euros, monde pour l'or et les autres cryptos ;
+   pour l'immobilier, les SCPI et les fonds euros, « Autres » (ZZ) pour l'or et les cryptos ;
 3. sinon « Non renseigné ».
 Espèces et livrets : France pour l'euro (banque française), sinon le pays de la devise.
 """
@@ -23,7 +23,7 @@ ZERO = Decimal(0)
 CENT = Decimal(100)
 ZONE_EURO = "EZ"
 MONDE = "ZZ"
-NOMS_ZONES = {ZONE_EURO: "Zone euro", MONDE: "Monde, sans pays précis"}
+NOMS_ZONES = {ZONE_EURO: "Zone euro", MONDE: "Autres"}
 
 
 def nom(code: str) -> str:
@@ -137,6 +137,45 @@ STABLECOINS = {
     "BUSD": "USD", "USDP": "USD", "USDE": "USD", "EURC": "EUR", "EURS": "EUR", "EURI": "EUR",
 }
 # fmt: on
+# Continents (vue « Par continent ») : découpage courant des gérants, Mexique en Amérique
+# latine, Turquie et Russie en Europe, Moyen-Orient en Asie. Zone euro : Europe ; ZZ : Autres.
+CONTINENTS: dict[str, tuple[str, str]] = {
+    "amerique-nord": ("Amérique du Nord", "US CA BM GL PM UM"),
+    "amerique-latine": (
+        "Amérique latine",
+        "MX GT BZ SV HN NI CR PA CU JM HT DO PR BS BB TT AG DM GD KN LC VC AI AW BL BQ CW KY "
+        "MF MQ GP MS SX TC VG VI CO VE EC PE BO BR PY UY AR CL GY SR GF FK GS BV",
+    ),
+    "europe": (
+        "Europe",
+        "FR DE IT ES PT NL BE LU IE GB CH AT DK SE NO FI IS PL CZ SK HU SI HR RO BG GR CY MT "
+        "EE LV LT LI MC SM VA AD AL BA ME MK RS XK MD UA BY RU TR FO GI GG JE IM AX SJ EZ",
+    ),
+    "asie": (
+        "Asie",
+        "JP CN HK MO TW KR KP IN PK BD LK NP BT MV AF IR IQ SY LB JO IL PS SA AE QA KW BH OM YE "
+        "KZ UZ TM KG TJ MN AM AZ GE TH VN LA KH MM MY SG ID PH BN TL IO",
+    ),
+    "afrique": (
+        "Afrique",
+        "ZA EG MA DZ TN LY SD SS NG GH CI SN ML BF NE TD CM GA GQ CG CD CF AO ZM ZW MZ MW TZ KE "
+        "UG RW BI ET ER DJ SO MG MU SC KM RE YT NA BW LS SZ MR GM GW GN SL LR TG BJ CV ST EH SH",
+    ),
+    "oceanie": (
+        "Océanie",
+        "AU NZ PG FJ SB VU NC PF WS TO TV KI NR MH FM PW GU MP AS CK NU TK WF PN NF CX CC HM TF",
+    ),
+}
+CONTINENT_AUTRES = ("autres", "Autres")
+CONTINENT_DE = {code: key for key, (_, codes) in CONTINENTS.items() for code in codes.split()}
+
+
+def continent(code: str) -> tuple[str, str]:
+    """(clé, nom) du continent d'un code pays ; ZZ et code hors liste : Autres."""
+    key = CONTINENT_DE.get(code)
+    return (key, CONTINENTS[key][0]) if key else CONTINENT_AUTRES
+
+
 FRANCE = frozenset({"fonds_euros", "scpi", "immobilier"})
 
 
@@ -162,11 +201,11 @@ def devine(asset: Asset) -> tuple[str, dict[str, Decimal]] | None:
         devise = STABLECOINS.get(asset.coingecko_id or "") or STABLECOINS.get(_symbole(asset) or "")
         if devise:
             return f"stablecoin en {devise}", {DEVISES[devise]: CENT}
-        return "crypto sans pays", {MONDE: CENT}
+        return "crypto : Autres", {MONDE: CENT}
     if classe in FRANCE:
         return "France par défaut", {"FR": CENT}
     if classe == "or":
-        return "or, sans pays", {MONDE: CENT}
+        return "or : Autres", {MONDE: CENT}
     if classe in ("etf", "fonds"):
         cle = _modele(asset.name)
         return (f"indice {MODELES[cle][0]}", dict(MODELES[cle][1])) if cle else None

@@ -385,7 +385,7 @@ def per(b: Builder) -> None:
     repository.set_account_tax_info(b.conn, acc.id, date(2021, 1, 11), ZERO)
     b.quoted("Fonds retraite fictif", "fonds", "DEMO~RETRAITE", "EUR", date(2020, 6, 1),
              "50.00", beta="0.7", seed=11)  # fmt: skip
-    # Exposition géographique saisie (D-156) : le reste (20 %) compte en « Monde ».
+    # Exposition géographique saisie (D-156) : le reste (20 %) compte en « Autres ».
     repository.set_asset_countries(
         b.conn,
         b.lines["Fonds retraite fictif"].asset.id,

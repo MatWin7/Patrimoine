@@ -219,3 +219,12 @@ def test_migration_v23_exposition(tmp_path, monkeypatch):
         conn.execute("INSERT INTO asset_country VALUES (1, 'FR', '100')")
         with pytest.raises(sqlite3.IntegrityError):
             conn.execute("INSERT INTO asset_country VALUES (1, 'fr', '10')")
+
+
+def test_continents_couvrent_tous_les_pays():
+    from app.pays import NOMS
+
+    assert set(NOMS) <= set(geo.CONTINENT_DE)
+    assert geo.continent("EZ") == ("europe", "Europe")
+    assert geo.continent("ZZ") == ("autres", "Autres")
+    assert geo.continent("MX")[0] == "amerique-latine"

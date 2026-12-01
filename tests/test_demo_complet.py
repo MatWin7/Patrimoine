@@ -169,3 +169,6 @@ def test_exposition_geographique(client):
     assert {"FR", "US", "DE", "CN", "ZZ"} <= codes
     assert expo["missing"] == []
     assert "Fonds retraite fictif" not in {g["asset"] for g in expo["guessed"]}  # saisie
+    continents = {c["code"]: c["name"] for c in expo["continents"]}
+    assert continents["europe"] == "Europe" and continents["autres"] == "Autres"  # crypto, or
+    assert {"amerique-nord", "asie"} <= set(continents)

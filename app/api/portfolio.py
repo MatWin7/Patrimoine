@@ -122,8 +122,17 @@ def _exposure_out(lines, saved) -> dict:
         return {"value": money(value), "pct": pct(ratio(value, whole))}
 
     countries = sorted(result["pays"].items(), key=lambda kv: -kv[1])
+    continents: dict[tuple[str, str], Decimal] = {}
+    for code, value in countries:
+        key = geo.continent(code)
+        continents[key] = continents.get(key, ZERO) + value
     return {
         "countries": [{"code": c, "name": geo.nom(c), **share(v)} for c, v in countries],
+        "continents": [
+            {"code": key, "name": name, **share(v)}
+            for (key, name), v in sorted(continents.items(), key=lambda kv: -kv[1])
+        ],
+        "continent_of": geo.CONTINENT_DE,  # pour colorer la carte par continent
         "missing": [
             {"asset": name, **share(v)}
             for name, v in sorted(result["manquants"].items(), key=lambda kv: -kv[1])
