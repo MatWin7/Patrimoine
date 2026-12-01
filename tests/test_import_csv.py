@@ -215,11 +215,17 @@ def test_correspondance_retenue_puis_reprise(client, pea):
     other["mapping"] = {**mapping, "note": 0}
     assert client.post("/api/import/preview", json=other).json()["saved_mapping"] is None
 
+    # Liste de Réglages : titres sans accents, nombre d'informations reliées.
+    assert client.get("/api/import/mappings").json() == [
+        {"name": "PEA test", "columns": ["cours", "sens", "titre", "nb", "jour"], "fields": 5}
+    ]
+
     # Oubli : la correspondance n'est plus reprise.
     forget = client.post(
         "/api/import/mapping/forget", json={"columns": ["Cours", "Sens", "Titre", "Nb", "Jour"]}
     )
     assert forget.json() == {"forgotten": True}
+    assert client.get("/api/import/mappings").json() == []
     del other["mapping"]
     assert client.post("/api/import/preview", json=other).json()["saved_mapping"] is None
     assert client.post("/api/import/mapping/forget", json={"columns": ["Cours"]}).json() == {

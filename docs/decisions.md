@@ -1251,4 +1251,6 @@ Base existante : mise à jour au prochain lancement, copie `avant-migration` d'a
 - `POST /api/import/mapping/forget` : « Oublier ».
 - Entrée abîmée ou numéro hors fichier : ignoré, la correspondance devinée prend le relais.
 
-**Non fait.** Liste de gestion dans Réglages (l'oubli se fait depuis l'import) ; reprise de l'ancienne mémoire du navigateur (elle se reconstitue au prochain import) ; reconnaissance d'un fichier aux titres légèrement différents (colonne ajoutée) : à ajouter si le besoin se confirme. Sauvegardes : `reglages.json` n'en fait pas partie, perdre la liste ne coûte qu'un nouveau réglage.
+**Non fait.** Reprise de l'ancienne mémoire du navigateur (elle se reconstitue au prochain import) ; reconnaissance d'un fichier aux titres légèrement différents (colonne ajoutée) : à ajouter si le besoin se confirme. Sauvegardes : `reglages.json` n'en fait pas partie, perdre la liste ne coûte qu'un nouveau réglage.
+
+**Liste de gestion (demande de James, 01/12).** Carte « Colonnes retenues pour l'import » dans Réglages (`data-card="correspondances-import"`) : tableau triable (compte, titres des colonnes, nombre d'informations reliées) et « Oublier » par ligne ; `GET /api/import/mappings`. Titres montrés sans accents (c'est la clé de comparaison).

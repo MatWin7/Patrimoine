@@ -523,6 +523,12 @@ def import_operations(body: ImportIn, client: HttpClient) -> dict:
     }
 
 
+@router.get("/api/import/mappings")
+def import_mappings() -> list[dict]:
+    """Correspondances de colonnes retenues (D-162), pour la liste de Réglages."""
+    return import_maps.listing()
+
+
 @router.post("/api/import/mapping/forget")
 def import_forget_mapping(body: ForgetMappingIn) -> dict:
     """Oublie la correspondance retenue pour ces titres de colonnes (D-162)."""

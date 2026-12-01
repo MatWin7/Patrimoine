@@ -5,5 +5,6 @@ checkHealth();
 setInterval(checkHealth, 60000);
 api("/api/updates").then(renderUpdates).catch(() => {}); // serveur injoignable : signalé par checkHealth
 api("/api/settings").then(renderSettings).catch(() => {});
+refreshImportMaps().catch(() => {});
 refresh().catch((err) => showMessage(err.message, true));
 showPage();

@@ -632,6 +632,7 @@ $("import-forget").addEventListener("click", async (event) => {
   try {
     await api("/api/import/mapping/forget", { method: "POST", body: JSON.stringify({ columns: importState.columns }) });
     importState.mapping = null;
+    refreshImportMaps().catch(() => {});
     await previewImport();
   } catch (err) {
     showMessage(err.message, true);
@@ -648,6 +649,7 @@ $("import-go").addEventListener("click", async () => {
   try {
     const result = await api("/api/import", { method: "POST", body: importBody() });
     $("dlg-import").close();
+    refreshImportMaps().catch(() => {});
     const plans = result.plans ? ` et ${result.plans} achat${result.plans > 1 ? "s" : ""} programmé${result.plans > 1 ? "s" : ""} créé${result.plans > 1 ? "s" : ""}` : "";
     const auto = result.auto_assets?.length ? ` ; ${result.auto_assets.length} actif${result.auto_assets.length > 1 ? "s" : ""} déjà revendu${result.auto_assets.length > 1 ? "s" : ""} créé${result.auto_assets.length > 1 ? "s" : ""} (dans Gérer > Actifs soldés)` : "";
     showMessage(`${result.imported} opération${result.imported > 1 ? "s" : ""} importée${result.imported > 1 ? "s" : ""}${plans}${auto}.`);
@@ -668,3 +670,34 @@ $("dlg-import").addEventListener("close", () => {
   $("import-rows").replaceChildren();
   $("import-paste").value = ""; // le texte collé aussi
 });
+
+
+// --- Colonnes retenues (D-162) : liste de Réglages, « Oublier » par ligne ---------------------
+bindSortable("import-maps-table", ["fields"]);
+
+async function refreshImportMaps() {
+  const rows = (await api("/api/import/mappings")).map((m) => ({ ...m, titles: m.columns.join(" · ") }));
+  fillSortable(
+    "import-maps-table",
+    rows.map((m) => ({ name: m.name || "—", columns: m.titles, fields: m.fields, raw: m.columns })),
+    (m) => {
+      const forget = document.createElement("button");
+      forget.type = "button";
+      forget.className = "link-plain";
+      forget.textContent = "Oublier";
+      forget.addEventListener("click", async () => {
+        try {
+          await api("/api/import/mapping/forget", { method: "POST", body: JSON.stringify({ columns: m.raw }) });
+          await refreshImportMaps();
+        } catch (err) {
+          showMessage(err.message, true);
+        }
+      });
+      const last = document.createElement("td");
+      last.className = "num";
+      last.append(forget);
+      return rowOf(cell(m.name), cell(m.columns), cell(String(m.fields), "num"), last);
+    },
+    "Aucune pour l'instant : elles apparaissent après un import CSV.",
+  );
+}

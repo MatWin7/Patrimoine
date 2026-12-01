@@ -82,3 +82,21 @@ def forget(header: list[str]) -> bool:
         del stored[sig]
         settings.write_section(SECTION, stored)
     return True
+
+
+def listing() -> list[dict]:
+    """Correspondances retenues, pour la liste de Réglages : nom, titres des colonnes (tels que
+    comparés : sans accents), nombre d'informations reliées ; la plus récente d'abord."""
+    rows = []
+    for sig, entry in reversed(list(_stored().items())):
+        if not isinstance(entry, dict) or not isinstance(entry.get("mapping"), dict):
+            continue
+        name = entry.get("name")
+        rows.append(
+            {
+                "name": name if isinstance(name, str) else "",
+                "columns": sig.split("|"),
+                "fields": len(entry["mapping"]),
+            }
+        )
+    return rows

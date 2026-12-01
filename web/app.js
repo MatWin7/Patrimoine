@@ -300,6 +300,7 @@ const SORT_DEFAULTS = {
   "borrows-table": { key: "value_eur", dir: "desc" },
   "rewards-recent-table": { key: "date", dir: "desc" },
   "outbound-table": { key: null, dir: "asc" },
+  "import-maps-table": { key: null, dir: "asc" },
   "geo-table": { key: "pct", dir: "desc" },
 };
 const sortNumeric = {};
