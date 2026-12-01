@@ -39,17 +39,23 @@ def _d(parts: dict[str, str]) -> dict[str, Decimal]:
 
 
 # fmt: off
-# Modèles des grands indices, parts arrondies (ordre de grandeur fin 2025 ; les fiches des
-# émetteurs donnent le détail du jour). Le reste va dans ZZ.
+# Modèles des grands indices, parts en %. Sources (D-158), relevées le 01/12/2026 :
+# - MSCI World et Emerging Markets : fichiers des positions SPDR au 30/11/2026 (SPPW, SPYM),
+#   pays par pays, recoupés avec les fiches MSCI au 30/10/2026 (États-Unis 72,77 %, Taïwan
+#   28,88 %…) ; ACWI = 88,7 % World + 11,3 % Emerging, calé sur la fiche MSCI ACWI (États-Unis
+#   64,63 %) ;
+# - Stoxx Europe 600 et Euro Stoxx 50 : fiches STOXX au 30/10/2026 (dix premiers pays ; le
+#   reste du Stoxx 600 d'après le poids de ces pays dans le MSCI World).
+# Le reste va dans ZZ. À revoir une fois par an.
 MODELES: dict[str, tuple[str, dict[str, Decimal]]] = {
     "msci-world": (
         "MSCI World",
         _d(
             {
-                "US": "72", "JP": "5.5", "GB": "3.5", "CA": "3", "FR": "2.7", "CH": "2.3",
-                "DE": "2.3", "AU": "1.6", "NL": "1.2", "SE": "0.9", "ES": "0.8", "IT": "0.8",
-                "DK": "0.6", "HK": "0.4", "SG": "0.4", "FI": "0.3", "BE": "0.3", "IL": "0.2",
-                "NO": "0.2", "IE": "0.2",
+                "US": "72.88", "JP": "5.65", "GB": "3.55", "CA": "3.42", "CH": "2.38",
+                "FR": "2.29", "DE": "2.08", "AU": "1.56", "NL": "1.2", "ES": "0.94", "SE": "0.85",
+                "IT": "0.75", "HK": "0.44", "DK": "0.41", "SG": "0.38", "BE": "0.29", "IL": "0.26",
+                "FI": "0.25", "NO": "0.15", "IE": "0.1", "AT": "0.08", "PT": "0.05", "NZ": "0.04",
             }
         ),
     ),
@@ -57,10 +63,13 @@ MODELES: dict[str, tuple[str, dict[str, Decimal]]] = {
         "MSCI ACWI, FTSE All-World",
         _d(
             {
-                "US": "64", "JP": "4.8", "GB": "3.1", "CA": "2.8", "CN": "2.7", "FR": "2.4",
-                "CH": "2.1", "DE": "2.1", "TW": "2", "IN": "1.8", "AU": "1.5", "KR": "1.1",
-                "NL": "1.1", "SE": "0.8", "ES": "0.7", "IT": "0.7", "BR": "0.5", "DK": "0.5",
-                "SA": "0.4", "ZA": "0.4", "HK": "0.4", "SG": "0.4",
+                "US": "64.64", "JP": "5.01", "GB": "3.14", "TW": "3.06", "CA": "3.03",
+                "CN": "2.28", "CH": "2.11", "KR": "2.05", "FR": "2.03", "DE": "1.84", "IN": "1.56",
+                "AU": "1.38", "NL": "1.06", "ES": "0.83", "SE": "0.75", "IT": "0.66", "BR": "0.46",
+                "HK": "0.39", "DK": "0.36", "ZA": "0.34", "SG": "0.33", "SA": "0.29", "BE": "0.25",
+                "IL": "0.23", "FI": "0.22", "MX": "0.2", "AE": "0.18", "NO": "0.13", "PL": "0.13",
+                "MY": "0.11", "TH": "0.1", "IE": "0.08", "QA": "0.07", "AT": "0.07", "GR": "0.06",
+                "KW": "0.06", "ID": "0.05",
             }
         ),
     ),
@@ -70,24 +79,30 @@ MODELES: dict[str, tuple[str, dict[str, Decimal]]] = {
         "Stoxx Europe 600, MSCI Europe",
         _d(
             {
-                "GB": "22", "FR": "16", "CH": "14", "DE": "14", "NL": "7", "SE": "5.5",
-                "IT": "4.5", "ES": "4.5", "DK": "4", "FI": "1.5", "BE": "1.5", "NO": "1",
-                "IE": "1", "PL": "0.5", "AT": "0.4", "PT": "0.3",
+                "GB": "23.4", "CH": "14.6", "FR": "14.5", "DE": "13.1", "NL": "7.6", "ES": "5.6",
+                "IT": "5.4", "SE": "4.9", "DK": "2.7", "BE": "1.9", "FI": "1.6", "NO": "1",
+                "IE": "0.7", "AT": "0.5", "PT": "0.3",
             }
         ),
     ),
     "euro-stoxx-50": (
         "Euro Stoxx 50",
-        _d({"FR": "36", "DE": "30", "NL": "16", "ES": "8", "IT": "7", "BE": "2", "FI": "1"}),
+        _d(
+            {
+                "FR": "32", "DE": "29.8", "NL": "13.9", "ES": "10.7", "IT": "8.5", "BE": "2.9",
+                "FI": "2.2",
+            }
+        ),
     ),
     "msci-em": (
         "MSCI Emerging Markets",
         _d(
             {
-                "CN": "27", "TW": "19", "IN": "18", "KR": "10", "BR": "4.5", "SA": "3.5",
-                "ZA": "3.2", "MX": "2", "AE": "1.4", "ID": "1.3", "MY": "1.3", "TH": "1.2",
-                "PL": "0.9", "QA": "0.8", "KW": "0.8", "TR": "0.6", "PH": "0.5", "GR": "0.5",
-                "CL": "0.4",
+                "TW": "27.16", "CN": "20.26", "KR": "18.2", "IN": "13.85", "BR": "4.11",
+                "ZA": "3.06", "SA": "2.57", "MX": "1.79", "AE": "1.6", "PL": "1.17", "MY": "0.98",
+                "TH": "0.93", "QA": "0.63", "GR": "0.58", "KW": "0.54", "ID": "0.45", "PE": "0.39",
+                "CL": "0.37", "TR": "0.35", "HU": "0.29", "PH": "0.26", "CO": "0.16", "CZ": "0.14",
+                "KY": "0.08", "EG": "0.06",
             }
         ),
     ),
@@ -185,6 +200,11 @@ def _modele(nom_actif: str) -> str | None:
         if any(m in texte for m in motifs):
             return cle
     return None
+
+
+def modele_du_nom(nom: str) -> str | None:
+    """Clé du modèle d'indice reconnu dans un nom (fonds, indice), sinon None (D-158)."""
+    return _modele(nom)
 
 
 def _symbole(asset: Asset) -> str | None:

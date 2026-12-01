@@ -220,6 +220,7 @@ async function openAssetGeo(assetId) {
   group.label = "Indices";
   group.append(...geoRef.templates.map((t) => new Option(t.label, t.key)));
   select.replaceChildren(...options, group, new Option("Un seul pays", "pays"), new Option("Personnalisée", "perso"));
+  showGeoFileResult("");
   countryOptions($("asset-geo-country"), "FR");
   $("asset-geo-list").replaceChildren();
   const saved = geoRef.assets[assetId]?.saved ?? [];
@@ -250,7 +251,119 @@ function assetGeoBody() {
   return geoRef.templates.find((t) => t.key === model)?.parts ?? [];
 }
 
-$("asset-geo-model").addEventListener("change", syncGeoModel);
+// Fichier de positions de l'émetteur (D-158) : lu par le serveur local, parts reportées dans la
+// répartition personnalisée, à vérifier puis enregistrer avec la fiche. Le fichier n'est pas gardé.
+let geoBefore = null; // répartition d'avant la lecture du fichier, pour revenir en arrière
+
+function showGeoFileResult(text, kind = "ok", keepModel = false) {
+  const el = $("asset-geo-file-result");
+  el.replaceChildren(text);
+  el.className = `wide filter-banner fill-result ${kind}`;
+  el.hidden = !text;
+  if (keepModel) {
+    const back = document.createElement("button");
+    back.type = "button";
+    back.className = "secondary";
+    back.textContent = "Garder l'ancienne répartition";
+    back.onclick = () => {
+      $("asset-geo-list").replaceChildren(...(geoBefore?.parts ?? []).map((p) => geoRow(p.country, p.weight)));
+      $("asset-geo-model").value = geoBefore?.model ?? "auto";
+      showGeoFileResult("");
+      syncGeoModel();
+    };
+    el.append(back);
+  }
+}
+
+// Champs de la fiche que le fichier peut donner : nom (s'il est vide), classe ETF, devise et ISIN
+// d'un nouvel actif. Renvoie la phrase qui le dit, ou "".
+function fillFromFund(fund) {
+  const form = $("form-asset");
+  const done = [];
+  if (fund.name && !form.name.value.trim()) {
+    form.name.value = fund.name;
+    done.push("nom");
+  }
+  if (!["etf", "fonds"].includes(form.asset_class.value)) {
+    form.asset_class.value = "etf";
+    syncAssetForm();
+    done.push("classe");
+  }
+  if (!form.dataset.id && fund.currency && form.currency.value !== fund.currency) {
+    form.currency.value = fund.currency;
+    done.push("devise");
+  }
+  if (fund.isin && !form.isin.value.trim()) {
+    form.isin.value = fund.isin;
+    done.push("ISIN");
+  }
+  const hint = !fund.isin && !form.ticker.value.trim() ? "Ticker absent du fichier : saisis-le puis « Remplir ». " : "";
+  return `${done.length ? `Fiche remplie d'après le fichier : ${done.join(", ")}. ` : ""}${hint}`;
+}
+
+// Ticker vide et ISIN donné par le fichier : « Remplir » cherche la cotation, comme un clic.
+function fillTickerFromIsin(fund) {
+  const form = $("form-asset");
+  if (!fund.isin || form.ticker.value.trim()) return;
+  form.ticker.value = fund.isin;
+  $("asset-fill").click();
+}
+
+async function readGeoFile(file) {
+  const pick = $("asset-geo-file-pick");
+  pick.disabled = true;
+  showGeoFileResult("Lecture du fichier…", "info");
+  try {
+    const name = encodeURIComponent($("form-asset").elements.name.value.trim());
+    const res = await api(`/api/geo/composition?name=${name}`, {
+      method: "POST",
+      headers: { ...profileHeaders(), "Content-Type": "application/octet-stream" },
+      body: file,
+    });
+    geoBefore = { model: $("asset-geo-model").value, parts: customParts() };
+    const filled = fillFromFund(res.fund);
+    if (res.substitute) {
+      // ETF synthétique : le fichier décrit le panier détenu, pas l'indice. On prend le modèle
+      // de l'indice quand son nom est reconnu, sinon on revient à l'ancien choix.
+      const why = "ETF synthétique : son fichier décrit les titres qu'il détient, pas l'indice qu'il suit.";
+      if (res.template) {
+        $("asset-geo-model").value = res.template.key;
+        syncGeoModel();
+        showGeoFileResult(`${filled}${why} Modèle « ${res.template.label.split(",")[0]} » choisi à la place. `, "warn", true);
+      } else {
+        $("asset-geo-model").value = geoBefore.model;
+        syncGeoModel();
+        showGeoFileResult(`${filled}${why} Choisis le modèle de son indice, ou le fichier d'un ETF physique sur le même indice.`, "warn");
+      }
+      fillTickerFromIsin(res.fund);
+      return;
+    }
+    $("asset-geo-list").replaceChildren(...res.parts.map((p) => geoRow(p.country, p.weight)));
+    $("asset-geo-model").value = "perso";
+    syncGeoModel();
+    const count = res.parts.filter((p) => p.country !== "ZZ").length;
+    const facts = [`${count} pays`];
+    if (res.as_of) facts.push(`positions du ${frDate(res.as_of)}`);
+    if (Number(res.weight_ignored) > 0) facts.push(`${formatDecimal(res.weight_ignored)} % ignorés (liquidités, dérivés, pays inconnus)`);
+    showGeoFileResult(`${filled}Répartition lue : ${facts.join(", ")}.${res.by_isin ? " Pays déduits des ISIN, moins précis." : ""} Vérifie puis enregistre.`, res.by_isin || res.unknown.length ? "warn" : "ok");
+    fillTickerFromIsin(res.fund);
+  } catch (err) {
+    showGeoFileResult(err.message, "ko");
+  } finally {
+    pick.disabled = false;
+  }
+}
+
+$("asset-geo-model").addEventListener("change", () => {
+  showGeoFileResult("");
+  syncGeoModel();
+});
+$("asset-geo-file-pick").addEventListener("click", () => $("asset-geo-file-input").click());
+$("asset-geo-file-input").addEventListener("change", (event) => {
+  const file = event.target.files[0];
+  event.target.value = ""; // choisir deux fois le même fichier doit marcher
+  if (file) readGeoFile(file);
+});
 $("asset-geo-add").addEventListener("click", () => {
   $("asset-geo-list").append(geoRow());
   showGeoTotal();

@@ -1,9 +1,15 @@
 """Exposition géographique (D-156) : liste des pays, modèles d'indices, répartition de chaque
-actif (saisie ou devinée). Rien ne part sur le réseau : tout est calculé ici."""
+actif (saisie ou devinée), lecture du fichier de positions d'un ETF (D-158). Rien ne part sur
+le réseau : tout est calculé ici."""
 
-from fastapi import APIRouter
+from decimal import Decimal
+
+from fastapi import APIRouter, HTTPException, Request
+from starlette.concurrency import run_in_threadpool
 
 from app import db, geo, repository
+from app.api.deps import body_up_to
+from app.importers import composition
 from app.schemas import plain
 
 router = APIRouter()
@@ -38,4 +44,52 @@ def geo_reference() -> dict:
             for key, (label, parts) in geo.MODELES.items()
         ],
         "assets": out_assets,
+    }
+
+
+# Au-delà, les plus petits pays sont regroupés dans « Autres » (la fiche en garde 80 au plus).
+MAX_PAYS_FICHIER = 60
+
+
+@router.post("/api/geo/composition")
+async def geo_composition(request: Request, name: str = "") -> dict:
+    """Répartition par pays lue dans le fichier de positions d'un ETF déposé par l'utilisateur
+    (D-158). Le fichier est lu ici puis oublié : rien n'est enregistré, rien ne sort. La page
+    reporte les parts dans la fiche, enregistrées seulement avec elle. `name` (nom saisi dans la
+    fiche) sert à repérer un ETF synthétique."""
+    data = await body_up_to(
+        request, composition.MAX_FILE_BYTES, "Fichier trop gros (10 Mo au plus)."
+    )
+    try:
+        found = await run_in_threadpool(composition.parse_composition, data)
+    except composition.CompositionError as err:
+        raise HTTPException(status_code=422, detail=str(err)) from None
+    valides = geo.codes_valides()
+    parts: dict[str, Decimal] = {}
+    for code, share in found.countries.items():
+        key = code if code in valides and len(parts) < MAX_PAYS_FICHIER else geo.MONDE
+        parts[key] = parts.get(key, Decimal(0)) + share
+    name = name[:200]
+    substitute = found.synthetic or composition.looks_like_substitute_basket(name, found.countries)
+    template = None
+    if substitute:
+        for source in (found.index_name, found.fund_name, name):
+            key = geo.modele_du_nom(source) if source else None
+            if key:
+                template = {"key": key, "label": geo.MODELES[key][0]}
+                break
+    return {
+        "format": found.file_format,
+        "as_of": found.as_of.isoformat() if found.as_of else None,
+        "by_isin": found.by_isin,
+        "parts": _parts_out(parts),
+        "lines_used": found.lines_used,
+        "lines_ignored": found.lines_ignored,
+        "weight_ignored": plain(found.weight_ignored),
+        "unknown": found.unknown_countries,
+        "substitute": substitute,
+        # Modèle de l'indice suivi, proposé à la place du panier d'un ETF synthétique.
+        "template": template,
+        # De quoi remplir la fiche d'un nouvel actif (D-158) : rien de tout ça ne sort d'ici.
+        "fund": {"name": found.fund_name, "isin": found.isin, "currency": found.currency},
     }

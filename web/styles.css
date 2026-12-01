@@ -355,10 +355,16 @@ button.link { border: none; background: none; box-shadow: none; color: var(--ko)
 #toasts .toast { margin: 0; box-shadow: var(--shadow); }
 .toast.fading { opacity: 0; }
 .toast button.icon { flex: none; padding: 0 var(--s-1); }
-.toast.ok { border-left: 4px solid var(--ok); background: var(--surface); }
-.toast.ko { border-left: 4px solid var(--ko); background: var(--surface); }
-.toast.info { border-left: 4px solid var(--accent); background: var(--surface); color: var(--accent); }
-.toast.warn { border-left: 4px solid var(--warn); background: var(--surface); }
+/* Messages (bandeaux, toasts) : cadre de la couleur du message, épais à gauche et à droite,
+   fin en haut et en bas ; texte en couleur du texte (D-157, D-158). */
+.toast.ok, .toast.ko, .toast.info, .toast.warn, .fill-result, .delete-warning {
+  border: 1px solid var(--bar, var(--accent)); border-width: 1px 4px; color: var(--text);
+}
+.toast.ok, .toast.ko, .toast.info, .toast.warn { background: var(--surface); }
+.fill-result.ok, .fill-result.ko, .fill-result.warn { color: var(--text); } /* devant .ok, .warn */
+.toast.ok, .fill-result.ok { --bar: var(--ok); }
+.toast.ko, .fill-result.ko, .delete-warning { --bar: var(--ko); }
+.toast.warn, .fill-result.warn { --bar: var(--warn); }
 .muted { color: var(--text-2); font-size: var(--t-md); }
 .small { font-size: var(--t-sm); }
 .ok { color: var(--ok); }
@@ -669,7 +675,7 @@ td.grip { width: 1%; padding-left: 0; padding-right: var(--s-1); }
 .account-block .subcard p { margin: 0; }
 
 /* Suppression d'un compte ou d'un actif avec ses opérations (D-074). */
-.delete-warning { margin: 0; padding: var(--s-3) var(--s-3); border-left: 4px solid var(--ko); background: var(--ko-soft); border-radius: var(--r-sm); }
+.delete-warning { margin: 0; padding: var(--s-3) var(--s-3); background: var(--ko-soft); border-radius: var(--r-sm); }
 .delete-choice { border: none; padding: 0; margin: 0; display: grid; gap: var(--s-2); }
 .delete-choice legend { font-weight: 600; margin-bottom: var(--s-2); }
 .delete-choice select { margin-left: var(--s-5); max-width: calc(100% - 24px); }
@@ -692,10 +698,7 @@ tr.group-row td { font-weight: 500; background: var(--surface-2); }
 .import-dialog.busy #import-summary { font-style: italic; }
 
 /* Champ ticker + bouton « Remplir » (D-155) et résultat : même style que les messages. */
-.fill-result { margin: 0; background: var(--surface); border-left: 4px solid var(--accent); }
-.fill-result.ok { border-left-color: var(--ok); }
-.fill-result.ko { border-left-color: var(--ko); }
-.fill-result.warn { border-left-color: var(--warn); }
+.fill-result { margin: 0; background: var(--surface); }
 
 /* Exposition géographique (D-156) : carte du monde + tableau ; fiche de l'actif. */
 .geo-layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr); gap: var(--s-4); align-items: start; }
@@ -719,6 +722,9 @@ tr.group-row td { font-weight: 500; background: var(--surface-2); }
 .geo-rows { margin: 0; }
 .geo-row { display: grid; grid-template-columns: minmax(0, 1fr) 90px auto; max-width: 480px; gap: var(--s-2); align-items: center; margin-bottom: var(--s-2); }
 .geo-rows-foot { display: flex; align-items: center; gap: var(--s-3); flex-wrap: wrap; margin: 0; }
+.geo-file { display: flex; align-items: center; gap: var(--s-3); flex-wrap: wrap; margin: 0; }
+.geo-file[hidden] { display: none; }
+#asset-geo-file-result button { margin-left: var(--s-2); }
 
 /* Cotations proposées par « Remplir » à partir d'un ISIN (D-083, D-155). */
 .ticker-choices:not([hidden]) { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; margin: 0; }

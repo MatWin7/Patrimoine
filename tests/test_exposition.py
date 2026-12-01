@@ -110,9 +110,9 @@ def test_exposition_saisie_devinee_manquante_especes():
     assert res["total"] == D(1650)
     assert res["manquants"] == {"Fonds sans indice fictif": D(100)}
     assert res["devines"] == {"ETF MSCI World fictif": "indice MSCI World"}
-    assert res["pays"]["FR"] == D(1000) * D("2.7") / 100 + D(100) + D(300)
-    assert res["pays"]["DE"] == D(1000) * D("2.3") / 100 + D(100)
-    assert res["pays"]["US"] == D(720) + D(50)
+    assert res["pays"]["FR"] == D(1000) * geo.MODELES["msci-world"][1]["FR"] / 100 + D(100) + D(300)
+    assert res["pays"]["DE"] == D(1000) * geo.MODELES["msci-world"][1]["DE"] / 100 + D(100)
+    assert res["pays"]["US"] == D(1000) * geo.MODELES["msci-world"][1]["US"] / 100 + D(50)
     # Tout est réparti : pays + non renseigné = total.
     assert sum(res["pays"].values()) + sum(res["manquants"].values()) == res["total"]
 

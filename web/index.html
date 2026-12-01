@@ -1338,7 +1338,7 @@
           </select>
         </span>
       </label>
-      <label><span class="lab">Exposition géographique <button type="button" class="tip" data-tip="Pays où l'actif est investi, pour la carte de l'onglet Visualisations. Automatique : l'app devine d'après l'ISIN ou la place de cotation (action), l'indice dans le nom (ETF), la devise (stablecoin) ; France pour l'immobilier et les fonds euros. Les modèles d'indices sont des ordres de grandeur : la fiche de l'émetteur donne le détail du jour." aria-label="Plus d'infos">?</button></span>
+      <label><span class="lab">Exposition géographique <button type="button" class="tip" data-tip="Pays où l'actif est investi, pour la carte de l'onglet Visualisations. Automatique : l'app devine d'après l'ISIN ou la place de cotation (action), l'indice dans le nom (ETF), la devise (stablecoin) ; France pour l'immobilier et les fonds euros. Les modèles d'indices viennent des positions SPDR et des fiches MSCI et STOXX de fin 2026 ; ils ne se mettent pas à jour seuls. « Fichier de l'émetteur », en bas : le fichier « Positions », « Holdings » ou « Composition » téléchargé sur le site de l'émetteur (iShares, Amundi, Xtrackers, SPDR…) remplit la répartition réelle, et le nom, l'ISIN et la devise quand il les donne ; il est lu sur cet ordinateur puis oublié. ETF synthétique (la plupart des ETF PEA sur le MSCI World ou le S&amp;P 500) : son fichier ne décrit que les titres détenus, l'app prend alors le modèle de l'indice." aria-label="Plus d'infos">?</button></span>
         <select id="asset-geo-model"></select>
       </label>
       <label id="asset-geo-one" hidden>Pays <select id="asset-geo-country"></select></label>
@@ -1346,10 +1346,13 @@
         <div id="asset-geo-list"></div>
         <p class="geo-rows-foot"><button type="button" class="chip" id="asset-geo-add">Ajouter un pays</button> <span class="muted small" id="asset-geo-total"></span></p>
       </div>
+      <p class="wide filter-banner fill-result" id="asset-geo-file-result" role="status" hidden></p>
       <p class="muted small wide" id="asset-help"></p>
       <p class="wide filter-banner fill-result" id="asset-fill-result" role="status" hidden></p>
       <p class="wide ticker-choices" id="asset-ticker-choices" hidden></p>
       <div class="form-actions wide">
+        <button type="button" class="secondary" id="asset-geo-file-pick" data-for="etf fonds" title="Remplit la fiche d'après le fichier des positions téléchargé chez l'émetteur (lu sur cet ordinateur)">Fichier de l'émetteur</button>
+        <input type="file" id="asset-geo-file-input" accept=".csv,.xlsx,.xls,.txt" hidden>
         <button type="button" class="secondary" id="asset-fill" data-for="action etf fonds obligation scpi or crypto autre" title="Complète la fiche d'après Yahoo (envoie seulement le ticker ou l'ISIN)">Remplir</button>
         <button type="button" data-test-quote data-for="action etf fonds crypto obligation scpi or autre">Tester le cours</button>
         <button type="submit">Enregistrer</button>
