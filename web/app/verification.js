@@ -198,7 +198,6 @@ function syncAssetForm() {
   syncFieldsFor(form, cls, lists.assets.find((a) => String(a.id) === form.dataset.id) ?? presetAsset);
   form.ticker.required = cls === "action" || cls === "etf";
   form.coingecko_id.required = cls === "crypto";
-  form.querySelector("[data-optional]").hidden = form.ticker.required;
   form.querySelector("[data-crypto-tip]").hidden = cls !== "crypto";
   form.ticker.placeholder = cls === "crypto" ? "auto, ex. BTC-EUR" : "ex. CW8.PA";
   checkTickerField();
