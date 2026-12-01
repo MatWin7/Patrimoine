@@ -1,0 +1,33 @@
+# Essais de bout en bout (D-160) : l'app est lancée sur la démo fictive et pilotée dans un vrai
+# navigateur (Playwright, Chromium) : chaque onglet s'ouvre sans erreur, une opération se saisit,
+# un CSV fictif s'importe. Le réseau est coupé côté serveur, aucune base ni .env réels.
+# Playwright n'est installé que dans ce travail (groupe de dépendances `e2e`), jamais dans l'app.
+# Actions figées par empreinte (SHA), comme dans ci.yml.
+name: E2E
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  UV_MANAGED_PYTHON: "1"
+
+jobs:
+  navigateur:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+      - name: Installer l'environnement (versions figées par uv.lock)
+        run: uv sync --locked --group e2e
+      - name: Installer Chromium
+        run: uv run playwright install --with-deps chromium
+      - name: Essais dans le navigateur
+        run: uv run pytest -m e2e -v
