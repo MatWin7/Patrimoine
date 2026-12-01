@@ -693,6 +693,9 @@ tr.group-row td { font-weight: 500; background: var(--surface-2); }
 
 /* Champ ticker + bouton « Remplir » (D-155) et résultat : même style que les messages. */
 .fill-result { margin: 0; background: var(--surface); border-left: 4px solid var(--accent); }
+/* Texte des bandeaux en couleur du texte : seule la barre porte la couleur (la classe .warn
+   seule, plus haut, colore le texte ailleurs). */
+.fill-result.ok, .fill-result.ko, .fill-result.warn { color: var(--text); }
 .fill-result.ok { border-left-color: var(--ok); }
 .fill-result.ko { border-left-color: var(--ko); }
 .fill-result.warn { border-left-color: var(--warn); }
