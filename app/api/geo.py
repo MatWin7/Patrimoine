@@ -69,6 +69,15 @@ async def geo_composition(request: Request, name: str = "") -> dict:
     for code, share in found.countries.items():
         key = code if code in valides and len(parts) < MAX_PAYS_FICHIER else geo.MONDE
         parts[key] = parts.get(key, Decimal(0)) + share
+    name = name[:200]
+    substitute = found.synthetic or composition.looks_like_substitute_basket(name, found.countries)
+    template = None
+    if substitute:
+        for source in (found.index_name, found.fund_name, name):
+            key = geo.modele_du_nom(source) if source else None
+            if key:
+                template = {"key": key, "label": geo.MODELES[key][0]}
+                break
     return {
         "format": found.file_format,
         "as_of": found.as_of.isoformat() if found.as_of else None,
@@ -78,5 +87,7 @@ async def geo_composition(request: Request, name: str = "") -> dict:
         "lines_ignored": found.lines_ignored,
         "weight_ignored": plain(found.weight_ignored),
         "unknown": found.unknown_countries,
-        "substitute": composition.looks_like_substitute_basket(name[:200], found.countries),
+        "substitute": substitute,
+        # Modèle de l'indice suivi, proposé à la place du panier d'un ETF synthétique.
+        "template": template,
     }

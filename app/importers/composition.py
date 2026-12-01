@@ -159,6 +159,7 @@ COUNTRY_WORDS = [
     "pays de risque",
     "location",
     "localisation",
+    "lieu",
     "zone geographique",
     "country",
     "pays",
@@ -166,6 +167,7 @@ COUNTRY_WORDS = [
     "trade country name",
 ]
 ISIN_WORDS = ["isin", "code isin"]
+NAME_WORDS = ["name", "nom", "libelle", "security name", "description", "titre"]
 CLASS_WORDS = [
     "asset class",
     "categorie d actifs",
@@ -205,6 +207,7 @@ class Columns:
     country: int | None
     isin: int | None
     asset_class: int | None
+    name: int | None = None
 
 
 def find_columns(rows: list[list[str]]) -> Columns:
@@ -225,7 +228,10 @@ def find_columns(rows: list[list[str]]) -> Columns:
         if country is None and isin is None:
             continue
         asset_class = _find_column(names, CLASS_WORDS, used)
-        return Columns(number, weight, country, isin, asset_class)
+        if asset_class is not None:
+            used.add(asset_class)
+        name = _find_column(names, NAME_WORDS, used)
+        return Columns(number, weight, country, isin, asset_class, name)
     raise CompositionError(
         "Colonnes introuvables : il faut une colonne de poids (« Weight », « Pondération », "
         "« Poids »…) et une colonne de pays (« Location », « Country », « Pays »…) ou d'ISIN. "
@@ -515,6 +521,10 @@ class Composition:
     lines_ignored: int
     weight_ignored: Decimal  # part du fichier non retenue (liquidités, dérivés, pays inconnu), en %
     unknown_countries: list[str] = field(default_factory=list)  # noms non reconnus, pour l'aperçu
+    # ETF synthétique (D-158) : le fichier décrit le panier détenu, pas l'indice suivi.
+    synthetic: bool = False
+    index_name: str | None = None  # ligne du swap sur l'indice (iShares), si le fichier la donne
+    fund_name: str | None = None  # nom du fonds lu en tête du fichier
 
 
 def _round_to_hundred(weights: dict[str, Decimal]) -> dict[str, Decimal]:
@@ -545,6 +555,9 @@ def parse_composition(data: bytes) -> Composition:
         if as_of:
             break
 
+    fund_name, synthetic = _preamble(rows[: columns.header_row])
+    index_name = None
+    positive = negative = Decimal(0)
     by_isin = columns.country is None
     weights: dict[str, Decimal] = {}
     ignored_weight = Decimal(0)
@@ -565,6 +578,17 @@ def parse_composition(data: bytes) -> Composition:
             if columns.country is not None and columns.country < len(row)
             else ""
         )
+        label = row[columns.name] if columns.name is not None and columns.name < len(row) else ""
+        if weight > 0:
+            positive += weight
+        else:
+            negative -= weight
+        # Swap sur l'indice (iShares) : une ligne « ... INDEX » qui pèse presque tout le fonds.
+        if re.search(r"\b(index|indice)\b", _plain(label)) and index_name is None:
+            index_name = label.strip()
+            ignored += 1
+            ignored_weight += weight
+            continue
         if NOT_A_STOCK.search(_plain(kind)) or NOT_A_STOCK.search(_plain(place)):
             ignored += 1
             ignored_weight += weight
@@ -584,22 +608,53 @@ def parse_composition(data: bytes) -> Composition:
         weights[code] = weights.get(code, Decimal(0)) + weight
         used += 1
 
-    kept = sum(weights.values())
-    if not weights or kept <= 0:
+    weights = {code: value for code, value in weights.items() if value > 0}
+    kept = sum(weights.values(), Decimal(0))
+    # Positions vendues à découvert (poids négatifs) pour plus d'un dixième du fonds : panier
+    # échangé contre l'indice par un swap.
+    if index_name or negative > positive / 10:
+        synthetic = True
+    if kept <= 0 and not synthetic:
         raise CompositionError(
             "Aucun pays reconnu dans ce fichier : les lignes ne donnent ni pays connu ni ISIN."
         )
     total = kept + ignored_weight
     return Composition(
         file_format=file_format,
-        countries=_round_to_hundred(weights),
+        countries=_round_to_hundred(weights) if kept > 0 else {},
         as_of=as_of,
         by_isin=by_isin,
         lines_used=used,
         lines_ignored=ignored,
-        weight_ignored=(ignored_weight * HUNDRED / total).quantize(CENT, ROUND_HALF_UP),
+        weight_ignored=max(
+            Decimal(0),
+            (ignored_weight * HUNDRED / total).quantize(CENT, ROUND_HALF_UP) if total else HUNDRED,
+        ),
         unknown_countries=list(unknown)[:20],
+        synthetic=synthetic,
+        index_name=index_name,
+        fund_name=fund_name,
     )
+
+
+def _preamble(rows: list[list[str]]) -> tuple[str | None, bool]:
+    """(nom du fonds, réplication synthétique annoncée) lus dans les lignes avant l'en-tête."""
+    fund_name = None
+    synthetic = False
+    for row in rows:
+        cells = [cell.strip() for cell in row if cell.strip()]
+        if not cells:
+            continue
+        key = _plain(cells[0])
+        value = cells[1] if len(cells) > 1 else ""
+        if key in {"nom du fonds", "fund name", "nom du fond"} and value:
+            fund_name = value
+        elif re.search(r"\breplication\b", key) and re.search(r"synth", _plain(value)):
+            synthetic = True
+        elif fund_name is None and len(cells) == 1 and re.search(r"\b(ucits|etf)\b", key):
+            if re.search(r"\b(ucits|msci|s p|index|world|monde)\b", key):
+                fund_name = cells[0]
+    return fund_name, synthetic
 
 
 # Pays d'Europe (au sens des indices : Europe développée et émergente).

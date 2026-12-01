@@ -187,6 +187,11 @@ def _modele(nom_actif: str) -> str | None:
     return None
 
 
+def modele_du_nom(nom: str) -> str | None:
+    """Clé du modèle d'indice reconnu dans un nom (fonds, indice), sinon None (D-158)."""
+    return _modele(nom)
+
+
 def _symbole(asset: Asset) -> str | None:
     """Symbole d'une crypto d'après son ticker Yahoo (USDC-EUR -> USDC ; démo : DEMO~USDC)."""
     if asset.ticker:

@@ -290,6 +290,21 @@ async function readGeoFile(file) {
       body: file,
     });
     geoBefore = { model: geoPrevModel === "fichier" ? "auto" : geoPrevModel, parts: customParts() };
+    if (res.substitute) {
+      // ETF synthétique : le fichier décrit le panier détenu, pas l'indice. On prend le modèle
+      // de l'indice quand son nom est reconnu, sinon on revient à l'ancien choix.
+      const why = "ETF synthétique : son fichier décrit les titres qu'il détient, pas l'indice qu'il suit.";
+      if (res.template) {
+        $("asset-geo-model").value = res.template.key;
+        syncGeoModel();
+        showGeoFileResult(`${why} Modèle « ${res.template.label.split(",")[0]} » choisi à la place. `, "warn", true);
+      } else {
+        $("asset-geo-model").value = geoBefore.model;
+        syncGeoModel();
+        showGeoFileResult(`${why} Choisis le modèle de son indice, ou le fichier d'un ETF physique sur le même indice.`, "warn");
+      }
+      return;
+    }
     $("asset-geo-list").replaceChildren(...res.parts.map((p) => geoRow(p.country, p.weight)));
     $("asset-geo-model").value = "perso";
     syncGeoModel();
@@ -297,11 +312,7 @@ async function readGeoFile(file) {
     const facts = [`${count} pays`];
     if (res.as_of) facts.push(`positions du ${frDate(res.as_of)}`);
     if (Number(res.weight_ignored) > 0) facts.push(`${formatDecimal(res.weight_ignored)} % ignorés (liquidités, dérivés, pays inconnus)`);
-    if (res.substitute) {
-      showGeoFileResult(`Fichier surtout européen pour un ETF qui suit un indice monde ou étranger : sans doute un ETF synthétique, dont le fichier ne dit pas l'exposition réelle. Prends plutôt celui d'un ETF physique sur le même indice. `, "warn", true);
-    } else {
-      showGeoFileResult(`Lu : ${facts.join(", ")}.${res.by_isin ? " Pays déduits des ISIN, moins précis." : ""} Vérifie puis enregistre.`, res.by_isin || res.unknown.length ? "warn" : "ok");
-    }
+    showGeoFileResult(`Lu : ${facts.join(", ")}.${res.by_isin ? " Pays déduits des ISIN, moins précis." : ""} Vérifie puis enregistre.`, res.by_isin || res.unknown.length ? "warn" : "ok");
   } catch (err) {
     showGeoFileResult(err.message, "ko");
   } finally {

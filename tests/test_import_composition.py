@@ -166,6 +166,67 @@ def test_ishares_xls_is_xml_with_bare_ampersand():
     assert result.countries == {"GB": Decimal("80.00"), "NL": Decimal("20.00")}
 
 
+def test_amundi_synthetic_xlsx():
+    # Imite l'export Amundi : en-tête du fonds, réplication annoncée, poids en fraction.
+    rows = [
+        ["", "Amundi ETF"],
+        ["", "Nom du fonds", "Fonds fictif PEA Monde (MSCI World) UCITS ETF"],
+        ["", "Méthode de réplication", "Synthetic"],
+        ["", "Encours au 27/11/2026", "1 000 M EUR"],
+        ["", "Code ISIN", "Nom", "Classe d'actifs", "Devise", "Poids", "Secteur", "Pays"],
+        ["", "DE0000000001", "ALPHA AG", "EQUITY", "EUR", "0.6", "Tech", "Allemagne"],
+        ["", "US0000000002", "BETA INC", "EQUITY", "USD", "0.4", "Tech", "États-Unis"],
+        ["", "", "", "CASH", "EUR", "-0.0001", "", ""],
+    ]
+    result = parse_composition(_xlsx(rows))
+    assert result.synthetic
+    assert result.fund_name == "Fonds fictif PEA Monde (MSCI World) UCITS ETF"
+    assert result.as_of == date(2026, 11, 27)
+    assert result.countries == {"DE": Decimal("60.00"), "US": Decimal("40.00")}
+    assert result.weight_ignored == Decimal(0)  # liquidités négatives : jamais une part < 0
+
+
+# Imite le « .xls » d'iShares en français, pour un ETF à swap : ligne de l'indice (100 %),
+# panier détenu, puis le même panier en négatif. Deux BOM en tête, comme le vrai fichier.
+def _ishares_swap_xml() -> bytes:
+    def row(*cells):
+        return (
+            "<ss:Row>"
+            + "".join(f'<ss:Cell><ss:Data ss:Type="String">{c}</ss:Data></ss:Cell>' for c in cells)
+            + "</ss:Row>"
+        )
+
+    lines = [
+        row("iShares Fictif Monde Swap PEA UCITS ETF"),
+        row("Fund Holdings as of", "30/nov./2026"),
+        row("Ticker", "Nom", "Secteur", "Classe d’actif", "Pondération (%)", "Lieu"),
+        row("IDX", "MSCI WORLD GROSS TR INDEX EURO", "Autres", "Actions", "100.01", "Etats-Unis"),
+        row("A", "ALPHA AG", "Industries", "Actions", "60", "Allemagne"),
+        row("B", "BETA NV", "Industries", "Actions", "40", "Pays-Bas"),
+        row(
+            "EUR", "EUR CASH", "Liquidités", "Marchés monétaires (tous)", "0.2", "Union Européenne"
+        ),
+        row("A", "ALPHA AG", "Industries", "Actions", "-60", "Allemagne"),
+        row("B", "BETA NV", "Industries", "Actions", "-40", "Pays-Bas"),
+    ]
+    xml = (
+        '<?xml version="1.0"?><ss:Workbook xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">'
+        '<ss:Worksheet ss:Name="Holdings"><ss:Table>'
+        + "".join(lines)
+        + "</ss:Table></ss:Worksheet></ss:Workbook>"
+    )
+    return b"\xef\xbb\xbf\xef\xbb\xbf" + xml.encode("utf-8")
+
+
+def test_ishares_swap_xls_detected():
+    result = parse_composition(_ishares_swap_xml())
+    assert result.synthetic
+    assert result.index_name == "MSCI WORLD GROSS TR INDEX EURO"
+    assert result.fund_name == "iShares Fictif Monde Swap PEA UCITS ETF"
+    assert result.as_of == date(2026, 11, 30)
+    assert result.countries == {}  # panier et swap s'annulent : rien à reporter
+
+
 def test_countries_from_isin_when_no_country_column():
     data = b"Name,ISIN,Weight\nA,US0000000001,50\nB,GB0000000002,30\nC,XS0000000003,20\n"
     result = parse_composition(data)
@@ -343,7 +404,11 @@ def test_api_composition(client):
 
 def test_api_composition_synthetique_et_erreur(client):
     europe = b"Name,Country,Weight\nA,France,60\nB,Germany,40\n"
-    assert _post(client, europe, "ETF PEA S&P 500 fictif").json()["substitute"] is True
+    body = _post(client, europe, "ETF PEA S&P 500 fictif").json()
+    assert body["substitute"] is True
+    assert body["template"]["key"] == "sp-500"
+    swap = _post(client, _ishares_swap_xml(), "Mon ETF").json()
+    assert (swap["substitute"], swap["template"]["key"]) == (True, "msci-world")
     res = _post(client, b"Name,Sector\nA,Tech\n")
     assert res.status_code == 422
     assert "Colonnes introuvables" in res.json()["detail"]
