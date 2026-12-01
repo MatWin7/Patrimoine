@@ -36,6 +36,7 @@
     </div>
     <div class="picker-panel">
       <h2 class="picker-ask">Qui consulte ?</h2>
+      <p id="picker-locked" class="picker-locked" role="status" hidden></p>
       <div id="picker-list" class="picker-list"></div>
       <form id="picker-code" class="picker-code" hidden>
         <label><span>Code de <span id="picker-name"></span></span>
@@ -119,6 +120,9 @@
         <button type="submit" class="primary">Ouvrir</button>
       </div>
     </form>
+    <div class="profile-lock-row">
+      <button type="button" id="profile-lock" class="secondary profile-lock"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg><span id="profile-lock-text">Verrouiller</span></button>
+    </div>
   </div>
 
 
@@ -914,7 +918,7 @@
           <input name="backup_keep" type="number" inputmode="numeric" min="1" max="365" step="1">
           <span class="muted small" data-locked="backup_keep" hidden></span>
         </label>
-        <label><span>Verrouiller un profil après, en minutes <button type="button" class="tip" data-tip="Sans activité pendant cette durée, l'app revient au choix du profil et redemande le code s'il y en a un. De 1 à 720 minutes." aria-label="Plus d'infos">?</button></span>
+        <label><span>Verrouiller un profil après, en minutes <button type="button" class="tip" data-tip="Sans geste (souris, clavier, toucher) pendant cette durée, l'app revient au choix du profil et redemande le code s'il y en a un. Les actualisations automatiques de la page ne comptent pas. De 1 à 720 minutes." aria-label="Plus d'infos">?</button></span>
           <input name="profile_lock_minutes" type="number" inputmode="numeric" min="1" max="720" step="1">
           <span class="muted small" data-locked="profile_lock_minutes" hidden></span>
         </label>
@@ -1445,6 +1449,7 @@
   <!-- Avant profiles.js : fond et mot d'accueil posés avant l'écran de choix du profil (D-134). -->
   <script src="accueil.js"></script>
   <!-- profiles.js choisit le profil (D-098) puis charge app.js ; sans profils, tout de suite. -->
+  <script src="inactivite.js"></script>
   <script src="profiles.js"></script>
   <script src="tutorial.js"></script>
 </body>

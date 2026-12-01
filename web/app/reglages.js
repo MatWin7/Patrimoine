@@ -107,6 +107,8 @@ function renderSettings(data) {
       if (name in SETTINGS_NUMBERS) input.placeholder = String(field.default);
     }
   }
+  // Délai de verrouillage changé : la page le suit sans recharger (D-161).
+  window.patrimoineInactivite?.setLimit(data.fields.profile_lock_minutes?.value);
   const key = data.fields.coingecko_api_key;
   $("settings-key-remove").hidden = !key.set || Boolean(key.locked);
 }

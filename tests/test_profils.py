@@ -226,6 +226,36 @@ def test_verrouiller_et_inactivite(data_dir, monkeypatch):
         assert client.get("/api/accounts").status_code == 401
 
 
+def test_appels_automatiques_ne_repoussent_pas_le_verrouillage(data_dir, monkeypatch):
+    """D-161 : la page appelle /api/health chaque minute et rafraîchit les cours toute seule.
+    Ces appels (« X-Idle: 1 ») gardaient la session ouverte sans fin, page laissée ouverte."""
+    profiles.create("Marie", code="2468")
+    start = profiles._now()
+    clock = {"now": start}
+    monkeypatch.setattr(profiles, "_now", lambda: clock["now"])
+    limit = profiles.idle_limit()
+    with TestClient(app) as client:
+        client.post("/api/profiles/marie/open", json={"code": "2468"})
+        auto = {"X-Idle": "1"}
+        minutes = int(limit.total_seconds() // 60)
+        for minute in range(1, minutes + 1):  # un appel par minute, comme la page
+            clock["now"] = start + timedelta(minutes=minute)
+            assert client.get("/api/health", headers=auto).status_code == 200
+            assert client.get("/api/accounts", headers=auto).status_code == 200
+        clock["now"] = start + limit + timedelta(seconds=1)
+        refus = client.get("/api/accounts", headers=auto)
+        assert refus.status_code == 401 and refus.headers["X-Profile"] == "required"
+        assert client.get("/api/profiles").json()["current"] is None
+
+        # Un geste (appel sans l'en-tête) repousse le délai, comme avant.
+        client.post("/api/profiles/marie/open", json={"code": "2468"})
+        opened = clock["now"]
+        clock["now"] = opened + limit - timedelta(minutes=1)
+        assert client.get("/api/accounts").status_code == 200
+        clock["now"] = opened + limit + timedelta(minutes=1)
+        assert client.get("/api/accounts", headers=auto).status_code == 200
+
+
 def test_tutoriel_vu_par_profil(data_dir):
     profiles.create("Marie")
     with TestClient(app) as client:
