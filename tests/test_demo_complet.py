@@ -161,6 +161,17 @@ def test_crypto_et_aave(client):
     assert any(p["account"] == "Portefeuille démo" for p in positions)  # transfert reçu
 
 
+def test_exposition_par_secteur(client):
+    """Secteurs (D-159) : actions saisies, ETF au modèle de leur indice, rien de non renseigné,
+    crypto, livrets et fonds euros hors actions."""
+    out = client.get("/api/portfolio").json()["sectors"]
+    keys = {s["code"] for s in out["sectors"]}
+    assert {"technologie", "finance", "energie", "immobilier", "sante"} <= keys
+    assert out["missing"] == []
+    assert "ETF Monde fictif" in {g["asset"] for g in out["guessed"]}
+    assert float(out["outside"]) > 0
+
+
 def test_exposition_geographique(client):
     """Carte du monde (D-156) : répartition saisie (fonds retraite), devinée (ETF, actions,
     stablecoin), rien de non renseigné dans la démo."""
@@ -172,3 +183,5 @@ def test_exposition_geographique(client):
     continents = {c["code"]: c["name"] for c in expo["continents"]}
     assert continents["europe"] == "Europe" and continents["autres"] == "Autres"  # crypto, or
     assert {"amerique-nord", "asie"} <= set(continents)
+    parts = [c["pct"] for c in expo["countries"] if c["code"] != "ZZ"]
+    assert abs(sum(float(x) for x in parts) - 100) < 0.1  # Autres hors des %

@@ -100,6 +100,7 @@
     "app/comparaison.js",
     "app/visualisations.js",
     "app/exposition.js",
+    "app/secteurs.js",
     "app/projection.js",
     "app/pages.js",
     "app/saisie.js",

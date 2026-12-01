@@ -27,7 +27,8 @@ function geoShade(pct, max) {
 }
 
 function geoTipText(row) {
-  return `${row.name} · ${formatDecimal(row.pct)} % · ${formatDecimal(row.value, "EUR")}`;
+  const part = row.share === null || row.share === undefined ? "" : ` · ${formatDecimal(row.share)} %`;
+  return `${row.name}${part} · ${formatDecimal(row.value, "EUR")}`;
 }
 
 async function renderExposure() {
@@ -37,13 +38,14 @@ async function renderExposure() {
   $("geo-level").value = geoPref.level;
   $("geo-col-name").textContent = byContinent ? "Continent" : "Pays";
   const source = byContinent ? exposure?.continents : exposure?.countries;
-  const rows = (source ?? []).map((c) => ({ ...c, pct: c.pct ?? "0" }));
+  // « Autres » n'a pas de part (hors du calcul des %) : rangé en bas au tri par part.
+  const rows = (source ?? []).map((c) => ({ ...c, share: c.pct, pct: c.pct ?? "-1" }));
   // Zone d'un tracé : le pays, ou son continent (code hors liste : Autres).
   const zoneOf = (code) => (byContinent ? exposure?.continent_of?.[code] ?? "autres" : code);
   fillSortable("geo-table", rows, (row) => {
     const tr = document.createElement("tr");
     tr.dataset.code = row.code;
-    tr.append(cell(row.name), cell(`${formatDecimal(row.pct)} %`, "num"), cell(formatDecimal(row.value, "EUR"), "num"));
+    tr.append(cell(row.name), cell(row.share === null ? "–" : `${formatDecimal(row.share)} %`, "num"), cell(formatDecimal(row.value, "EUR"), "num"));
     return tr;
   }, "Aucune ligne valorisée pour l'instant.");
   const missing = exposure?.missing ?? [];
@@ -207,6 +209,7 @@ async function openAssetGeo(assetId) {
     geoRef = null;
   }
   select.disabled = !geoRef;
+  openAssetSectors(assetId); // secteurs (D-159), mêmes données
   if (!geoRef) {
     select.replaceChildren(new Option("Indisponible", "auto"));
     return;
@@ -335,6 +338,7 @@ async function readGeoFile(file) {
         syncGeoModel();
         showGeoFileResult(`${filled}${why} Choisis le modèle de son indice, ou le fichier d'un ETF physique sur le même indice.`, "warn");
       }
+      fillSectorsFromFile(res);
       fillTickerFromIsin(res.fund);
       return;
     }
@@ -345,7 +349,8 @@ async function readGeoFile(file) {
     const facts = [`${count} pays`];
     if (res.as_of) facts.push(`positions du ${frDate(res.as_of)}`);
     if (Number(res.weight_ignored) > 0) facts.push(`${formatDecimal(res.weight_ignored)} % ignorés (liquidités, dérivés, pays inconnus)`);
-    showGeoFileResult(`${filled}Répartition lue : ${facts.join(", ")}.${res.by_isin ? " Pays déduits des ISIN, moins précis." : ""} Vérifie puis enregistre.`, res.by_isin || res.unknown.length ? "warn" : "ok");
+    const sectors = fillSectorsFromFile(res);
+    showGeoFileResult(`${filled}Répartition lue : ${facts.join(", ")}.${res.by_isin ? " Pays déduits des ISIN, moins précis." : ""}${sectors} Vérifie puis enregistre.`, res.by_isin || res.unknown.length ? "warn" : "ok");
     fillTickerFromIsin(res.fund);
   } catch (err) {
     showGeoFileResult(err.message, "ko");

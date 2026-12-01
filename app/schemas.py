@@ -21,7 +21,7 @@ from pydantic import (
     model_validator,
 )
 
-from app import geo
+from app import geo, secteurs
 
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 
@@ -148,6 +148,20 @@ class AccountIn(Entree):
         return value
 
 
+class SectorShare(Entree):
+    """Part d'un secteur dans un actif (D-159), en % ; clé de app/secteurs.py."""
+
+    sector: Annotated[str, StringConstraints(max_length=30)]
+    weight: Decimal = Field(gt=0, le=100, allow_inf_nan=False)
+
+    @field_validator("sector")
+    @classmethod
+    def secteur_connu(cls, value: str) -> str:
+        if value not in secteurs.cles_valides():
+            raise ValueError("Secteur introuvable : choisis-le dans la liste.")
+        return value
+
+
 class CountryShare(Entree):
     """Part d'un pays dans un actif (D-156), en % ; code ISO alpha-2, EZ ou ZZ."""
 
@@ -185,6 +199,8 @@ class AssetIn(Entree):
     category: Annotated[Category | None, Blank] = None
     # Exposition géographique (D-156) : None = inchangée, [] = devinée par l'app.
     countries: list[CountryShare] | None = Field(default=None, max_length=80)
+    # Exposition par secteur (D-159) : None = inchangée, [] = devinée par l'app.
+    sectors: list[SectorShare] | None = Field(default=None, max_length=12)
 
     @model_validator(mode="after")
     def repartition(self):
@@ -194,6 +210,12 @@ class AssetIn(Entree):
                 raise ValueError("Un pays apparaît deux fois : garde une seule ligne par pays.")
             if sum((c.weight for c in self.countries), Decimal(0)) > Decimal("100.05"):
                 raise ValueError("La répartition par pays dépasse 100 % : baisse une des parts.")
+        if self.sectors:
+            keys = [c.sector for c in self.sectors]
+            if len(set(keys)) != len(keys):
+                raise ValueError("Un secteur apparaît deux fois : une seule ligne par secteur.")
+            if sum((c.weight for c in self.sectors), Decimal(0)) > Decimal("100.05"):
+                raise ValueError("Les secteurs dépassent 100 % : baisse une des parts.")
         return self
 
     @model_validator(mode="after")

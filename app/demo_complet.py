@@ -247,9 +247,29 @@ def fill(conn) -> None:
     per(b)
     livrets_et_biens(b)
     crypto(b)
+    secteurs(b)
     reglages(b)
     b.finish()
     defi_sync.sync(conn, today)  # intérêts Aave des mois clos, comme à l'ouverture de l'app
+
+
+def secteurs(b: Builder) -> None:
+    """Exposition par secteur (D-159) : secteur de chaque action, comme « Remplir » le donnerait,
+    et une répartition saisie pour le fonds retraite ; les ETF prennent le modèle de leur indice."""
+    for name, key in [
+        ("Banque Alpha", "finance"),
+        ("Énergie Bêta", "energie"),
+        ("Auto Kappa", "conso-cyclique"),
+        ("Logiciel Lambda", "technologie"),
+        ("Puces Mu", "technologie"),
+        ("Foncière Omicron", "immobilier"),
+    ]:
+        repository.set_asset_sectors(b.conn, b.lines[name].asset.id, {key: D("100")})
+    repository.set_asset_sectors(
+        b.conn,
+        b.lines["Fonds retraite fictif"].asset.id,
+        {"industrie": D("30"), "sante": D("25"), "conso-base": D("20"), "finance": D("15")},
+    )
 
 
 def pea(b: Builder, recent: date) -> None:

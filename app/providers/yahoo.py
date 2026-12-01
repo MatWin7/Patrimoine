@@ -92,6 +92,18 @@ def get_info(client: httpx2.Client, ticker: str) -> dict:
     }
 
 
+def get_sector(client: httpx2.Client, ticker: str) -> str | None:
+    """Secteur d'une action d'après la recherche Yahoo (D-159), en anglais (« Technology ») ;
+    None si Yahoo ne le donne pas. Seul le ticker part, vers le même hôte que la recherche."""
+    data = get_json(client, SEARCH, params={"q": ticker, "quotesCount": 5, "newsCount": 0})
+    quotes = data.get("quotes") if isinstance(data, dict) else None
+    for q in quotes if isinstance(quotes, list) else ():
+        if isinstance(q, dict) and str(q.get("symbol", "")).upper() == ticker:
+            sector = q.get("sectorDisp") or q.get("sector")
+            return sector.strip() if isinstance(sector, str) and sector.strip() else None
+    return None
+
+
 def get_history(
     client: httpx2.Client, ticker: str, start: date, end: date
 ) -> tuple[str, list[tuple[date, Decimal]]]:

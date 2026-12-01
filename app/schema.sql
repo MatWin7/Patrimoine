@@ -319,4 +319,13 @@ CREATE TABLE IF NOT EXISTS asset_country (
     PRIMARY KEY (asset_id, country)
 );
 
-PRAGMA user_version = 23;
+-- Exposition par secteur (D-159) : part de l'actif dans chaque secteur (clés de app/secteurs.py,
+-- en %). Aucune ligne = répartition devinée (modèle d'indice) ou « Non renseigné ».
+CREATE TABLE IF NOT EXISTS asset_sector (
+    asset_id INTEGER NOT NULL REFERENCES asset(id) ON DELETE CASCADE,
+    sector   TEXT    NOT NULL CHECK (length(sector) BETWEEN 1 AND 30),
+    weight   TEXT    NOT NULL,
+    PRIMARY KEY (asset_id, sector)
+);
+
+PRAGMA user_version = 24;

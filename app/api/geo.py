@@ -7,7 +7,7 @@ from decimal import Decimal
 from fastapi import APIRouter, HTTPException, Request
 from starlette.concurrency import run_in_threadpool
 
-from app import db, geo, repository
+from app import db, geo, repository, secteurs
 from app.api.deps import body_up_to
 from app.importers import composition
 from app.schemas import plain
@@ -20,13 +20,21 @@ def _parts_out(parts: dict) -> list[dict]:
     return [{"country": code, "weight": plain(weight)} for code, weight in ordre]
 
 
+def _sector_parts_out(parts: dict) -> list[dict]:
+    ordre = sorted(parts.items(), key=lambda kv: (kv[0] == secteurs.AUTRES, -kv[1]))
+    return [{"sector": key, "weight": plain(weight)} for key, weight in ordre]
+
+
 @router.get("/api/geo")
 def geo_reference() -> dict:
     """Pays (nom français), modèles des grands indices, et pour chaque actif sa répartition
-    saisie (`saved`, vide = aucune) et celle que l'app devine (`guess`, None = rien)."""
+    saisie (`saved`, vide = aucune) et celle que l'app devine (`guess`, None = rien). Même
+    chose par secteur (D-159) : `sectors`, `sector_templates`, `sector_saved`, `sector_guess`
+    (`equities` faux : l'actif ne compte pas dans les secteurs)."""
     with db.connection() as conn:
         assets = repository.list_assets(conn)
         saved = repository.list_asset_countries(conn)
+        saved_sectors = repository.list_asset_sectors(conn)
     countries = sorted(geo.codes_valides() - {geo.MONDE, geo.ZONE_EURO}, key=geo.nom)
     out_assets = {}
     for asset in assets:
@@ -34,6 +42,11 @@ def geo_reference() -> dict:
         out_assets[str(asset.id)] = {
             "saved": _parts_out(saved.get(asset.id, {})),
             "guess": None if guess is None else {"why": guess[0], "parts": _parts_out(guess[1])},
+            "equities": secteurs.en_actions(asset),
+            "sector_saved": _sector_parts_out(saved_sectors.get(asset.id, {})),
+            "sector_guess": None
+            if (sguess := secteurs.devine(asset)) is None
+            else {"why": sguess[0], "parts": _sector_parts_out(sguess[1])},
         }
     return {
         "countries": [
@@ -42,6 +55,11 @@ def geo_reference() -> dict:
         "templates": [
             {"key": key, "label": label, "parts": _parts_out(parts)}
             for key, (label, parts) in geo.MODELES.items()
+        ],
+        "sectors": [{"code": key, "name": name} for key, name in secteurs.NOMS.items()],
+        "sector_templates": [
+            {"key": key, "label": geo.MODELES[key][0], "parts": _sector_parts_out(parts)}
+            for key, parts in secteurs.MODELES.items()
         ],
         "assets": out_assets,
     }
@@ -78,6 +96,8 @@ async def geo_composition(request: Request, name: str = "") -> dict:
             if key:
                 template = {"key": key, "label": geo.MODELES[key][0]}
                 break
+    # Secteurs (D-159) : ceux du fichier, sauf pour un ETF synthétique (modèle de l'indice).
+    sector_template = template if template and template["key"] in secteurs.MODELES else None
     return {
         "format": found.file_format,
         "as_of": found.as_of.isoformat() if found.as_of else None,
@@ -90,6 +110,8 @@ async def geo_composition(request: Request, name: str = "") -> dict:
         "substitute": substitute,
         # Modèle de l'indice suivi, proposé à la place du panier d'un ETF synthétique.
         "template": template,
+        "sectors": [] if substitute else _sector_parts_out(found.sectors),
+        "sector_template": sector_template,
         # De quoi remplir la fiche d'un nouvel actif (D-158) : rien de tout ça ne sort d'ici.
         "fund": {"name": found.fund_name, "isin": found.isin, "currency": found.currency},
     }

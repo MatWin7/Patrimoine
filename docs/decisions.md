@@ -1220,6 +1220,8 @@ Série de retouches demandée par James (fil 3 sur 3 de la liste du 27/11, aprè
 
 **Non fait.** Import du fichier de composition d'un émetteur (piste : fichier déposé par l'utilisateur, voir l'étude du 2026-11-30), séparation zone euro sur la carte (EZ et ZZ restent dans le tableau).
 
+**« Autres » hors des pourcentages (James, 2026-12-01).** Les parts du tableau, des continents et de l'infobulle se calculent sur les pays connus (zone euro comprise) ; la ligne « Autres » (or, crypto, reste non réparti) garde sa valeur, avec « – » en part. Le bandeau « sans pays connu » reste en part du total.
+
 **Non vérifié.** Mac et Windows (WebKit, WebView2) : essais dans Chromium seulement, clair, sombre et 390 px.
 
 Base existante : mise à jour au prochain lancement, copie `avant-migration` d'abord (D-120).
@@ -1241,6 +1243,19 @@ Base existante : mise à jour au prochain lancement, copie `avant-migration` d'a
 
 **Modèles revus (01/12), sources officielles.** Accès ouvert par James à www.msci.com, www.stoxx.com, stoxx.com et www.ssga.com. MSCI World et Emerging Markets : fichiers des positions SPDR au 30/11/2026 (SPPW, SPYM), pays par pays, recoupés avec les fiches MSCI au 30/10/2026 (World : États-Unis 72,77 %, Japon 5,72 % ; EM : Taïwan 28,88 %, Chine 20 %, Corée 19,66 %, Inde 11,73 % ; l'ancien modèle EM mettait encore la Chine en tête à 27 %). ACWI = 88,7 % World + 11,3 % Emerging, calé sur la fiche MSCI ACWI (États-Unis 64,63 %). Stoxx Europe 600 et Euro Stoxx 50 : fiches STOXX au 30/10/2026 (Euro Stoxx 50 : France 32 %, Allemagne 29,8 %, Espagne 10,7 %) ; petits pays du Stoxx 600 d'après leur poids dans le MSCI World. Nasdaq 100 inchangé (aucune source ouverte). SPDR classe par pays de cotation de l'action (« Trade Country Name ») : écart de quelques dixièmes avec MSCI au plus. Une fiche enregistrée avec l'ancien modèle s'affiche en « Personnalisée » (ses parts n'ont pas changé) : la rouvrir et rechoisir le modèle la met à jour.
 
+## D-159 · 2026-12-01 · Exposition par secteur
+
+**Choix (accord de James le 01/12, migration v24).** Nouvelle carte « Exposition par secteur » dans Visualisations (`data-card="exposition-secteurs"`) : tableau triable Secteur / barre / Part / Valeur, qui suit le filtre de lignes (`sectors` de `/api/portfolio`). Secteurs : les onze de la classification GICS (MSCI, S&P), en français (`app/secteurs.py`), plus « Autres » pour la part non classée. Seule la part en actions compte : actions, ETF et fonds, sauf un ETF ou un fonds obligataire, monétaire ou sur l'or reconnu à son nom ; obligations, espèces, livrets, immobilier, fonds euros, or et crypto sont totalisés sous le tableau (« hors actions, non comptés »). « Autres » garde sa valeur mais ne compte pas dans les % (règle de James du 01/12, la même que pour les pays) : les parts se lisent sur la part classée ; la part des lignes sans secteur, dans le bandeau, se lit sur toute la part en actions.
+
+**D'où vient le secteur d'un actif.** 1) Table `asset_sector` (asset_id, sector, weight en %, schéma v24), remplie par la fiche : liste « Exposition par secteur » (Automatique, modèle d'indice, un seul secteur, personnalisée), « Remplir » d'une action (secteur de la recherche Yahoo, choisi si la fiche n'en a pas d'autre), « Fichier de l'émetteur » (colonne « Sector Classification » de SPDR, « Sector » / « Secteur » d'iShares et d'Amundi ; ETF synthétique : modèle de l'indice, comme pour les pays). 2) Sinon, pour un ETF ou un fonds : un secteur écrit dans le nom (« MSCI World Health Care ») ou le modèle de l'indice du nom (mêmes clés que `geo.MODELES`). 3) Sinon « sans secteur connu », signalé par un bandeau. Libellés reconnus en anglais, en français, chez Yahoo (Morningstar : Consumer Cyclical, Basic Materials…) et chez STOXX (ICB) par `secteurs.secteur`.
+
+**Modèles, sources officielles relevées le 01/12/2026.** Fichiers des positions SPDR au 30/11/2026, colonne GICS : MSCI World (SPPW : Technologie 27,78 %, Finance 16,51 %, Industrie 10,92 %, Santé 10,43 %), ACWI (SPYY), Emerging Markets (SPYM : Technologie 39,21 %), S&P 500 (SPYL : Technologie 34,94 %), MSCI Europe (ERO, pris aussi pour le Stoxx Europe 600) et MSCI Japan (ZPDJ). Euro Stoxx 50 : fiche STOXX au 30/10/2026, dix premiers supersecteurs ICB ramenés aux secteurs GICS (banques + assurance = Finance 24,4 %…), le reste (10,2 %) en « Autres ». Aucun modèle pour Nasdaq 100, CAC 40, DAX, Chine et Inde (pas de source ouverte trouvée) : fichier de l'émetteur ou saisie.
+
+**Réseau (règle 3).** Rien de nouveau : « Remplir » d'une action fait une recherche Yahoo de plus, vers l'hôte déjà utilisé (D-083), avec le seul ticker ; un échec n'empêche pas de remplir la fiche.
+
+**Non vérifié.** Mac et Windows (WebKit, WebView2) : essais dans Chromium seulement, clair, sombre et 390 px. Colonnes de secteur d'Amundi et d'iShares en français vues seulement sur des imitations (les vrais fichiers de D-158 n'ont pas été relus).
+
+Base existante : mise à jour au prochain lancement, copie `avant-migration` d'abord (D-120).
 ## D-162 · 2026-12-01 · Import CSV : retenir la correspondance des colonnes
 
 **Contexte.** L'import générique demande quelle colonne contient quoi. Une mémoire existait déjà, mais dans le navigateur (`localStorage`) : liée à l'adresse de la page, donc perdue quand le port change (8000 pris), qu'on passe de la fenêtre au navigateur ou qu'on vide les données du site ; invisible, sans moyen de l'oublier.

@@ -305,6 +305,7 @@ const SORT_DEFAULTS = {
   "outbound-table": { key: null, dir: "asc" },
   "import-maps-table": { key: null, dir: "asc" },
   "geo-table": { key: "pct", dir: "desc" },
+  "sector-table": { key: "pct", dir: "desc" },
 };
 const sortNumeric = {};
 

@@ -22,6 +22,7 @@ from datetime import date
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from xml.etree import ElementTree
 
+from app import secteurs
 from app.importers.csv_generique import CsvError, _plain, decode, read_rows
 
 MAX_FILE_BYTES = 10 * 1024 * 1024  # un fichier de positions fait rarement plus de 3 Mo
@@ -180,6 +181,16 @@ CLASS_WORDS = [
     "type de titre",
     "type d instrument",
 ]
+# Secteur de chaque titre (D-159) : GICS chez SPDR (« Sector Classification »), iShares et Amundi
+# (« Secteur »).
+SECTOR_WORDS = [
+    "sector classification",
+    "gics sector",
+    "secteur gics",
+    "sector",
+    "secteur",
+    "secteur d activite",
+]
 
 # Lignes qui ne sont pas des titres (classe d'actif ou pays lus) : ignorées puis total remis
 # à 100 %.
@@ -209,6 +220,7 @@ class Columns:
     isin: int | None
     asset_class: int | None
     name: int | None = None
+    sector: int | None = None
 
 
 def find_columns(rows: list[list[str]]) -> Columns:
@@ -232,7 +244,10 @@ def find_columns(rows: list[list[str]]) -> Columns:
         if asset_class is not None:
             used.add(asset_class)
         name = _find_column(names, NAME_WORDS, used)
-        return Columns(number, weight, country, isin, asset_class, name)
+        if name is not None:
+            used.add(name)
+        sector = _find_column(names, SECTOR_WORDS, used)
+        return Columns(number, weight, country, isin, asset_class, name, sector)
     raise CompositionError(
         "Colonnes introuvables : il faut une colonne de poids (« Weight », « Pondération », "
         "« Poids »…) et une colonne de pays (« Location », « Country », « Pays »…) ou d'ISIN. "
@@ -528,6 +543,8 @@ class Composition:
     fund_name: str | None = None  # nom du fonds lu en tête du fichier
     isin: str | None = None  # ISIN du fonds lu en tête du fichier (Amundi), pour remplir la fiche
     currency: str | None = None  # devise de référence du fonds
+    # Secteurs (D-159), en % comme les pays ; vide si le fichier n'a pas de colonne de secteur.
+    sectors: dict[str, Decimal] = field(default_factory=dict)
 
 
 def _round_to_hundred(weights: dict[str, Decimal]) -> dict[str, Decimal]:
@@ -567,6 +584,7 @@ def parse_composition(data: bytes) -> Composition:
     ignored_weight = Decimal(0)
     used = ignored = 0
     unknown: dict[str, None] = {}
+    by_sector: dict[str, Decimal] = {}
     for row in rows[columns.header_row + 1 :]:
         cell = row[columns.weight] if columns.weight < len(row) else ""
         weight = parse_weight(cell)
@@ -597,6 +615,11 @@ def parse_composition(data: bytes) -> Composition:
             ignored += 1
             ignored_weight += weight
             continue
+        if columns.sector is not None and columns.sector < len(row):
+            text = row[columns.sector].strip()
+            if text and text not in {"-", "--"} and not NOT_A_STOCK.search(_plain(text)):
+                key = secteurs.secteur(text) or secteurs.AUTRES
+                by_sector[key] = by_sector.get(key, Decimal(0)) + weight
         if by_isin:
             isin = row[columns.isin].strip().upper() if columns.isin < len(row) else ""
             code = isin[:2] if re.fullmatch(r"[A-Z]{2}[A-Z0-9]{9}\d", isin) else None
@@ -623,6 +646,7 @@ def parse_composition(data: bytes) -> Composition:
             "Aucun pays reconnu dans ce fichier : les lignes ne donnent ni pays connu ni ISIN."
         )
     total = kept + ignored_weight
+    by_sector = {key: value for key, value in by_sector.items() if value > 0}
     return Composition(
         file_format=file_format,
         countries=_round_to_hundred(weights) if kept > 0 else {},
@@ -640,6 +664,7 @@ def parse_composition(data: bytes) -> Composition:
         fund_name=fund_name,
         isin=head.isin,
         currency=head.currency,
+        sectors=_round_to_hundred(by_sector) if by_sector else {},
     )
 
 

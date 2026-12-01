@@ -267,6 +267,7 @@ bindDialogForm("form-asset", "dlg-asset", "/api/assets", "Actif", (f) => ({
   ter: cleanDecimal(f.ter),
   category: orNull(f.category),
   countries: assetGeoBody(),
+  sectors: assetSectorBody(),
 }), true);
 
 // Compte ou actif avec des opérations (D-074) : une fenêtre d'avertissement demande d'abord
@@ -458,6 +459,10 @@ async function fillFromTicker(ticker, isin = "") {
   else if (info.isin && !form.isin.value.trim()) form.isin.value = info.isin;
   if (isin || info.isin) done.push("ISIN");
   if (info.exchange) done.push(`place : ${info.exchange}`);
+  // Secteur d'une action (D-159), choisi si la fiche n'en a pas d'autre.
+  const sector = fillSectorFromYahoo(info.sector);
+  if (sector) done.push(sector);
+  else if (info.asset_class === "action" && !info.sector) missing.push("secteur");
   // Yahoo ne donne jamais les frais courants (TER) : à lire sur le DIC du fonds.
   if (!form.ter.closest("[hidden]") && !form.ter.value.trim()) missing.push("frais courants");
   const text = `${done.length ? `Rempli : ${done.join(", ")}.` : "Rien à compléter."}${missing.length ? ` Non trouvé chez Yahoo : ${missing.join(", ")}. À saisir toi-même.` : ""}`;
