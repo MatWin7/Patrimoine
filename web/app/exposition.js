@@ -183,6 +183,7 @@ function syncGeoModel() {
   const model = $("asset-geo-model").value;
   $("asset-geo-one").hidden = model !== "pays";
   $("asset-geo-rows").hidden = model !== "perso";
+  $("asset-geo-file").hidden = model !== "fichier";
   const id = $("form-asset").dataset.id;
   const guess = geoRef?.assets[id]?.guess;
   const template = geoRef?.templates.find((t) => t.key === model);
@@ -219,7 +220,8 @@ async function openAssetGeo(assetId) {
   const group = document.createElement("optgroup");
   group.label = "Indices";
   group.append(...geoRef.templates.map((t) => new Option(t.label, t.key)));
-  select.replaceChildren(...options, group, new Option("Un seul pays", "pays"), new Option("Personnalisée", "perso"));
+  select.replaceChildren(...options, group, new Option("Un seul pays", "pays"), new Option("Personnalisée", "perso"), new Option("Fichier de l'émetteur", "fichier"));
+  showGeoFileResult("");
   countryOptions($("asset-geo-country"), "FR");
   $("asset-geo-list").replaceChildren();
   const saved = geoRef.assets[assetId]?.saved ?? [];
@@ -247,10 +249,77 @@ function assetGeoBody() {
   if (model === "auto") return [];
   if (model === "pays") return [{ country: $("asset-geo-country").value, weight: "100" }];
   if (model === "perso") return customParts();
+  if (model === "fichier") return null; // aucun fichier lu : répartition inchangée
   return geoRef.templates.find((t) => t.key === model)?.parts ?? [];
 }
 
-$("asset-geo-model").addEventListener("change", syncGeoModel);
+// Fichier de positions de l'émetteur (D-158) : lu par le serveur local, parts reportées dans la
+// répartition personnalisée, à vérifier puis enregistrer avec la fiche. Le fichier n'est pas gardé.
+let geoPrevModel = "auto";
+let geoBefore = null; // répartition d'avant la lecture du fichier, pour revenir en arrière
+
+function showGeoFileResult(text, kind = "ok", keepModel = false) {
+  const el = $("asset-geo-file-result");
+  el.replaceChildren(text);
+  el.className = `wide filter-banner fill-result ${kind}`;
+  el.hidden = !text;
+  if (keepModel) {
+    const back = document.createElement("button");
+    back.type = "button";
+    back.className = "secondary";
+    back.textContent = "Garder l'ancienne répartition";
+    back.onclick = () => {
+      $("asset-geo-list").replaceChildren(...(geoBefore?.parts ?? []).map((p) => geoRow(p.country, p.weight)));
+      $("asset-geo-model").value = geoBefore?.model ?? "auto";
+      showGeoFileResult("");
+      syncGeoModel();
+    };
+    el.append(back);
+  }
+}
+
+async function readGeoFile(file) {
+  const pick = $("asset-geo-file-pick");
+  pick.disabled = true;
+  showGeoFileResult("Lecture du fichier…", "info");
+  try {
+    const name = encodeURIComponent($("form-asset").elements.name.value.trim());
+    const res = await api(`/api/geo/composition?name=${name}`, {
+      method: "POST",
+      headers: { ...profileHeaders(), "Content-Type": "application/octet-stream" },
+      body: file,
+    });
+    geoBefore = { model: geoPrevModel === "fichier" ? "auto" : geoPrevModel, parts: customParts() };
+    $("asset-geo-list").replaceChildren(...res.parts.map((p) => geoRow(p.country, p.weight)));
+    $("asset-geo-model").value = "perso";
+    syncGeoModel();
+    const count = res.parts.filter((p) => p.country !== "ZZ").length;
+    const facts = [`${count} pays`];
+    if (res.as_of) facts.push(`positions du ${frDate(res.as_of)}`);
+    if (Number(res.weight_ignored) > 0) facts.push(`${formatDecimal(res.weight_ignored)} % ignorés (liquidités, dérivés, pays inconnus)`);
+    if (res.substitute) {
+      showGeoFileResult(`Fichier surtout européen pour un ETF qui suit un indice monde ou étranger : sans doute un ETF synthétique, dont le fichier ne dit pas l'exposition réelle. Prends plutôt celui d'un ETF physique sur le même indice. `, "warn", true);
+    } else {
+      showGeoFileResult(`Lu : ${facts.join(", ")}.${res.by_isin ? " Pays déduits des ISIN, moins précis." : ""} Vérifie puis enregistre.`, res.by_isin || res.unknown.length ? "warn" : "ok");
+    }
+  } catch (err) {
+    showGeoFileResult(err.message, "ko");
+  } finally {
+    pick.disabled = false;
+  }
+}
+
+$("asset-geo-model").addEventListener("focus", () => { geoPrevModel = $("asset-geo-model").value; });
+$("asset-geo-model").addEventListener("change", () => {
+  showGeoFileResult("");
+  syncGeoModel();
+});
+$("asset-geo-file-pick").addEventListener("click", () => $("asset-geo-file-input").click());
+$("asset-geo-file-input").addEventListener("change", (event) => {
+  const file = event.target.files[0];
+  event.target.value = ""; // choisir deux fois le même fichier doit marcher
+  if (file) readGeoFile(file);
+});
 $("asset-geo-add").addEventListener("click", () => {
   $("asset-geo-list").append(geoRow());
   showGeoTotal();

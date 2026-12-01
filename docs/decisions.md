@@ -1224,3 +1224,15 @@ Série de retouches demandée par James (fil 3 sur 3 de la liste du 27/11, aprè
 
 Base existante : mise à jour au prochain lancement, copie `avant-migration` d'abord (D-120).
 
+
+## D-158 · 2026-12-01 · Exposition géographique : lire le fichier de positions de l'émetteur d'un ETF
+
+**Contexte.** Les modèles d'indices de D-156 sont des ordres de grandeur. Aucune API gratuite ne donne les pays des ETF UCITS (étude du 30/11) ; les émetteurs publient en revanche chaque jour le fichier de leurs positions.
+
+**Choix.** Dans la fiche d'actif, Exposition → « Fichier de l'émetteur » : l'utilisateur dépose le fichier qu'il a téléchargé, `POST /api/geo/composition` (corps brut, 10 Mo au plus) le lit et renvoie les parts ; la page les reporte dans la répartition personnalisée, enregistrée seulement avec la fiche. Le fichier n'est ni gardé ni envoyé ailleurs. Lecture pure dans `app/importers/composition.py` : en-tête repéré parmi les 40 premières lignes (colonne de poids + colonne de pays, sinon d'ISIN), noms de pays anglais et français ramenés au code ISO, liquidités et dérivés ignorés, total ramené à 100 % au centième ; au-delà de 60 pays, le reste va dans « Autres ».
+
+**Formats, sans dépendance.** CSV (lecteur de D-053), .xlsx lu par `zipfile` + `xml.etree` (taille décompressée bornée à 60 Mo contre une bombe zip, XML avec DOCTYPE ou ENTITY refusé), « .xls » d'iShares qui est un classeur Excel 2003 en XML (un « & » nu est réparé). Un vrai .xls binaire est refusé avec le conseil de l'enregistrer en .xlsx ou CSV : pas de `xlrd` pour un cas rare.
+
+**ETF synthétiques.** Les ETF PEA sur le MSCI World ou le S&P 500 détiennent un panier d'actions européennes et reçoivent la performance de l'indice par un swap : leur fichier ne dit rien de l'exposition. Nom d'indice non européen + fichier européen à 70 % ou plus → bandeau jaune, bouton « Garder l'ancienne répartition », conseil de prendre le fichier d'un ETF physique sur le même indice.
+
+**Non fait.** Téléchargement automatique (iShares refuse les clients hors navigateur, State Street interdit la reproduction, et ce serait une requête sortante nouvelle). Date du fichier non gardée : ni source ni date en base, pour éviter une migration ; à ajouter (schéma v24) si un rappel « composition vieille de plus de 6 mois » est voulu. Formats vérifiés seulement sur des fichiers fictifs qui imitent ceux d'iShares, Amundi, Xtrackers et SPDR. Piste : exposition par secteur à partir du même fichier.

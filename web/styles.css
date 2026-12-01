@@ -719,6 +719,9 @@ tr.group-row td { font-weight: 500; background: var(--surface-2); }
 .geo-rows { margin: 0; }
 .geo-row { display: grid; grid-template-columns: minmax(0, 1fr) 90px auto; max-width: 480px; gap: var(--s-2); align-items: center; margin-bottom: var(--s-2); }
 .geo-rows-foot { display: flex; align-items: center; gap: var(--s-3); flex-wrap: wrap; margin: 0; }
+.geo-file { display: flex; align-items: center; gap: var(--s-3); flex-wrap: wrap; margin: 0; }
+.geo-file[hidden] { display: none; }
+#asset-geo-file-result button { margin-left: var(--s-2); }
 
 /* Cotations proposées par « Remplir » à partir d'un ISIN (D-083, D-155). */
 .ticker-choices:not([hidden]) { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; margin: 0; }

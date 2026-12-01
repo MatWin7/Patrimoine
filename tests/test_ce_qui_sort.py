@@ -14,7 +14,9 @@ from app.providers import yahoo
 
 RACINE = Path(__file__).parent.parent
 # Adresses écrites dans le code mais jamais appelées : liens montrés à l'utilisateur.
-LIENS_SEULEMENT = {"github.com"}
+# Adresses écrites dans le code sans être appelées : liens affichés, espaces de noms XML
+# (lecture d'un .xlsx, D-158).
+LIENS_SEULEMENT = {"github.com", "schemas.openxmlformats.org"}
 
 
 @pytest.fixture(autouse=True)

@@ -210,6 +210,37 @@ def test_refused_files(data, message):
         parse_composition(data)
 
 
+_DTD = '<!DOCTYPE x [<!ENTITY a "b">]><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet">&a;</Workbook>'
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        ('<?xml version="1.0" encoding="UTF-16"?>' + _DTD).encode("utf-16"),
+        # Commentaire de remplissage avant la DOCTYPE.
+        (
+            '<?xml version="1.0"?><!--' + "x" * 5000 + "--><!DOCTYPE x>" + _DTD.split(">", 1)[1]
+        ).encode()
+        + b"<!-- urn:schemas-microsoft-com:office:spreadsheet -->",
+    ],
+)
+def test_declarations_refused_by_the_parser(data):
+    from app.importers.composition import _parse_xml
+
+    with pytest.raises(CompositionError, match="entités"):
+        _parse_xml(data)
+
+
+def test_broken_zip_member_refused():
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("xl/worksheets/sheet1.xml", b"<worksheet/>" * 100)
+    data = bytearray(buffer.getvalue())
+    data[60] ^= 0xFF  # octet compressé abîmé
+    with pytest.raises(CompositionError, match="illisible"):
+        read_table(bytes(data))
+
+
 def test_zip_bomb_refused():
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:
@@ -274,3 +305,58 @@ def test_substitute_basket_detected():
     assert not looks_like_substitute_basket("ETF Stoxx Europe 600 fictif", europe)
     world = {"US": Decimal(70), "FR": Decimal(30)}
     assert not looks_like_substitute_basket("ETF MSCI World fictif", world)
+
+
+# --- Route /api/geo/composition ---------------------------------------------------------
+
+
+@pytest.fixture
+def client(db_file):
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+
+    with TestClient(app, base_url="http://localhost") as test_client:
+        yield test_client
+
+
+def _post(client, data: bytes, name: str = ""):
+    return client.post(
+        "/api/geo/composition",
+        params={"name": name},
+        content=data,
+        headers={"Content-Type": "application/octet-stream"},
+    )
+
+
+def test_api_composition(client):
+    res = _post(client, ISHARES_CSV.encode("utf-8"), "ETF fictif Monde")
+    assert res.status_code == 200
+    body = res.json()
+    assert body["as_of"] == "2025-11-28"
+    assert body["parts"][0] == {"country": "US", "weight": "52.63"}
+    assert body["weight_ignored"] == "5.00"
+    assert body["substitute"] is False
+    # Rien n'est enregistré : la fiche de l'actif garde sa répartition.
+    assert client.get("/api/geo").json()["assets"] == {}
+
+
+def test_api_composition_synthetique_et_erreur(client):
+    europe = b"Name,Country,Weight\nA,France,60\nB,Germany,40\n"
+    assert _post(client, europe, "ETF PEA S&P 500 fictif").json()["substitute"] is True
+    res = _post(client, b"Name,Sector\nA,Tech\n")
+    assert res.status_code == 422
+    assert "Colonnes introuvables" in res.json()["detail"]
+
+
+def test_api_composition_regroupe_les_petits_pays(client, monkeypatch):
+    from app.api import geo as geo_api
+
+    monkeypatch.setattr(geo_api, "MAX_PAYS_FICHIER", 2)
+    data = b"Name,Country,Weight\nA,France,50\nB,Italy,30\nC,Spain,15\nD,Japan,5\n"
+    parts = _post(client, data).json()["parts"]
+    assert parts == [
+        {"country": "FR", "weight": "50.00"},
+        {"country": "IT", "weight": "30.00"},
+        {"country": "ZZ", "weight": "20.00"},
+    ]

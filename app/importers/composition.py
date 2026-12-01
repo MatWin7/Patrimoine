@@ -13,8 +13,10 @@ poids additionnés par pays, liquidités et dérivés ignorés, total remis à 1
 """
 
 import io
+import pyexpat
 import re
 import zipfile
+import zlib
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
@@ -310,20 +312,53 @@ def _excel_date(text: str) -> date | None:
 # --- Lecture des formats -----------------------------------------------------------------
 
 
+class _Declaration(Exception):
+    pass
+
+
+def _refuse(*_args) -> None:
+    raise _Declaration
+
+
+def _strict_parse(data: bytes) -> ElementTree.Element:
+    """Analyse qui refuse toute DOCTYPE ou déclaration d'entité, vue par l'analyseur lui-même
+    (donc quel que soit l'encodage du fichier). Expat en direct : l'analyseur d'ElementTree,
+    écrit en C, ne laisse pas poser ces crochets."""
+    builder = ElementTree.TreeBuilder()
+    parser = pyexpat.ParserCreate(namespace_separator="}")
+    parser.buffer_text = True
+
+    def name(raw: str) -> str:
+        return "{" + raw if "}" in raw else raw  # « ns}tag » -> « {ns}tag », comme ElementTree
+
+    parser.StartElementHandler = lambda tag, attrs: builder.start(
+        name(tag), {name(k): v for k, v in attrs.items()}
+    )
+    parser.EndElementHandler = lambda tag: builder.end(name(tag))
+    parser.CharacterDataHandler = builder.data
+    parser.StartDoctypeDeclHandler = _refuse
+    parser.EntityDeclHandler = _refuse
+    try:
+        parser.Parse(data, True)
+    except _Declaration:
+        raise CompositionError("Fichier refusé : il déclare des entités XML.") from None
+    except pyexpat.ExpatError as error:
+        raise ElementTree.ParseError(str(error)) from None
+    return builder.close()
+
+
 def _parse_xml(data: bytes) -> ElementTree.Element:
     """XML sans DOCTYPE (aucune entité déclarée, donc ni « billion laughs » ni entité externe).
 
     Le « .xls » d'iShares contient parfois un « & » nu : on le réécrit en « &amp; » et on
     relit une fois.
     """
-    if b"<!DOCTYPE" in data[:4096].upper() or b"<!ENTITY" in data.upper():
-        raise CompositionError("Fichier refusé : il déclare des entités XML.")
     try:
-        return ElementTree.fromstring(data)
+        return _strict_parse(data)
     except ElementTree.ParseError:
         fixed = re.sub(rb"&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)", b"&amp;", data)
         try:
-            return ElementTree.fromstring(fixed)
+            return _strict_parse(fixed)
         except ElementTree.ParseError:
             raise CompositionError("Fichier illisible : son XML est abîmé.") from None
 
@@ -356,13 +391,12 @@ def read_xlsx(data: bytes) -> list[list[str]]:
         names = {i.filename for i in infos}
 
         def part(name: str) -> bytes:
-            info = archive.getinfo(name)
-            with archive.open(info) as stream:
-                # file_size est déclaré par l'archive : on borne aussi la lecture réelle.
-                content = stream.read(MAX_UNZIPPED_BYTES + 1)
-            if len(content) > MAX_UNZIPPED_BYTES:
-                raise CompositionError(_TOO_BIG)
-            return content
+            # Taille bornée par file_size, déjà contrôlée : zipfile s'arrête à la taille déclarée.
+            try:
+                return archive.read(name)
+            except (zipfile.BadZipFile, NotImplementedError, RuntimeError, zlib.error):
+                # CRC faux, compression inconnue, archive chiffrée.
+                raise CompositionError("Fichier .xlsx illisible.") from None
 
         sheet = "xl/worksheets/sheet1.xml"
         if "xl/workbook.xml" in names and "xl/_rels/workbook.xml.rels" in names:
