@@ -925,6 +925,13 @@
       </form>
       <p id="settings-state" class="small" role="status" hidden></p>
     </section>
+    <section class="card half" data-card="correspondances-import">
+      <div class="card-head"><h2>Colonnes retenues pour l'import <button type="button" class="tip" data-tip="Quand tu importes un fichier CSV, l'app retient quelle colonne contient quoi et la reprend pour les fichiers aux mêmes titres de colonnes. Seuls des noms de colonnes sont gardés, jamais un montant. Oublier une ligne : l'app redevine les colonnes au prochain import. Commun à tous les profils de cet ordinateur." aria-label="Plus d'infos">?</button></h2></div>
+      <div class="table-scroll"><table id="import-maps-table">
+        <thead><tr><th data-sort="name"><button type="button" class="sort">Compte</button></th><th data-sort="columns"><button type="button" class="sort">Titres des colonnes</button></th><th data-sort="fields" class="num"><button type="button" class="sort">Reliées</button></th><th></th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+    </section>
     <section class="card half" data-card="alertes-et-mises-a-jour">
       <div class="card-head"><h2>Alertes et mises à jour</h2></div>
       <h3 class="card-part">Alerte de variation <button type="button" class="tip" data-tip="Message quand le total ou une position varie d'au moins ce seuil sur la dernière séance. La notification n'indique que des pourcentages, une fois par jour, et seulement si la page est ouverte. Réglage gardé dans ce navigateur." aria-label="Plus d'infos">?</button></h3>
@@ -1057,7 +1064,9 @@
     <div id="import-generic">
       <p class="muted small">Colonne de chaque information, proposée d'après les titres. Requis : date, type, actif, quantité, prix ou montant.</p>
       <div id="import-mapping" class="import-mapping"></div>
+      <p id="import-saved" class="small muted" hidden>Colonnes reprises de <span id="import-saved-name"></span> · <a href="#" id="import-forget">Oublier</a></p>
       <label class="check"><input type="checkbox" id="import-header" checked> La première ligne contient les noms des colonnes</label>
+      <label class="check"><input type="checkbox" id="import-remember" checked> Retenir ces colonnes pour ce type de fichier</label>
     </div>
     <div id="import-profile" hidden>
       <p class="import-banner"><strong id="import-profile-label" title="Seules les opérations d'investissement sont reprises : dépenses par carte, virements et intérêts du compte espèces sont ignorés."></strong>

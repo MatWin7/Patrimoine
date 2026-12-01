@@ -1241,6 +1241,20 @@ Base existante : mise à jour au prochain lancement, copie `avant-migration` d'a
 
 **Modèles revus (01/12), sources officielles.** Accès ouvert par James à www.msci.com, www.stoxx.com, stoxx.com et www.ssga.com. MSCI World et Emerging Markets : fichiers des positions SPDR au 30/11/2026 (SPPW, SPYM), pays par pays, recoupés avec les fiches MSCI au 30/10/2026 (World : États-Unis 72,77 %, Japon 5,72 % ; EM : Taïwan 28,88 %, Chine 20 %, Corée 19,66 %, Inde 11,73 % ; l'ancien modèle EM mettait encore la Chine en tête à 27 %). ACWI = 88,7 % World + 11,3 % Emerging, calé sur la fiche MSCI ACWI (États-Unis 64,63 %). Stoxx Europe 600 et Euro Stoxx 50 : fiches STOXX au 30/10/2026 (Euro Stoxx 50 : France 32 %, Allemagne 29,8 %, Espagne 10,7 %) ; petits pays du Stoxx 600 d'après leur poids dans le MSCI World. Nasdaq 100 inchangé (aucune source ouverte). SPDR classe par pays de cotation de l'action (« Trade Country Name ») : écart de quelques dixièmes avec MSCI au plus. Une fiche enregistrée avec l'ancien modèle s'affiche en « Personnalisée » (ses parts n'ont pas changé) : la rouvrir et rechoisir le modèle la met à jour.
 
+## D-162 · 2026-12-01 · Import CSV : retenir la correspondance des colonnes
+
+**Contexte.** L'import générique demande quelle colonne contient quoi. Une mémoire existait déjà, mais dans le navigateur (`localStorage`) : liée à l'adresse de la page, donc perdue quand le port change (8000 pris), qu'on passe de la fenêtre au navigateur ou qu'on vide les données du site ; invisible, sans moyen de l'oublier.
+
+**Décision.** La correspondance est retenue côté serveur, dans `reglages.json` (clé `import_correspondances`, `app/import_maps.py`), réglage de la machine comme le reste. **Pas de migration** : pas de table, donc pas de conflit avec la v24 des fils voisins. Clé = titres des colonnes sans accents ni ponctuation, dans l'ordre ; valeur = nom (celui du compte visé) + {champ: numéro de colonne}. Aucun montant ni ligne du fichier n'est gardé ; 50 entrées au plus (la moins récemment utilisée part).
+- Aperçu : sans choix explicite, le serveur reprend la correspondance retenue (`saved_mapping` = son nom), sinon il la devine. Un choix de l'utilisateur prime et n'est plus étiqueté « repris ».
+- Import réussi : correspondance retenue (case « Retenir ces colonnes… », cochée par défaut), jamais pour un profil de plateforme (il reconnaît déjà ses colonnes) ni sans ligne de titres.
+- `POST /api/import/mapping/forget` : « Oublier ».
+- Entrée abîmée ou numéro hors fichier : ignoré, la correspondance devinée prend le relais.
+
+**Non fait.** Reprise de l'ancienne mémoire du navigateur (elle se reconstitue au prochain import) ; reconnaissance d'un fichier aux titres légèrement différents (colonne ajoutée) : à ajouter si le besoin se confirme. Sauvegardes : `reglages.json` n'en fait pas partie, perdre la liste ne coûte qu'un nouveau réglage.
+
+**Liste de gestion (demande de James, 01/12).** Carte « Colonnes retenues pour l'import » dans Réglages (`data-card="correspondances-import"`) : tableau triable (compte, titres des colonnes, nombre d'informations reliées) et « Oublier » par ligne ; `GET /api/import/mappings`. Titres montrés sans accents (c'est la clé de comparaison).
+
 ## D-160 · 2026-12-01 · Essais de bout en bout sur la démo, dans un vrai navigateur (CI)
 
 **Décision.** `tests/e2e/` pilote l'app avec Playwright (Chromium) sur une démo fictive jetable (`fill_demo`, dossier temporaire) : chaque onglet et Réglages s'ouvrent sans erreur de console, de page ni de réponse HTTP (hors 502, source de prix coupée exprès), le total de Vue d'ensemble s'affiche, une opération se saisit, le CSV fictif `tests/fixtures/import_fictif.csv` s'importe.

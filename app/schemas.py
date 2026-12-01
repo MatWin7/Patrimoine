@@ -434,6 +434,16 @@ class ImportIn(Entree):
     # Retrait réparti entre plusieurs comptes de l'app : {numéro de ligne: parts} ; le reste va
     # « hors de l'app » (avec son texte). Prime sur `destinations` pour la ligne (D-087).
     splits: dict[int, Annotated[list[SplitIn], Field(max_length=12)]] | None = None
+    # CSV générique : garder la correspondance des colonnes pour ce type de fichier (D-162).
+    remember_mapping: bool = True
+
+
+class ForgetMappingIn(Entree):
+    """Titres des colonnes d'un fichier dont on oublie la correspondance retenue (D-162)."""
+
+    columns: Annotated[
+        list[Annotated[str, StringConstraints(max_length=200)]], Field(max_length=100)
+    ]
 
 
 class BenchmarkIn(Entree):
