@@ -144,9 +144,12 @@ def _exposure_out(lines, saved) -> dict:
     répartition connue, lignes dont la répartition est devinée."""
     result = geo.exposition(lines, saved)
     whole = result["total"]
+    # Parts calculées sur les pays connus seulement : « Autres » (or, crypto, reste non
+    # réparti) garde sa valeur sans pourcentage (choix de James, 2026-12-01).
+    located = sum((v for c, v in result["pays"].items() if c != geo.MONDE), ZERO)
 
-    def share(value):
-        return {"value": money(value), "pct": pct(ratio(value, whole))}
+    def share(value, others=False):
+        return {"value": money(value), "pct": None if others else pct(ratio(value, located))}
 
     countries = sorted(result["pays"].items(), key=lambda kv: -kv[1])
     continents: dict[tuple[str, str], Decimal] = {}
@@ -154,14 +157,16 @@ def _exposure_out(lines, saved) -> dict:
         key = geo.continent(code)
         continents[key] = continents.get(key, ZERO) + value
     return {
-        "countries": [{"code": c, "name": geo.nom(c), **share(v)} for c, v in countries],
+        "countries": [
+            {"code": c, "name": geo.nom(c), **share(v, c == geo.MONDE)} for c, v in countries
+        ],
         "continents": [
-            {"code": key, "name": name, **share(v)}
+            {"code": key, "name": name, **share(v, key == geo.CONTINENT_AUTRES[0])}
             for (key, name), v in sorted(continents.items(), key=lambda kv: -kv[1])
         ],
         "continent_of": geo.CONTINENT_DE,  # pour colorer la carte par continent
         "missing": [
-            {"asset": name, **share(v)}
+            {"asset": name, "value": money(v), "pct": pct(ratio(v, whole))}  # part du total
             for name, v in sorted(result["manquants"].items(), key=lambda kv: -kv[1])
         ],
         "guessed": [{"asset": n, "why": why} for n, why in sorted(result["devines"].items())],

@@ -167,7 +167,9 @@ def test_api_saisie_relue_et_exposition(client):
     expo = client.get("/api/portfolio").json()["exposure"]
     assert expo["missing"] == []
     by_code = {c["code"]: c for c in expo["countries"]}
-    assert by_code["FR"]["pct"] == "60.00" and by_code["ZZ"]["pct"] == "15.00"
+    # « Autres » (15 %) garde sa valeur mais sort des parts : 60 / 85 et 25 / 85.
+    assert by_code["FR"]["pct"] == "70.59" and by_code["US"]["pct"] == "29.41"
+    assert by_code["ZZ"]["pct"] is None and by_code["ZZ"]["value"] == "150.00"
     assert by_code["US"]["name"] == "États-Unis"
 
     # Fiche renvoyée sans `countries` : répartition gardée ; liste vide : retour à « devinée ».

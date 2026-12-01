@@ -27,7 +27,8 @@ function geoShade(pct, max) {
 }
 
 function geoTipText(row) {
-  return `${row.name} · ${formatDecimal(row.pct)} % · ${formatDecimal(row.value, "EUR")}`;
+  const part = row.share === null || row.share === undefined ? "" : ` · ${formatDecimal(row.share)} %`;
+  return `${row.name}${part} · ${formatDecimal(row.value, "EUR")}`;
 }
 
 async function renderExposure() {
@@ -37,13 +38,14 @@ async function renderExposure() {
   $("geo-level").value = geoPref.level;
   $("geo-col-name").textContent = byContinent ? "Continent" : "Pays";
   const source = byContinent ? exposure?.continents : exposure?.countries;
-  const rows = (source ?? []).map((c) => ({ ...c, pct: c.pct ?? "0" }));
+  // « Autres » n'a pas de part (hors du calcul des %) : rangé en bas au tri par part.
+  const rows = (source ?? []).map((c) => ({ ...c, share: c.pct, pct: c.pct ?? "-1" }));
   // Zone d'un tracé : le pays, ou son continent (code hors liste : Autres).
   const zoneOf = (code) => (byContinent ? exposure?.continent_of?.[code] ?? "autres" : code);
   fillSortable("geo-table", rows, (row) => {
     const tr = document.createElement("tr");
     tr.dataset.code = row.code;
-    tr.append(cell(row.name), cell(`${formatDecimal(row.pct)} %`, "num"), cell(formatDecimal(row.value, "EUR"), "num"));
+    tr.append(cell(row.name), cell(row.share === null ? "–" : `${formatDecimal(row.share)} %`, "num"), cell(formatDecimal(row.value, "EUR"), "num"));
     return tr;
   }, "Aucune ligne valorisée pour l'instant.");
   const missing = exposure?.missing ?? [];

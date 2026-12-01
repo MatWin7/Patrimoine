@@ -1220,6 +1220,8 @@ Série de retouches demandée par James (fil 3 sur 3 de la liste du 27/11, aprè
 
 **Non fait.** Import du fichier de composition d'un émetteur (piste : fichier déposé par l'utilisateur, voir l'étude du 2026-11-30), séparation zone euro sur la carte (EZ et ZZ restent dans le tableau).
 
+**« Autres » hors des pourcentages (James, 2026-12-01).** Les parts du tableau, des continents et de l'infobulle se calculent sur les pays connus (zone euro comprise) ; la ligne « Autres » (or, crypto, reste non réparti) garde sa valeur, avec « – » en part. Le bandeau « sans pays connu » reste en part du total.
+
 **Non vérifié.** Mac et Windows (WebKit, WebView2) : essais dans Chromium seulement, clair, sombre et 390 px.
 
 Base existante : mise à jour au prochain lancement, copie `avant-migration` d'abord (D-120).
