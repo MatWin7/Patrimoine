@@ -1189,3 +1189,15 @@ Série de retouches demandée par James (fil 3 sur 3 de la liste du 27/11, aprè
 **Corrections.** « Code de <profil> » du menu du profil : le texte et le nom forment un seul bloc (l'écart du `gap` faisait une espace en trop). « Annuler » de ce formulaire en bouton d'accompagnement, comme « Retour » sur l'écran d'accueil.
 
 **Non vérifié.** Windows (WebView2) et Mac (WebKit) : essais seulement dans Chromium. Le masquage de l'œil d'Edge ne peut pas être essayé ici.
+
+## D-155 · 2026-11-30 · Fiche d'actif : « Remplir » à partir d'un ticker ou d'un ISIN
+
+**Choix.** Dans « Ajouter un actif », « Ticker Yahoo ou ISIN » vient juste après Classe, suivi du bouton « Remplir » (ex-« Chercher le ticker (ISIN) », D-083). Catégorie et Couleur restent en dernier. Un ticker : `GET /api/tickers/info` lit la réponse de graphique de Yahoo (déjà utilisée pour le cours) et renvoie nom, devise, classe (ETF, EQUITY, MUTUALFUND, CRYPTOCURRENCY ; autre type = rien) et place de cotation ; l'ISIN vient de la table locale quand elle le connaît. Un ISIN : recherche D-083 ; une seule cotation remplit la fiche tout de suite, plusieurs sont proposées en pastilles.
+
+**Règles.** Le nom saisi n'est jamais écrasé ; devise et classe suivent le ticker. Un ISIN laissé dans le champ ticker bloque l'enregistrement (message du navigateur) pour ne pas créer un actif sans cours. Le résultat s'affiche dans un bandeau du formulaire : vert si tout est rempli, bleu avec la liste de ce que Yahoo n'a pas donné (frais courants toujours, ISIN hors table), rouge en cas d'échec.
+
+**Réseau (règle 3).** Rien de nouveau : seul le ticker ou l'ISIN part chez Yahoo, vers le même hôte qu'avant.
+
+**Non fait.** Frais courants (TER), catégorie et pays : Yahoo ne les donne pas. Pas de recherche par nom.
+
+**Non vérifié.** Mac et Windows (WebKit, WebView2) : essais seulement dans Chromium, clair, sombre et 390 px, avec de vraies requêtes Yahoo.

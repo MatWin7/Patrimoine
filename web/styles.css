@@ -691,7 +691,14 @@ tr.group-row td { font-weight: 500; background: var(--surface-2); }
 .import-dialog.busy #import-parts { opacity: 0.45; pointer-events: none; }
 .import-dialog.busy #import-summary { font-style: italic; }
 
-/* Cotations proposées par « Chercher le ticker » (D-083). */
+/* Champ ticker + bouton « Remplir » (D-155) et résultat : même style que les messages. */
+.fill-row { display: flex; align-items: center; gap: var(--s-2); }
+.fill-row input { flex: 1; min-width: 0; }
+.fill-result { margin: 0; background: var(--surface); border-left: 4px solid var(--accent); }
+.fill-result.ok { border-left-color: var(--ok); }
+.fill-result.ko { border-left-color: var(--ko); }
+
+/* Cotations proposées par « Remplir » à partir d'un ISIN (D-083, D-155). */
 .ticker-choices:not([hidden]) { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; margin: 0; }
 
 /* Destination d'un transfert dans l'aperçu d'import (D-085). */

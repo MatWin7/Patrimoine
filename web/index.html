@@ -1284,15 +1284,17 @@
           <option value="autre">Divers</option>
         </select>
       </label>
+      <label data-for="action etf fonds obligation scpi or crypto autre"><span class="lab">Ticker Yahoo ou ISIN<span data-optional> (facultatif)</span> <button type="button" class="tip" data-tip="Saisis le ticker ou l'ISIN, puis clique sur « Remplir » : nom, devise et classe sont complétés d'après Yahoo. Seul l'identifiant part chez Yahoo, jamais un montant. Le ticker sert au cours ; sans lui, la valeur se saisit à la main." aria-label="Plus d'infos">?</button><button type="button" class="tip" data-crypto-tip hidden data-tip="Sert à l'historique (Listes de suivi, Calendrier), pas au cours du jour. Vide : l'app le trouve pour les cryptos courantes. Une crypto inconnue garde un an d'historique via CoinGecko." aria-label="Plus d'infos">?</button></span>
+        <span class="fill-row"><input name="ticker" placeholder="ex. CW8.PA"><button type="button" class="secondary" id="asset-fill" title="Complète la fiche d'après Yahoo (envoie seulement le ticker ou l'ISIN)">Remplir</button></span>
+      </label>
       <label>Nom <input name="name" required></label>
       <p class="wide filter-banner" id="asset-currency-hint" hidden></p>
       <label data-for="action etf fonds obligation scpi or autre"><span class="lab">ISIN <button type="button" class="tip" data-tip="Sert aussi à reconnaître l'actif dans un relevé importé." aria-label="Plus d'infos">?</button></span> <input name="isin" maxlength="12"></label>
-      <label data-for="action etf fonds obligation scpi or crypto autre"><span class="lab">Ticker Yahoo<span data-optional> (facultatif)</span> <button type="button" class="tip" data-crypto-tip hidden data-tip="Sert à l'historique (Listes de suivi, Calendrier), pas au cours du jour. Vide : l'app le trouve pour les cryptos courantes. Une crypto inconnue garde un an d'historique via CoinGecko." aria-label="Plus d'infos">?</button></span> <input name="ticker" placeholder="ex. CW8.PA"></label>
       <label data-for="crypto autre">Id CoinGecko <input name="coingecko_id" placeholder="ex. bitcoin"></label>
       <label>Devise de cotation <input name="currency" value="EUR" maxlength="3" required></label>
+      <label data-for="etf fonds autre">Frais courants (TER, %/an) <input name="ter" inputmode="decimal" placeholder="ex. 0,2"></label>
       <label>Catégorie <input name="category" list="category-list" maxlength="40" placeholder="vide = la classe"></label>
       <datalist id="category-list"></datalist>
-      <label data-for="etf fonds autre">Frais courants (TER, %/an) <input name="ter" inputmode="decimal" placeholder="ex. 0,2"></label>
       <label>Couleur dans les graphiques
         <span class="color-pick">
           <span class="dot" id="asset-color-dot" aria-hidden="true"></span>
@@ -1314,9 +1316,9 @@
         </span>
       </label>
       <p class="muted small wide" id="asset-help"></p>
+      <p class="wide filter-banner fill-result" id="asset-fill-result" role="status" hidden></p>
       <p class="wide ticker-choices" id="asset-ticker-choices" hidden></p>
       <div class="form-actions wide">
-        <button type="button" id="asset-find-ticker" data-for="action etf fonds obligation scpi or autre" title="Envoie seulement l'ISIN (et le nom du titre) à Yahoo, jamais un montant">Chercher le ticker (ISIN)</button>
         <button type="button" data-test-quote data-for="action etf fonds crypto obligation scpi or autre">Tester le cours</button>
         <button type="submit">Enregistrer</button>
       </div>

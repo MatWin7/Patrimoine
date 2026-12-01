@@ -360,7 +360,7 @@ function renderImport(data) {
       preset.ticker = row.ticker;
       preset.hint = `Ticker Yahoo proposé : ${row.ticker} (cotation en ${row.currency}). Vérifie-le avec « Tester le cours » avant d'enregistrer.`;
     } else if (isin && row.currency && ["action", "etf", "fonds"].includes(row.asset_class ?? "etf")) {
-      preset.hint = `Ton relevé est en ${row.currency} : « Chercher le ticker (ISIN) » propose les cotations de ce titre, celles en ${row.currency} d'abord (seul l'ISIN part chez Yahoo). Garde une cotation en ${row.currency}, sinon ses lignes seront refusées.`;
+      preset.hint = `Ton relevé est en ${row.currency} : « Remplir » (avec l'ISIN) propose les cotations de ce titre, celles en ${row.currency} d'abord (seul l'ISIN part chez Yahoo). Garde une cotation en ${row.currency}, sinon ses lignes seront refusées.`;
     } else if (row.currency && ["action", "etf"].includes(row.asset_class ?? "etf")) {
       preset.hint = `Ton relevé est en ${row.currency} : choisis le ticker Yahoo de la cotation en ${row.currency} de ce titre et laisse la devise à ${row.currency}. Exemple : pour Apple, APC.DE (Francfort, en euros) et non AAPL (New York, en dollars). Vérifie sur finance.yahoo.com en cherchant l'ISIN : la devise est écrite sous le nom du titre. Sinon ses lignes seront refusées.`;
     }

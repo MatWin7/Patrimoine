@@ -59,3 +59,41 @@ def test_api_tickers(client):
     res = client.get("/api/tickers", params={"isin": ISIN, "currency": "EUR"}).json()
     assert res["source"] == "yahoo" and res["quotes"][0]["ticker"] == "FAKE.DE"
     assert client.get("/api/tickers", params={"isin": "pas un isin"}).status_code == 422
+
+
+def yahoo_fiche(request: httpx2.Request) -> httpx2.Response:
+    symbol = request.url.path.rsplit("/", 1)[-1]
+    if symbol == "FAKE.DE":
+        meta = {
+            "currency": "EUR",
+            "regularMarketPrice": 10,
+            "longName": NOM,
+            "instrumentType": "ETF",
+            "fullExchangeName": "XETRA",
+        }
+    elif symbol == "CW8.PA":
+        meta = {"currency": "EUR", "regularMarketPrice": 700, "instrumentType": "INDEX"}
+    else:
+        return httpx2.Response(404, json={"chart": {"result": None}})
+    return httpx2.Response(200, content=json.dumps({"chart": {"result": [{"meta": meta}]}}))
+
+
+def test_api_fiche_d_un_ticker():
+    app.dependency_overrides[http_client] = lambda: fake_client(yahoo_fiche)
+    with TestClient(app) as c:
+        res = c.get("/api/tickers/info", params={"ticker": "fake.de"}).json()
+        assert res == {
+            "ticker": "FAKE.DE",
+            "isin": None,
+            "name": NOM,
+            "currency": "EUR",
+            "asset_class": "etf",
+            "exchange": "XETRA",
+        }
+        # Type inconnu et nom absent : None, pas d'invention ; l'ISIN vient de la table locale.
+        res = c.get("/api/tickers/info", params={"ticker": "CW8.PA"}).json()
+        assert res["name"] is None and res["asset_class"] is None
+        assert res["isin"] == "LU1681043599"
+        assert c.get("/api/tickers/info", params={"ticker": "NOPE.XX"}).status_code == 404
+        assert c.get("/api/tickers/info", params={"ticker": "a b"}).status_code == 422
+    app.dependency_overrides.clear()
