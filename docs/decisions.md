@@ -1256,3 +1256,17 @@ Base existante : mise à jour au prochain lancement, copie `avant-migration` d'a
 **Non vérifié.** Mac et Windows (WebKit, WebView2) : essais dans Chromium seulement, clair, sombre et 390 px. Colonnes de secteur d'Amundi et d'iShares en français vues seulement sur des imitations (les vrais fichiers de D-158 n'ont pas été relus).
 
 Base existante : mise à jour au prochain lancement, copie `avant-migration` d'abord (D-120).
+
+## D-160 · 2026-12-01 · Essais de bout en bout sur la démo, dans un vrai navigateur (CI)
+
+**Décision.** `tests/e2e/` pilote l'app avec Playwright (Chromium) sur une démo fictive jetable (`fill_demo`, dossier temporaire) : chaque onglet et Réglages s'ouvrent sans erreur de console, de page ni de réponse HTTP (hors 502, source de prix coupée exprès), le total de Vue d'ensemble s'affiche, une opération se saisit, le CSV fictif `tests/fixtures/import_fictif.csv` s'importe.
+
+**Pourquoi.** Les tests de l'API ne voient pas un fichier JS qui plante au chargement, un onglet vide ou un bouton mort (D-139 a découpé le front en fichiers : une erreur d'ordre de chargement ne se verrait que dans un navigateur).
+
+**Choix.**
+- Playwright est dans un groupe de dépendances à part, `e2e` : absent de `uv sync` ordinaire, jamais livré dans l'app ni dans Patrimoine.exe. Seul le travail « E2E » de la CI (`.github/workflows/e2e.yml`, Linux seulement) l'installe, avec Chromium (environ 150 Mo téléchargés à chaque passage, hors cache).
+- Marqueur `e2e`, exclu par défaut (`addopts` de pyproject) : `uv run pytest` reste rapide et sans navigateur ; `uv run pytest -m e2e` lance les essais.
+- Le serveur d'essai (`tests/e2e/serveur.py`) remplace le client HTTP des prix par un réseau coupé, comme les autres tests : rien ne sort, la CI ait Internet ou non.
+- `PATRIMOINE_CHROMIUM` désigne un Chromium déjà installé (utile hors CI).
+
+**Limites.** Pas de Windows ni de macOS (la fenêtre pywebview n'est pas testée ici, D-125) ; pas de comparaison de captures. Une nouvelle fonctionnalité ajoute son onglet à `ONGLETS` (un test le rappelle).

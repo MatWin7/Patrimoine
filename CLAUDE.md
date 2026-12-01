@@ -32,6 +32,7 @@ uv run python -m app.version [--verifier-etiquette vX.Y.Z]  # version ; contrôl
 uv run python -m app.diagnostic                 # diagnostic sans montant ni chemin, quand l'app ne démarre pas (D-132)
 uv run --group build pyinstaller packaging/patrimoine.spec   # Windows : dist/Patrimoine/Patrimoine.exe, sans console (D-126) ; macOS : dist/Patrimoine.app (D-137)
 uv run pytest                                  # tests
+uv sync --group e2e && uv run playwright install chromium && uv run pytest -m e2e  # essais dans un vrai navigateur sur la démo fictive (D-160, CI : e2e.yml)
 uv run ruff check . && uv run ruff format .    # lint + formatage
 for f in web/*.js web/app/*.js; do node --check "$f"; done  # syntaxe du front (aussi en CI)
 ```
@@ -92,6 +93,7 @@ web/               index.html (pages par onglets #apercu, #performance...), them
 .claude/           réglages Claude Code (D-079, D-113) : hooks garde-fou données réelles (bases des profils comprises) et ruff après édition, sous-agents, skills /avant-pr et nouvelle-migration
 packaging/         Patrimoine.exe (D-126) et Patrimoine.app (D-137, signée ad hoc, .dmg) : recette PyInstaller patrimoine.spec, icônes .ico/.icns dessinées par icone.py, essai de la fenêtre en CI, licences tierces relevées par licences.py (D-128)
 scripts/           lancement en un clic : patrimoine.sh (WSL), Patrimoine.bat (Bureau Windows via WSL), Patrimoine-sans-WSL.bat ; carte_du_monde.py : fabrique web/vendor/monde.json et app/pays.py (D-156) ; instantane_api.py : routes et réponses de l'API sur les bases de démo, à comparer avant et après une refonte (D-139)
+tests/e2e/         essais Playwright sur la démo fictive, réseau coupé, marqueur `e2e` hors du `pytest` ordinaire (D-160) : un nouvel onglet s'ajoute à `ONGLETS`
 tests/fixtures/    données FICTIVES uniquement
 data/              ignoré par git : demo.db, demo-grand.db (les vraies données sont dans le dossier des données, D-119)
 LICENSE            GNU GPL v3 ou ultérieure (D-128) ; README.md pour l'utilisateur, SECURITY.md pour signaler une faille

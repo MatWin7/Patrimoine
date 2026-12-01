@@ -23,12 +23,18 @@ dev = [
 build = [
     "pyinstaller>=6.22.3",
 ]
+e2e = [
+    "playwright>=1.50",
+]
 
 [tool.uv]
 package = false   # application, pas une bibliothèque à publier
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Les essais en navigateur (tests/e2e, D-160) ont leur propre passage : `pytest -m e2e`.
+addopts = "-m 'not e2e'"
+markers = ["e2e: parcours dans un vrai navigateur (Playwright), groupe de dépendances e2e"]
 
 [tool.ruff]
 line-length = 100

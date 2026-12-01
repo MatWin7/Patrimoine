@@ -1,0 +1,86 @@
+"""Parcours de bout en bout sur la démo fictive, dans un vrai navigateur (D-160).
+
+Ce que les tests de l'API ne voient pas : un fichier JS qui plante au chargement, un onglet qui
+reste vide, un formulaire dont le bouton ne fait plus rien. Réseau coupé côté serveur.
+"""
+
+from pathlib import Path
+
+import httpx2
+import pytest
+from playwright.sync_api import expect
+
+pytestmark = pytest.mark.e2e
+
+CSV = Path(__file__).resolve().parents[1] / "fixtures" / "import_fictif.csv"
+ONGLETS = [
+    "apercu",
+    "performance",
+    "visualisations",
+    "projection",
+    "revenus",
+    "fiscalite",
+    "crypto",
+    "positions",
+    "gerer",
+    "reglages",
+]
+
+
+def operations(page) -> int:
+    return len(httpx2.get(f"{page.adresse}/api/operations").json())
+
+
+@pytest.mark.parametrize("onglet", ONGLETS)
+def test_onglet_sans_erreur(page, onglet):
+    """Chaque onglet s'affiche, et ni la console, ni la page, ni l'API ne signalent d'erreur."""
+    page.goto(f"{page.adresse}/#{onglet}")
+    expect(page.locator(f'[data-page="{onglet}"]')).to_be_visible()
+    page.wait_for_load_state("networkidle")
+    assert page.problemes == []
+
+
+def test_liste_des_onglets_complete(page):
+    """Un onglet ajouté à la barre doit entrer dans ONGLETS ci-dessus."""
+    page.goto(page.adresse)
+    expect(page.locator("#tabs a").first).to_be_visible()
+    dans_la_page = page.locator("#tabs a").evaluate_all("els => els.map(e => e.dataset.tab)")
+    assert set(dans_la_page) <= set(ONGLETS)
+
+
+def test_vue_d_ensemble_affiche_le_patrimoine(page):
+    page.goto(f"{page.adresse}/#apercu")
+    expect(page.locator('[data-page="apercu"]')).to_contain_text("€")
+    expect(page.locator('[data-page="apercu"]')).not_to_contain_text("–")
+    assert page.problemes == []
+
+
+def test_saisie_d_une_operation(page):
+    avant = operations(page)
+    page.goto(f"{page.adresse}/#gerer")
+    form = page.locator("#new-operation form")
+    form.locator("[name=asset_id]").select_option(label="ETF Monde fictif (DEMO~MONDE.PA)")
+    form.locator("[name=op_date]").fill("2026-11-02")
+    form.locator("[name=quantity]").fill("2")
+    form.locator("[name=unit_price]").fill("100")
+    form.locator("button[type=submit]").click()
+    expect(page.get_by_text("Achat enregistré.")).to_be_visible()
+    assert operations(page) == avant + 1
+    assert page.problemes == []
+
+
+def test_import_d_un_csv_fictif(page):
+    """Le fichier fictif contient 1 opération valable, un doublon, une date impossible et des
+    actifs inconnus : seule l'opération valable est importée."""
+    avant = operations(page)
+    page.goto(f"{page.adresse}/#gerer")
+    debut = page.locator("#form-import-start")
+    debut.locator("select[name=account_id]").select_option(label="CTO démo")
+    debut.locator("input[type=file]").set_input_files(CSV)
+    debut.locator("button[type=submit]").click()
+    expect(page.locator("#dlg-import")).to_be_visible()
+    expect(page.locator("#import-summary")).to_contain_text("1 opération à importer")
+    page.locator("#import-go").click()
+    expect(page.locator("#dlg-import")).to_be_hidden()
+    assert operations(page) == avant + 1
+    assert page.problemes == []
