@@ -29,6 +29,7 @@ MAX_UNZIPPED_BYTES = 60 * 1024 * 1024  # garde contre une « bombe zip »
 MAX_ROWS = 20_000  # MSCI ACWI IMI : environ 9 000 lignes
 HEADER_SCAN = 40  # l'en-tête est cherché dans les premières lignes
 HUNDRED = Decimal(100)
+ISIN_RE = r"[A-Z]{2}[A-Z0-9]{9}\d"
 CENT = Decimal("0.01")
 _TOO_BIG = "Fichier refusé : il est bien trop gros une fois décompressé."
 
@@ -525,6 +526,8 @@ class Composition:
     synthetic: bool = False
     index_name: str | None = None  # ligne du swap sur l'indice (iShares), si le fichier la donne
     fund_name: str | None = None  # nom du fonds lu en tête du fichier
+    isin: str | None = None  # ISIN du fonds lu en tête du fichier (Amundi), pour remplir la fiche
+    currency: str | None = None  # devise de référence du fonds
 
 
 def _round_to_hundred(weights: dict[str, Decimal]) -> dict[str, Decimal]:
@@ -555,7 +558,8 @@ def parse_composition(data: bytes) -> Composition:
         if as_of:
             break
 
-    fund_name, synthetic = _preamble(rows[: columns.header_row])
+    head = _preamble(rows[: columns.header_row])
+    fund_name, synthetic = head.fund_name, head.synthetic
     index_name = None
     positive = negative = Decimal(0)
     by_isin = columns.country is None
@@ -634,27 +638,42 @@ def parse_composition(data: bytes) -> Composition:
         synthetic=synthetic,
         index_name=index_name,
         fund_name=fund_name,
+        isin=head.isin,
+        currency=head.currency,
     )
 
 
-def _preamble(rows: list[list[str]]) -> tuple[str | None, bool]:
-    """(nom du fonds, réplication synthétique annoncée) lus dans les lignes avant l'en-tête."""
-    fund_name = None
-    synthetic = False
+@dataclass
+class _Head:
+    fund_name: str | None = None
+    synthetic: bool = False
+    isin: str | None = None
+    currency: str | None = None
+
+
+def _preamble(rows: list[list[str]]) -> _Head:
+    """Nom, ISIN, devise du fonds et réplication synthétique annoncée, lus dans les lignes
+    avant l'en-tête (« Nom du fonds | ... », « Code ISIN | ... » chez Amundi ; nom seul en
+    tête chez iShares)."""
+    head = _Head()
     for row in rows:
         cells = [cell.strip() for cell in row if cell.strip()]
         if not cells:
             continue
         key = _plain(cells[0])
         value = cells[1] if len(cells) > 1 else ""
-        if key in {"nom du fonds", "fund name", "nom du fond"} and value:
-            fund_name = value
+        if key in {"nom du fonds", "fund name", "nom du fond", "fonds", "fund"} and value:
+            head.fund_name = value[:120]
+        elif key in {"code isin", "isin", "isin code"} and re.fullmatch(ISIN_RE, value.upper()):
+            head.isin = value.upper()
+        elif re.search(r"\b(devise|currency)\b", key) and re.fullmatch(r"[A-Z]{3}", value):
+            head.currency = value
         elif re.search(r"\breplication\b", key) and re.search(r"synth", _plain(value)):
-            synthetic = True
-        elif fund_name is None and len(cells) == 1 and re.search(r"\b(ucits|etf)\b", key):
+            head.synthetic = True
+        elif head.fund_name is None and len(cells) == 1 and re.search(r"\b(ucits|etf)\b", key):
             if re.search(r"\b(ucits|msci|s p|index|world|monde)\b", key):
-                fund_name = cells[0]
-    return fund_name, synthetic
+                head.fund_name = cells[0][:120]
+    return head
 
 
 # Pays d'Europe (au sens des indices : Europe développée et émergente).

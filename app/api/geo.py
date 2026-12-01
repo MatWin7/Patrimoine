@@ -90,4 +90,6 @@ async def geo_composition(request: Request, name: str = "") -> dict:
         "substitute": substitute,
         # Modèle de l'indice suivi, proposé à la place du panier d'un ETF synthétique.
         "template": template,
+        # De quoi remplir la fiche d'un nouvel actif (D-158) : rien de tout ça ne sort d'ici.
+        "fund": {"name": found.fund_name, "isin": found.isin, "currency": found.currency},
     }

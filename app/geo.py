@@ -39,16 +39,18 @@ def _d(parts: dict[str, str]) -> dict[str, Decimal]:
 
 
 # fmt: off
-# Modèles des grands indices, parts arrondies (ordre de grandeur fin 2025 ; les fiches des
-# émetteurs donnent le détail du jour). Le reste va dans ZZ.
+# Modèles des grands indices, parts arrondies au dixième. Grands pays : fiches officielles
+# d'octobre 2026 (MSCI World et Emerging Markets au 30/10/2026, Stoxx Europe 600, Euro Stoxx
+# 50) ; petits pays : ordre de grandeur. ACWI = 88,5 % World + 11,5 % Emerging (part des
+# émergents dans l'ACWI). Le reste va dans ZZ. À revoir une fois par an (D-158).
 MODELES: dict[str, tuple[str, dict[str, Decimal]]] = {
     "msci-world": (
         "MSCI World",
         _d(
             {
-                "US": "72", "JP": "5.5", "GB": "3.5", "CA": "3", "FR": "2.7", "CH": "2.3",
-                "DE": "2.3", "AU": "1.6", "NL": "1.2", "SE": "0.9", "ES": "0.8", "IT": "0.8",
-                "DK": "0.6", "HK": "0.4", "SG": "0.4", "FI": "0.3", "BE": "0.3", "IL": "0.2",
+                "US": "72.8", "JP": "5.7", "GB": "3.5", "CA": "3.4", "CH": "2.3", "FR": "2.2",
+                "DE": "2.2", "AU": "1.5", "NL": "1.2", "SE": "0.9", "ES": "0.8", "IT": "0.8",
+                "DK": "0.5", "HK": "0.4", "SG": "0.4", "FI": "0.3", "BE": "0.3", "IL": "0.2",
                 "NO": "0.2", "IE": "0.2",
             }
         ),
@@ -57,10 +59,10 @@ MODELES: dict[str, tuple[str, dict[str, Decimal]]] = {
         "MSCI ACWI, FTSE All-World",
         _d(
             {
-                "US": "64", "JP": "4.8", "GB": "3.1", "CA": "2.8", "CN": "2.7", "FR": "2.4",
-                "CH": "2.1", "DE": "2.1", "TW": "2", "IN": "1.8", "AU": "1.5", "KR": "1.1",
-                "NL": "1.1", "SE": "0.8", "ES": "0.7", "IT": "0.7", "BR": "0.5", "DK": "0.5",
-                "SA": "0.4", "ZA": "0.4", "HK": "0.4", "SG": "0.4",
+                "US": "64.4", "JP": "5", "TW": "3.3", "GB": "3.1", "CA": "3", "CN": "2.3",
+                "KR": "2.3", "CH": "2", "FR": "1.9", "DE": "1.9", "IN": "1.3", "AU": "1.3",
+                "NL": "1.1", "SE": "0.8", "ES": "0.7", "IT": "0.7", "BR": "0.4", "DK": "0.4",
+                "HK": "0.4", "SG": "0.4",
             }
         ),
     ),
@@ -70,23 +72,28 @@ MODELES: dict[str, tuple[str, dict[str, Decimal]]] = {
         "Stoxx Europe 600, MSCI Europe",
         _d(
             {
-                "GB": "22", "FR": "16", "CH": "14", "DE": "14", "NL": "7", "SE": "5.5",
-                "IT": "4.5", "ES": "4.5", "DK": "4", "FI": "1.5", "BE": "1.5", "NO": "1",
-                "IE": "1", "PL": "0.5", "AT": "0.4", "PT": "0.3",
+                "GB": "23", "FR": "14.7", "CH": "13.5", "DE": "13.1", "NL": "8.4", "SE": "5.3",
+                "ES": "5", "IT": "4.8", "DK": "3", "FI": "1.6", "BE": "1.4", "NO": "1.1",
+                "IE": "0.6", "PL": "0.6", "AT": "0.4", "PT": "0.3",
             }
         ),
     ),
     "euro-stoxx-50": (
         "Euro Stoxx 50",
-        _d({"FR": "36", "DE": "30", "NL": "16", "ES": "8", "IT": "7", "BE": "2", "FI": "1"}),
+        _d(
+            {
+                "FR": "39.2", "DE": "28.5", "NL": "13.9", "IT": "7.8", "ES": "7.5", "FI": "1.8",
+                "BE": "1.3",
+            }
+        ),
     ),
     "msci-em": (
         "MSCI Emerging Markets",
         _d(
             {
-                "CN": "27", "TW": "19", "IN": "18", "KR": "10", "BR": "4.5", "SA": "3.5",
-                "ZA": "3.2", "MX": "2", "AE": "1.4", "ID": "1.3", "MY": "1.3", "TH": "1.2",
-                "PL": "0.9", "QA": "0.8", "KW": "0.8", "TR": "0.6", "PH": "0.5", "GR": "0.5",
+                "TW": "28.9", "CN": "20", "KR": "19.7", "IN": "11.7", "BR": "3.9", "ZA": "3",
+                "SA": "2.7", "MX": "1.8", "AE": "1.2", "MY": "1.1", "ID": "0.9", "TH": "0.9",
+                "PL": "0.8", "QA": "0.7", "KW": "0.7", "TR": "0.5", "GR": "0.5", "PH": "0.4",
                 "CL": "0.4",
             }
         ),

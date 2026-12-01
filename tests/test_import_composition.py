@@ -171,7 +171,9 @@ def test_amundi_synthetic_xlsx():
     rows = [
         ["", "Amundi ETF"],
         ["", "Nom du fonds", "Fonds fictif PEA Monde (MSCI World) UCITS ETF"],
+        ["", "Code ISIN", "FR0000000099"],
         ["", "Méthode de réplication", "Synthetic"],
+        ["", "Devise de référence", "EUR"],
         ["", "Encours au 27/11/2026", "1 000 M EUR"],
         ["", "Code ISIN", "Nom", "Classe d'actifs", "Devise", "Poids", "Secteur", "Pays"],
         ["", "DE0000000001", "ALPHA AG", "EQUITY", "EUR", "0.6", "Tech", "Allemagne"],
@@ -181,6 +183,7 @@ def test_amundi_synthetic_xlsx():
     result = parse_composition(_xlsx(rows))
     assert result.synthetic
     assert result.fund_name == "Fonds fictif PEA Monde (MSCI World) UCITS ETF"
+    assert (result.isin, result.currency) == ("FR0000000099", "EUR")
     assert result.as_of == date(2026, 11, 27)
     assert result.countries == {"DE": Decimal("60.00"), "US": Decimal("40.00")}
     assert result.weight_ignored == Decimal(0)  # liquidités négatives : jamais une part < 0
@@ -409,6 +412,11 @@ def test_api_composition_synthetique_et_erreur(client):
     assert body["template"]["key"] == "sp-500"
     swap = _post(client, _ishares_swap_xml(), "Mon ETF").json()
     assert (swap["substitute"], swap["template"]["key"]) == (True, "msci-world")
+    assert swap["fund"] == {
+        "name": "iShares Fictif Monde Swap PEA UCITS ETF",
+        "isin": None,
+        "currency": None,
+    }
     res = _post(client, b"Name,Sector\nA,Tech\n")
     assert res.status_code == 422
     assert "Colonnes introuvables" in res.json()["detail"]
