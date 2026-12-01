@@ -1216,7 +1216,7 @@ Série de retouches demandée par James (fil 3 sur 3 de la liste du 27/11, aprè
 
 **Par continent** (choix « Détail ») : Amérique du Nord, Amérique latine (Mexique compris), Europe (Turquie, Russie et zone euro comprises), Asie (Moyen-Orient compris), Afrique, Océanie, Autres ; la carte colore tout le continent.
 
-**Fiche de l'actif (retour de James, 2026-12-01).** « Remplir » descend à côté de « Tester le cours » ; l'exposition est un champ de la grille comme les autres, sa liste montre ce que l'app devine (« Auto · France », « Auto · MSCI World »), le détail au survol.
+**Fiche de l'actif (retour de James, 2026-12-01).** « Remplir » descend à côté de « Tester le cours » ; l'exposition est le dernier champ (après Catégorie et Couleur, pour dérouler les pays sans gêner) ; le champ ISIN disparaît : un seul champ « Ticker Yahoo ou ISIN », l'ISIN est gardé en champ caché (rempli par « Remplir », visible au survol), et un ISIN laissé dans ce champ pour un actif sans cours (fonds non coté, SCPI) est enregistré comme ISIN ; action et ETF le refusent toujours sans ticker. La liste d'exposition montre ce que l'app devine (« Auto · France », « Auto · MSCI World »), le détail au survol.
 
 **Non fait.** Import du fichier de composition d'un émetteur (piste : fichier déposé par l'utilisateur, voir l'étude du 2026-11-30), séparation zone euro sur la carte (EZ et ZZ restent dans le tableau).
 
