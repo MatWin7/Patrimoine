@@ -100,7 +100,11 @@ def _without_profile(request: Request) -> bool:
 async def profile_scope(request: Request, call_next):
     if not request.url.path.startswith("/api/") or not profiles.enabled():
         return await call_next(request)
-    profile = profiles.session_profile(request.cookies.get(SESSION_COOKIE))
+    # « X-Idle: 1 » : appel lancé par la page alors que personne n'y touche depuis plus d'une
+    # minute et demie (D-161). Il est servi mais ne repousse pas le verrouillage. Sans l'en-tête,
+    # l'appel compte comme une activité : au pire la session dure plus, jamais moins.
+    idle = request.headers.get("x-idle") == "1"
+    profile = profiles.session_profile(request.cookies.get(SESSION_COOKIE), touch=not idle)
     if profile is None:
         if _without_profile(request):
             return await call_next(request)

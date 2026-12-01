@@ -1254,3 +1254,21 @@ Base existante : mise à jour au prochain lancement, copie `avant-migration` d'a
 - `PATRIMOINE_CHROMIUM` désigne un Chromium déjà installé (utile hors CI).
 
 **Limites.** Pas de Windows ni de macOS (la fenêtre pywebview n'est pas testée ici, D-125) ; pas de comparaison de captures. Une nouvelle fonctionnalité ajoute son onglet à `ONGLETS` (un test le rappelle).
+
+## D-161 · 2026-12-01 · Profils : verrouillage après inactivité qui marche page ouverte, bouton « Verrouiller »
+
+**Le défaut.** Le délai de verrouillage (D-098, réglable en D-130, 30 min par défaut) était compté sur le serveur depuis la dernière requête. Or la page en lance seule : état du serveur chaque minute, cours actualisés à l'expiration du cache. Tant qu'un onglet ou la fenêtre restait ouvert, la session ne se fermait donc jamais, et les montants restaient affichés : le cas qu'on voulait couvrir (quitter l'ordinateur en laissant l'app ouverte). Seule une page fermée plus de 30 min revenait sur « Qui consulte ? ».
+
+**Les gestes comptent, pas les requêtes.** `web/inactivite.js`, chargé avant `profiles.js`, relève les gestes (souris qui se déplace vraiment, clic, clavier, toucher, molette). Le défilement n'en est pas un : la page défile aussi seule (`scrollIntoView`, tableau qui change de hauteur à l'actualisation), ce qui aurait gardé la session ouverte sans fin ; de même, un mouvement de souris sans déplacement (contenu redessiné sous le curseur) est ignoré. Sans geste depuis 90 s, les appels de la page portent `X-Idle: 1` : le serveur les sert sans repousser le délai (`session_profile(token, touch=False)`). 90 s plutôt que 60 : l'appel de chaque minute peut partir en retard ; ainsi, tant qu'on se sert de la page, au moins un appel par minute transmet l'activité. Un appel sans l'en-tête compte comme une activité (anciennes pages, actions) : au pire la session dure plus, jamais moins ; l'en-tête ne donne aucun droit, il n'en retire que la prolongation.
+
+**La page se verrouille elle-même**, à l'heure exacte : un contrôle toutes les 10 s compare l'heure du dernier geste au délai, et aussi au retour au premier plan (onglet, veille de l'ordinateur : les minuteurs s'arrêtent, les heures non). Au délai, la page se masque tout de suite (fenêtres ouvertes comprises), ferme la session (`POST /api/profiles/lock`) et revient sur « Qui consulte ? » avec la phrase « Profil verrouillé après N min sans activité. » (gardée le temps du rechargement dans `sessionStorage`, aucun montant). Le serveur reste le filet : page gelée ou fermée, il oublie la session au même délai, compté depuis le dernier appel actif (une minute et demie de plus au plus).
+
+**Plusieurs onglets.** Ils partagent le cookie : un onglet oublié qui verrouillerait fermerait aussi celui où l'on travaille. L'heure du dernier geste est donc partagée par `localStorage` (clé `patrimoine.dernier-geste`, un horodatage, écrit au plus toutes les 5 s ; une heure dans le futur est ignorée car elle empêcherait le verrouillage). Stockage refusé (navigation privée) : chaque onglet compte pour lui seul.
+
+**Bouton « Verrouiller »** en bas du menu du profil, pour fermer avant de quitter l'ordinateur ; « Fermer le profil » pour un profil sans code, qui se rouvre d'un clic.
+
+**Tous les profils, même sans code**, comme avant : le retour à « Qui consulte ? » évite qu'une autre personne du foyer continue par erreur dans le profil resté ouvert. Délai par défaut gardé à 30 min : assez long pour lire un graphique ou saisir un relevé sans être interrompu ; la vraie protection reste le verrouillage de la session Windows ou macOS, et le code d'un profil est un garde-fou anti-curiosité (la base n'est pas chiffrée). Pas de migration : rien de nouveau en base.
+
+**Écarté.** Un avertissement « verrouillage dans 1 minute » (plus de texte à l'écran pour un code à retaper) ; un verrouillage réservé aux profils à code (perdrait le retour au choix du profil entre personnes d'un foyer) ; compter le temps sur le seul serveur avec un appel « je suis actif » dédié (même résultat, une route de plus).
+
+**Non vérifié.** Fenêtre de l'app sous Windows (WebView2) et macOS (WebKit) : essais dans Chromium seulement (horloge simulée par Playwright : appels marqués après 90 s, verrouillage au délai, écran de choix et API refusée ensuite). Comportement à la sortie de veille non essayé sur une vraie machine.

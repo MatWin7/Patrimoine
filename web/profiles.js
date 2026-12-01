@@ -128,10 +128,41 @@
     }
   }
 
+  // Verrouillage (D-161) : par le bouton du menu du profil, ou après le délai sans geste
+  // (web/inactivite.js). La page est masquée tout de suite, la session fermée sur le serveur,
+  // puis la page revient sur « Qui consulte ? », qui dit pourquoi.
+  const LOCK_KEY = "patrimoine.verrouillage";
+  async function lockProfile(reason) {
+    document.body.hidden = true; // fenêtres ouvertes comprises : plus aucun montant à l'écran
+    try {
+      if (reason) sessionStorage.setItem(LOCK_KEY, reason);
+    } catch {
+      // stockage refusé : l'écran de choix s'affiche sans la phrase
+    }
+    try {
+      await send("/api/profiles/lock", { json: false });
+    } catch {
+      // serveur injoignable : il oubliera la session de lui-même après le même délai
+    }
+    location.reload();
+  }
+  function takeLockReason() {
+    try {
+      const text = sessionStorage.getItem(LOCK_KEY);
+      sessionStorage.removeItem(LOCK_KEY);
+      return text;
+    } catch {
+      return null;
+    }
+  }
+
   // --- Écran « Qui consulte ? » -----------------------------------------------------------
 
   function showPicker(state) {
     takeFlash(); // profil fermé ou supprimé : pas de message vert laissé pour plus tard
+    const reason = takeLockReason();
+    $("picker-locked").hidden = !reason;
+    $("picker-locked").textContent = reason ?? "";
     document.querySelector("main").hidden = true;
     $("profile-picker").hidden = false;
     const form = $("picker-code");
@@ -253,6 +284,10 @@
     toggle.setAttribute("aria-label", `Profil : ${profile.name}`);
     $("profile-panel-title").textContent = profile.name;
     showOthers(profile, state.profiles);
+    // Verrouiller tout de suite, avant de quitter l'ordinateur (D-161). Sans code, le profil se
+    // rouvre d'un clic : le bouton dit alors ce qu'il fait vraiment.
+    $("profile-lock-text").textContent = profile.has_code ? "Verrouiller" : "Fermer le profil";
+    $("profile-lock").addEventListener("click", () => lockProfile());
 
     // Photo : réduite en vignette 128 px dans le navigateur (l'original ne quitte pas la page),
     // puis envoyée au serveur qui la range dans profils.json.
@@ -650,11 +685,16 @@
       showPicker(state);
       return;
     }
+    takeLockReason(); // session encore ouverte (autre onglet) : la phrase ne sert plus
     const current = state.enabled ? state.current : null;
     window.patrimoineProfile = current;
     // Le profil « Principal » garde les réglages d'avant les profils.
     window.patrimoinePrefPrefix = current && current.id !== "principal" ? `patrimoine.${current.id}.` : "patrimoine.";
-    if (current) showCurrent(current, state);
+    if (current) {
+      showCurrent(current, state);
+      window.patrimoineInactivite?.start(state.lock_minutes, (minutes) =>
+        lockProfile(`Profil verrouillé après ${minutes} min sans activité.`));
+    }
     showManageCard(state);
     loadApp();
   })();
