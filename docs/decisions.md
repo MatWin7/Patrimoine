@@ -1240,3 +1240,17 @@ Base existante : mise à jour au prochain lancement, copie `avant-migration` d'a
 **Retour de James (01/12) : remplir toute la fiche.** Le fichier se dépose depuis un bouton « Fichier de l'émetteur » en bas de la fiche (ETF et fonds), à côté de « Remplir », et non plus depuis la liste Exposition. Il remplit aussi le nom (s'il est vide), la classe ETF, la devise et l'ISIN quand l'en-tête du fichier les donne (Amundi : « Nom du fonds », « Code ISIN », « Devise de référence » ; iShares : le nom seul). Ticker vide et ISIN connu : la page lance « Remplir », comme un clic (seul l'ISIN part chez Yahoo, D-155). Pas d'équivalent pour une action : aucun émetteur ne publie de fichier, « Remplir » avec le ticker ou l'ISIN suffit et le pays vient de l'ISIN.
 
 **Modèles revus (01/12), sources officielles.** Accès ouvert par James à www.msci.com, www.stoxx.com, stoxx.com et www.ssga.com. MSCI World et Emerging Markets : fichiers des positions SPDR au 30/11/2026 (SPPW, SPYM), pays par pays, recoupés avec les fiches MSCI au 30/10/2026 (World : États-Unis 72,77 %, Japon 5,72 % ; EM : Taïwan 28,88 %, Chine 20 %, Corée 19,66 %, Inde 11,73 % ; l'ancien modèle EM mettait encore la Chine en tête à 27 %). ACWI = 88,7 % World + 11,3 % Emerging, calé sur la fiche MSCI ACWI (États-Unis 64,63 %). Stoxx Europe 600 et Euro Stoxx 50 : fiches STOXX au 30/10/2026 (Euro Stoxx 50 : France 32 %, Allemagne 29,8 %, Espagne 10,7 %) ; petits pays du Stoxx 600 d'après leur poids dans le MSCI World. Nasdaq 100 inchangé (aucune source ouverte). SPDR classe par pays de cotation de l'action (« Trade Country Name ») : écart de quelques dixièmes avec MSCI au plus. Une fiche enregistrée avec l'ancien modèle s'affiche en « Personnalisée » (ses parts n'ont pas changé) : la rouvrir et rechoisir le modèle la met à jour.
+
+## D-160 · 2026-12-01 · Essais de bout en bout sur la démo, dans un vrai navigateur (CI)
+
+**Décision.** `tests/e2e/` pilote l'app avec Playwright (Chromium) sur une démo fictive jetable (`fill_demo`, dossier temporaire) : chaque onglet et Réglages s'ouvrent sans erreur de console, de page ni de réponse HTTP (hors 502, source de prix coupée exprès), le total de Vue d'ensemble s'affiche, une opération se saisit, le CSV fictif `tests/fixtures/import_fictif.csv` s'importe.
+
+**Pourquoi.** Les tests de l'API ne voient pas un fichier JS qui plante au chargement, un onglet vide ou un bouton mort (D-139 a découpé le front en fichiers : une erreur d'ordre de chargement ne se verrait que dans un navigateur).
+
+**Choix.**
+- Playwright est dans un groupe de dépendances à part, `e2e` : absent de `uv sync` ordinaire, jamais livré dans l'app ni dans Patrimoine.exe. Seul le travail « E2E » de la CI (`.github/workflows/e2e.yml`, Linux seulement) l'installe, avec Chromium (environ 150 Mo téléchargés à chaque passage, hors cache).
+- Marqueur `e2e`, exclu par défaut (`addopts` de pyproject) : `uv run pytest` reste rapide et sans navigateur ; `uv run pytest -m e2e` lance les essais.
+- Le serveur d'essai (`tests/e2e/serveur.py`) remplace le client HTTP des prix par un réseau coupé, comme les autres tests : rien ne sort, la CI ait Internet ou non.
+- `PATRIMOINE_CHROMIUM` désigne un Chromium déjà installé (utile hors CI).
+
+**Limites.** Pas de Windows ni de macOS (la fenêtre pywebview n'est pas testée ici, D-125) ; pas de comparaison de captures. Une nouvelle fonctionnalité ajoute son onglet à `ONGLETS` (un test le rappelle).
