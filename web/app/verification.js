@@ -168,6 +168,7 @@ function openAsset(asset = null, preset = {}) {
   $("category-list").replaceChildren(...used.map((c) => Object.assign(document.createElement("option"), { value: c })));
   showPickedColor();
   syncAssetForm();
+  openAssetGeo(form.dataset.id); // répartition par pays (D-156), chargée sans bloquer
   $("dlg-asset-title").textContent = asset ? `Modifier « ${asset.name} »` : "Ajouter un actif";
   $("dlg-asset").showModal();
 }
@@ -260,6 +261,7 @@ bindDialogForm("form-asset", "dlg-asset", "/api/assets", "Actif", (f) => ({
   color: f.color ? Number(f.color) : null,
   ter: cleanDecimal(f.ter),
   category: orNull(f.category),
+  countries: assetGeoBody(),
 }), true);
 
 // Compte ou actif avec des opérations (D-074) : une fenêtre d'avertissement demande d'abord

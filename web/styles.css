@@ -697,6 +697,31 @@ tr.group-row td { font-weight: 500; background: var(--surface-2); }
 .fill-result { margin: 0; background: var(--surface); border-left: 4px solid var(--accent); }
 .fill-result.ok { border-left-color: var(--ok); }
 .fill-result.ko { border-left-color: var(--ko); }
+.fill-result.warn { border-left-color: var(--warn); }
+
+/* Exposition géographique (D-156) : carte du monde + tableau ; fiche de l'actif. */
+.geo-layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr); gap: var(--s-4); align-items: start; }
+@media (max-width: 900px) { .geo-layout { grid-template-columns: 1fr; } }
+.geo-map { position: relative; }
+.geo-map svg { display: block; width: 100%; height: auto; }
+.geo-map path { fill: var(--surface-2); stroke: var(--border-strong); stroke-width: 0.4; stroke-linejoin: round; }
+.geo-map path.on { stroke: var(--surface); cursor: default; }
+.geo-map path.on:hover, .geo-map path.hot { stroke: var(--text); stroke-width: 1; }
+.geo-tip {
+  position: absolute; pointer-events: none; white-space: nowrap;
+  padding: var(--s-1) var(--s-2); border-radius: var(--r-sm);
+  background: var(--floating); box-shadow: var(--shadow); font-size: var(--t-sm);
+}
+.geo-tip[hidden] { display: none; }
+.geo-table { max-height: 380px; }
+#geo-table tr.active td { background: var(--hover); }
+#geo-table td:first-child { white-space: normal; }
+@media (max-width: 480px) { #geo-table th, #geo-table td { padding-left: var(--s-1); padding-right: var(--s-1); } }
+#geo-missing { margin: var(--s-4) 0 var(--s-2); }
+.geo-field { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: var(--s-2) var(--s-3); align-items: end; }
+.geo-field > p, .geo-rows { grid-column: 1 / -1; margin: 0; }
+.geo-row { display: grid; grid-template-columns: minmax(0, 1fr) 90px auto; max-width: 480px; gap: var(--s-2); align-items: center; margin-bottom: var(--s-2); }
+.geo-rows-foot { display: flex; align-items: center; gap: var(--s-3); flex-wrap: wrap; margin: 0; }
 
 /* Cotations proposées par « Remplir » à partir d'un ISIN (D-083, D-155). */
 .ticker-choices:not([hidden]) { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; margin: 0; }

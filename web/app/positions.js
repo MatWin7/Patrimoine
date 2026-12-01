@@ -611,5 +611,8 @@ function renderPortfolio(portfolio, view = portfolio) {
   renderAccountsList(); // total de chaque compte
   showPricesStatus(portfolio);
   renderCharts(view);
-  if (currentPage === "visualisations") renderTreemap(); // sans attendre l'historique
+  if (currentPage === "visualisations") { // sans attendre l'historique
+    renderTreemap();
+    renderExposure();
+  }
 }

@@ -1201,3 +1201,22 @@ Série de retouches demandée par James (fil 3 sur 3 de la liste du 27/11, aprè
 **Non fait.** Frais courants (TER), catégorie et pays : Yahoo ne les donne pas. Pas de recherche par nom.
 
 **Non vérifié.** Mac et Windows (WebKit, WebView2) : essais seulement dans Chromium, clair, sombre et 390 px, avec de vraies requêtes Yahoo.
+
+## D-156 · 2026-12-01 · Exposition géographique : carte du monde, répartition par pays dans la fiche
+
+**Choix (option A de James, 2026-11-30).** Carte « Exposition géographique » dans Visualisations : carte du monde (plus foncé = plus exposé, infobulle au survol) et tableau triable Pays / Part / Valeur, sur les lignes du filtre (D-069) et du périmètre de Vue d'ensemble. `exposure` est calculé dans `/api/portfolio` (mêmes valeurs en EUR que la répartition), par `app/geo.py` (fonctions pures).
+
+**Répartition d'un actif.** Table `asset_country` (actif, pays, part en %, schéma v23), choisie dans la fiche entre Automatique, un modèle d'indice (MSCI World, ACWI/All-World, S&P 500, Nasdaq 100, Stoxx 600, Euro Stoxx 50, Emerging, CAC 40, DAX, Japon, Chine, Inde), Un seul pays ou Personnalisée. Le modèle choisi est recopié en lignes : il ne change pas tout seul. Moins de 100 % : le reste compte en « Monde, sans pays précis » (code ZZ). Les parts des modèles sont des ordres de grandeur fin 2025, à revoir de temps en temps.
+
+**Automatique (rien de saisi).** Action ou obligation : pays de l'ISIN, sinon de la place de cotation (sans suffixe : États-Unis). ETF et fonds : indice reconnu dans le nom (« Emerging » avant « World »), sinon « sans pays connu », signalé en bandeau jaune. Crypto : stablecoin = pays de sa devise (USDC : États-Unis, EURC : zone euro, code EZ), autres cryptos : Monde. Immobilier, SCPI, fonds euros : France. Or : Monde. Espèces et livrets en euros : France (banque française), autre devise : son pays. Pourquoi pas le pays du siège pour les actions via Yahoo : la réponse de graphique utilisée par « Remplir » (D-155) ne le donne pas, et l'ISIN suffit hors cas rares (société cotée hors de son pays).
+
+**Fond de carte.** `web/vendor/monde.json` (113 Ko, 174 pays, projection Equal Earth, sans l'Antarctique), fabriqué une fois par `scripts/carte_du_monde.py` depuis world-atlas 2.0.2 (Natural Earth, domaine public ; ISC) ; noms français des pays dans `app/pays.py` (i18n-iso-countries, MIT). Licences dans `web/vendor/monde-LICENSE`. SVG dessiné par la page, sans bibliothèque ; teintes par `color-mix` sur `--accent` posé via le CSSOM (permis par la CSP).
+
+**Réseau (règle 3).** Rien de nouveau : le fond de carte est servi par l'app, la répartition est saisie ou devinée en local.
+
+**Non fait.** Vue par continent, import du fichier de composition d'un émetteur (piste : fichier déposé par l'utilisateur, voir l'étude du 2026-11-30), séparation zone euro sur la carte (EZ et ZZ restent dans le tableau).
+
+**Non vérifié.** Mac et Windows (WebKit, WebView2) : essais dans Chromium seulement, clair, sombre et 390 px.
+
+Base existante : mise à jour au prochain lancement, copie `avant-migration` d'abord (D-120).
+

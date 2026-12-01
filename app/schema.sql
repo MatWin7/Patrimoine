@@ -309,4 +309,14 @@ CREATE TABLE IF NOT EXISTS defi_reserve (
     PRIMARY KEY (chain_id, market, token)
 );
 
-PRAGMA user_version = 22;
+-- Exposition géographique d'un actif (D-156) : part de chaque pays, en % (Decimal en TEXT).
+-- Code ISO 3166-1 alpha-2, plus EZ (zone euro) et ZZ (monde, autres pays). Aucune ligne : la
+-- répartition est devinée (pays de l'ISIN, nom de l'indice, devise d'un stablecoin...).
+CREATE TABLE IF NOT EXISTS asset_country (
+    asset_id INTEGER NOT NULL REFERENCES asset(id) ON DELETE CASCADE,
+    country  TEXT    NOT NULL CHECK (length(country) = 2 AND country = upper(country)),
+    weight   TEXT    NOT NULL,
+    PRIMARY KEY (asset_id, country)
+);
+
+PRAGMA user_version = 23;

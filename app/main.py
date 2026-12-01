@@ -13,6 +13,7 @@ from app.api import (
     aave,
     accounts,
     benchmarks,
+    geo,
     imports,
     machine,
     operations,
@@ -234,6 +235,7 @@ for routes in (
     performance,
     benchmarks,
     watchlists,
+    geo,
     projection,
 ):
     app.include_router(routes.router)
