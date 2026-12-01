@@ -305,6 +305,29 @@
       <div class="chart wide-chart treemap"><canvas id="chart-treemap" aria-label="Carte proportionnelle du portefeuille"></canvas></div>
       <p class="muted small" id="treemap-note"></p>
     </section>
+    <section class="card" data-card="exposition-geographique">
+      <div class="card-head">
+        <h2>Exposition géographique <button type="button" class="tip" data-tip="Chaque ligne est répartie selon les pays de sa fiche (Gérer, Actifs) ; sans répartition saisie, l'app la devine. Espèces et livrets en euros : France. Plus la couleur est foncée, plus la part est grande. Crypto et or comptent en « Autres ». Zone euro et Autres ne sont pas sur la carte : ils restent dans le tableau." aria-label="Plus d'infos">?</button></h2>
+        <span class="muted small">Où ton patrimoine est investi dans le monde</span>
+      </div>
+      <div class="perf-controls">
+        <label class="inline">Détail
+          <select id="geo-level">
+            <option value="pays">Par pays</option>
+            <option value="continent">Par continent</option>
+          </select>
+        </label>
+      </div>
+      <div class="geo-layout">
+        <div class="geo-map" id="geo-map" role="img" aria-label="Carte du monde : part du patrimoine investie dans chaque pays"></div>
+        <div class="table-scroll geo-table"><table id="geo-table">
+          <thead><tr><th data-sort="name"><button type="button" class="sort" id="geo-col-name">Pays</button></th><th class="num" data-sort="pct"><button type="button" class="sort">Part</button></th><th class="num" data-sort="value"><button type="button" class="sort">Valeur</button></th></tr></thead>
+          <tbody></tbody>
+        </table></div>
+      </div>
+      <p class="filter-banner fill-result warn" id="geo-missing" hidden></p>
+      <p class="muted small" id="geo-note"></p>
+    </section>
     <section class="card" data-card="listes-de-suivi">
       <div class="card-head">
         <h2>Listes de suivi</h2>
@@ -1284,12 +1307,12 @@
           <option value="autre">Divers</option>
         </select>
       </label>
-      <label data-for="action etf fonds obligation scpi or crypto autre"><span class="lab">Ticker Yahoo ou ISIN<span data-optional> (facultatif)</span> <button type="button" class="tip" data-tip="Saisis le ticker ou l'ISIN, puis clique sur « Remplir » : nom, devise et classe sont complétés d'après Yahoo. Seul l'identifiant part chez Yahoo, jamais un montant. Le ticker sert au cours ; sans lui, la valeur se saisit à la main." aria-label="Plus d'infos">?</button><button type="button" class="tip" data-crypto-tip hidden data-tip="Sert à l'historique (Listes de suivi, Calendrier), pas au cours du jour. Vide : l'app le trouve pour les cryptos courantes. Une crypto inconnue garde un an d'historique via CoinGecko." aria-label="Plus d'infos">?</button></span>
-        <span class="fill-row"><input name="ticker" placeholder="ex. CW8.PA"><button type="button" class="secondary" id="asset-fill" title="Complète la fiche d'après Yahoo (envoie seulement le ticker ou l'ISIN)">Remplir</button></span>
+      <label data-for="action etf fonds obligation scpi or crypto autre"><span class="lab">Ticker Yahoo ou ISIN <button type="button" class="tip" data-tip="Saisis le ticker ou l'ISIN, puis clique sur « Remplir » : nom, devise et classe sont complétés d'après Yahoo. Seul l'identifiant part chez Yahoo, jamais un montant. Le ticker sert au cours ; vide (fonds non coté, SCPI, or physique), la valeur se saisit à la main. L'ISIN est gardé (visible au survol du champ) : il sert aussi à reconnaître l'actif dans un relevé importé. Fonds sans cours : laisse son ISIN dans ce champ." aria-label="Plus d'infos">?</button><button type="button" class="tip" data-crypto-tip hidden data-tip="Sert à l'historique (Listes de suivi, Calendrier), pas au cours du jour. Vide : l'app le trouve pour les cryptos courantes. Une crypto inconnue garde un an d'historique via CoinGecko." aria-label="Plus d'infos">?</button></span>
+        <input name="ticker" placeholder="ex. CW8.PA">
       </label>
       <label>Nom <input name="name" required></label>
       <p class="wide filter-banner" id="asset-currency-hint" hidden></p>
-      <label data-for="action etf fonds obligation scpi or autre"><span class="lab">ISIN <button type="button" class="tip" data-tip="Sert aussi à reconnaître l'actif dans un relevé importé." aria-label="Plus d'infos">?</button></span> <input name="isin" maxlength="12"></label>
+      <input type="hidden" name="isin">
       <label data-for="crypto autre">Id CoinGecko <input name="coingecko_id" placeholder="ex. bitcoin"></label>
       <label>Devise de cotation <input name="currency" value="EUR" maxlength="3" required></label>
       <label data-for="etf fonds autre">Frais courants (TER, %/an) <input name="ter" inputmode="decimal" placeholder="ex. 0,2"></label>
@@ -1315,10 +1338,19 @@
           </select>
         </span>
       </label>
+      <label><span class="lab">Exposition géographique <button type="button" class="tip" data-tip="Pays où l'actif est investi, pour la carte de l'onglet Visualisations. Automatique : l'app devine d'après l'ISIN ou la place de cotation (action), l'indice dans le nom (ETF), la devise (stablecoin) ; France pour l'immobilier et les fonds euros. Les modèles d'indices sont des ordres de grandeur : la fiche de l'émetteur donne le détail du jour." aria-label="Plus d'infos">?</button></span>
+        <select id="asset-geo-model"></select>
+      </label>
+      <label id="asset-geo-one" hidden>Pays <select id="asset-geo-country"></select></label>
+      <div class="wide geo-rows" id="asset-geo-rows" hidden>
+        <div id="asset-geo-list"></div>
+        <p class="geo-rows-foot"><button type="button" class="chip" id="asset-geo-add">Ajouter un pays</button> <span class="muted small" id="asset-geo-total"></span></p>
+      </div>
       <p class="muted small wide" id="asset-help"></p>
       <p class="wide filter-banner fill-result" id="asset-fill-result" role="status" hidden></p>
       <p class="wide ticker-choices" id="asset-ticker-choices" hidden></p>
       <div class="form-actions wide">
+        <button type="button" class="secondary" id="asset-fill" data-for="action etf fonds obligation scpi or crypto autre" title="Complète la fiche d'après Yahoo (envoie seulement le ticker ou l'ISIN)">Remplir</button>
         <button type="button" data-test-quote data-for="action etf fonds crypto obligation scpi or autre">Tester le cours</button>
         <button type="submit">Enregistrer</button>
       </div>

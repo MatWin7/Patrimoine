@@ -159,6 +159,10 @@ function openAsset(asset = null, preset = {}) {
   presetAsset = fields; // champs du relevé : gardés visibles même hors de la classe
   $("asset-ticker-choices").hidden = true;
   showFillResult("", "info");
+  // Un seul champ ticker ou ISIN (D-156) : sans ticker, l'ISIN enregistré s'y affiche ; avec
+  // un ticker, l'ISIN se lit au survol.
+  if (!form.ticker.value && form.isin.value) form.ticker.value = form.isin.value;
+  form.ticker.title = form.isin.value && form.ticker.value !== form.isin.value ? `ISIN : ${form.isin.value}` : "";
   checkTickerField();
   // Actif créé depuis un relevé : rappel de la devise à respecter (D-071).
   $("asset-currency-hint").hidden = !hint;
@@ -168,6 +172,7 @@ function openAsset(asset = null, preset = {}) {
   $("category-list").replaceChildren(...used.map((c) => Object.assign(document.createElement("option"), { value: c })));
   showPickedColor();
   syncAssetForm();
+  openAssetGeo(form.dataset.id); // répartition par pays (D-156), chargée sans bloquer
   $("dlg-asset-title").textContent = asset ? `Modifier « ${asset.name} »` : "Ajouter un actif";
   $("dlg-asset").showModal();
 }
@@ -193,9 +198,9 @@ function syncAssetForm() {
   syncFieldsFor(form, cls, lists.assets.find((a) => String(a.id) === form.dataset.id) ?? presetAsset);
   form.ticker.required = cls === "action" || cls === "etf";
   form.coingecko_id.required = cls === "crypto";
-  form.querySelector("[data-optional]").hidden = form.ticker.required;
   form.querySelector("[data-crypto-tip]").hidden = cls !== "crypto";
   form.ticker.placeholder = cls === "crypto" ? "auto, ex. BTC-EUR" : "ex. CW8.PA";
+  checkTickerField();
   const note = "Si le ticker change, les cours en cache de l'actif sont effacés. Changer la devise convertit ses opérations au taux BCE de leur jour.";
   $("asset-help").textContent = `${ASSET_HELP[cls] ?? ""} ${cls === "fonds_euros" || cls === "immobilier" ? "" : note}`.trim();
 }
@@ -253,13 +258,15 @@ bindDialogForm("form-account", "dlg-account", "/api/accounts", "Compte", (f) => 
 bindDialogForm("form-asset", "dlg-asset", "/api/assets", "Actif", (f) => ({
   name: f.name,
   asset_class: f.asset_class,
-  isin: orNull(f.isin),
-  ticker: orNull(f.ticker),
+  // Un ISIN laissé dans le champ ticker (actif sans cours) est enregistré comme ISIN.
+  isin: ISIN_RE.test(f.ticker.trim().toUpperCase()) ? f.ticker.trim().toUpperCase() : orNull(f.isin),
+  ticker: ISIN_RE.test(f.ticker.trim().toUpperCase()) ? null : orNull(f.ticker),
   coingecko_id: orNull(f.coingecko_id),
   currency: f.currency,
   color: f.color ? Number(f.color) : null,
   ter: cleanDecimal(f.ter),
   category: orNull(f.category),
+  countries: assetGeoBody(),
 }), true);
 
 // Compte ou actif avec des opérations (D-074) : une fenêtre d'avertissement demande d'abord
@@ -406,10 +413,11 @@ function showFillResult(text, kind) {
   el.hidden = !text;
 }
 
-// Un ISIN dans ce champ ne ferait pas de ticker : le navigateur refuse l'envoi tant qu'il y reste.
+// Un ISIN dans ce champ ne fait pas de ticker : refusé à l'envoi quand le cours est obligatoire
+// (action, ETF) ; ailleurs (fonds non coté, SCPI...), il est enregistré comme ISIN (D-156).
 function checkTickerField() {
   const field = $("form-asset").ticker;
-  field.setCustomValidity(ISIN_RE.test(field.value.trim().toUpperCase())
+  field.setCustomValidity(field.required && ISIN_RE.test(field.value.trim().toUpperCase())
     ? "Clique sur « Remplir » pour trouver le ticker de cet ISIN." : "");
 }
 $("form-asset").ticker.addEventListener("input", checkTickerField);
@@ -445,10 +453,10 @@ async function fillFromTicker(ticker, isin = "") {
   } else {
     missing.push("classe");
   }
-  const foundIsin = isin || info.isin;
-  if (foundIsin && !form.isin.value.trim()) form.isin.value = foundIsin;
-  if (foundIsin) done.push("ISIN");
-  else if (!form.isin.value.trim() && !form.isin.closest("[hidden]")) missing.push("ISIN");
+  // ISIN (champ caché, D-156) : celui saisi dans le champ, sinon celui de la table locale.
+  if (isin) form.isin.value = isin;
+  else if (info.isin && !form.isin.value.trim()) form.isin.value = info.isin;
+  if (isin || info.isin) done.push("ISIN");
   if (info.exchange) done.push(`place : ${info.exchange}`);
   // Yahoo ne donne jamais les frais courants (TER) : à lire sur le DIC du fonds.
   if (!form.ter.closest("[hidden]") && !form.ter.value.trim()) missing.push("frais courants");

@@ -11,7 +11,7 @@ from typing import Annotated, Literal
 import httpx2
 from fastapi import APIRouter, Depends, HTTPException, Query
 
-from app import config, db, prices, repository
+from app import config, db, geo, prices, repository
 from app.analytics import eroded_invested, extend_index, smooth_index, yearly_inflation
 from app.api.aave import update_defi
 from app.api.common import CLASS_LABELS, LIVRETS, category_of, money_or_none, pct, price_text
@@ -110,6 +110,36 @@ def _detail_slices(valued, cash_accounts, assets) -> dict[str, list]:
     for a in cash_accounts:
         detail.setdefault(_cash_class(a), []).append((a.name, a.cash, a.currency))
     return detail
+
+
+def _exposure_out(lines, saved) -> dict:
+    """Exposition géographique (D-156) : valeur en EUR et part de chaque pays, lignes sans
+    répartition connue, lignes dont la répartition est devinée."""
+    result = geo.exposition(lines, saved)
+    whole = result["total"]
+
+    def share(value):
+        return {"value": money(value), "pct": pct(ratio(value, whole))}
+
+    countries = sorted(result["pays"].items(), key=lambda kv: -kv[1])
+    continents: dict[tuple[str, str], Decimal] = {}
+    for code, value in countries:
+        key = geo.continent(code)
+        continents[key] = continents.get(key, ZERO) + value
+    return {
+        "countries": [{"code": c, "name": geo.nom(c), **share(v)} for c, v in countries],
+        "continents": [
+            {"code": key, "name": name, **share(v)}
+            for (key, name), v in sorted(continents.items(), key=lambda kv: -kv[1])
+        ],
+        "continent_of": geo.CONTINENT_DE,  # pour colorer la carte par continent
+        "missing": [
+            {"asset": name, **share(v)}
+            for name, v in sorted(result["manquants"].items(), key=lambda kv: -kv[1])
+        ],
+        "guessed": [{"asset": n, "why": why} for n, why in sorted(result["devines"].items())],
+        "total": money(whole),
+    }
 
 
 def _cash_class(account) -> str:
@@ -244,6 +274,7 @@ def portfolio(client: HttpClient, keep: Filter, force: bool = False, scope: Scop
         if any(q.fetched for q in quotes.values()):  # erreur montrée par Performance
             _update_fx_history(conn, operations, currencies, client, date.today())
         fx = RateHistory(rates, prices.rate_series(conn, currencies))
+        saved_countries = repository.list_asset_countries(conn)
     market = {i: (q.price.price, q.price.currency) for i, q in quotes.items() if q.price}
     valued = with_market_prices(positions, market, rates)
     held_value = [(p.value, p.currency) for p in valued]  # brut, avant le périmètre
@@ -372,6 +403,13 @@ def portfolio(client: HttpClient, keep: Filter, force: bool = False, scope: Scop
             label: _allocation_out(slices, rates)
             for label, slices in _detail_slices(valued, cash_accounts, assets).items()
         },
+        "exposure": _exposure_out(
+            [(assets[p.asset_id], value_eur(p), p.currency) for p in valued]
+            + [
+                (None, convert(a.cash, a.currency, "EUR", rates), a.currency) for a in cash_accounts
+            ],
+            saved_countries,
+        ),
         "filtered": bool(keep),
         "fx_error": fx_error,
         "price_ttl_minutes": int(ttl.total_seconds() // 60),

@@ -376,6 +376,26 @@ def set_asset_category(conn: sqlite3.Connection, asset_id: int, category: str | 
     conn.execute("UPDATE asset SET category = ? WHERE id = ?", (category, asset_id))
 
 
+# --- Exposition géographique (D-156) ----------------------------------------------------
+
+
+def list_asset_countries(conn: sqlite3.Connection) -> dict[int, dict[str, Decimal]]:
+    """Répartitions saisies : {id d'actif: {code pays: part en %}} ; un actif absent = devinée."""
+    out: dict[int, dict[str, Decimal]] = {}
+    for row in conn.execute("SELECT asset_id, country, weight FROM asset_country ORDER BY rowid"):
+        out.setdefault(row["asset_id"], {})[row["country"]] = from_db(row["weight"])
+    return out
+
+
+def set_asset_countries(conn: sqlite3.Connection, asset_id: int, parts: dict[str, Decimal]) -> None:
+    """Remplace la répartition d'un actif ; vide = revenir à la répartition devinée."""
+    conn.execute("DELETE FROM asset_country WHERE asset_id = ?", (asset_id,))
+    conn.executemany(
+        "INSERT INTO asset_country (asset_id, country, weight) VALUES (?, ?, ?)",
+        [(asset_id, code, to_db(weight)) for code, weight in parts.items()],
+    )
+
+
 # --- Allocation cible (D-058) --------------------------------------------------
 
 

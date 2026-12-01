@@ -1,0 +1,257 @@
+// --- Exposition géographique (D-156) -------------------------------------------------------
+// Carte du monde de l'onglet Visualisations, d'après `exposure` de /api/portfolio (suit le
+// filtre de lignes), et répartition par pays dans la fiche d'un actif (/api/geo).
+// Fond de carte : web/vendor/monde.json (tracés SVG fabriqués par scripts/carte_du_monde.py),
+// lu sur ce serveur : aucune requête vers un autre site.
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+const GEO_ZONES = new Set(["EZ", "ZZ"]); // zone euro, monde : pas de tracé sur la carte
+let worldMap = null; // promesse du fond de carte, chargé une fois
+let geoRef = null; // pays, modèles d'indices, répartition de chaque actif
+const GEO_KEY = PREF + "exposition";
+const geoPref = loadPref(GEO_KEY, { level: "pays" }); // pays ou continent
+
+function loadWorldMap() {
+  worldMap ??= fetch("vendor/monde.json").then((r) => {
+    if (!r.ok) throw new Error("Fond de carte illisible. Recharge la page.");
+    return r.json();
+  });
+  return worldMap;
+}
+
+// Teinte d'un pays : plus la part est grande, plus le bleu est foncé (racine carrée, pour que
+// les petites parts restent visibles à côté des États-Unis).
+function geoShade(pct, max) {
+  const t = max > 0 ? Math.sqrt(pct / max) : 0;
+  return `color-mix(in srgb, var(--accent) ${Math.round(18 + t * 82)}%, var(--surface))`;
+}
+
+function geoTipText(row) {
+  return `${row.name} · ${formatDecimal(row.pct)} % · ${formatDecimal(row.value, "EUR")}`;
+}
+
+async function renderExposure() {
+  const exposure = overviewPortfolio?.exposure;
+  const box = $("geo-map");
+  const byContinent = geoPref.level === "continent";
+  $("geo-level").value = geoPref.level;
+  $("geo-col-name").textContent = byContinent ? "Continent" : "Pays";
+  const source = byContinent ? exposure?.continents : exposure?.countries;
+  const rows = (source ?? []).map((c) => ({ ...c, pct: c.pct ?? "0" }));
+  // Zone d'un tracé : le pays, ou son continent (code hors liste : Autres).
+  const zoneOf = (code) => (byContinent ? exposure?.continent_of?.[code] ?? "autres" : code);
+  fillSortable("geo-table", rows, (row) => {
+    const tr = document.createElement("tr");
+    tr.dataset.code = row.code;
+    tr.append(cell(row.name), cell(`${formatDecimal(row.pct)} %`, "num"), cell(formatDecimal(row.value, "EUR"), "num"));
+    return tr;
+  }, "Aucune ligne valorisée pour l'instant.");
+  const missing = exposure?.missing ?? [];
+  const banner = $("geo-missing");
+  banner.hidden = !missing.length;
+  if (missing.length) {
+    const share = missing.reduce((t, m) => t + Number(m.pct ?? 0), 0);
+    const names = missing.map((m) => m.asset).join(", ");
+    banner.textContent = `${formatDecimal(share.toFixed(1))} % sans pays connu (${names}). Choisis ${missing.length > 1 ? "leur" : "son"} exposition dans Gérer, fiche de l'actif.`;
+  }
+  // Lignes à répartition devinée : leur nombre, le détail dans l'infobulle (D-091).
+  const guessed = exposure?.guessed ?? [];
+  const note = $("geo-note");
+  note.replaceChildren();
+  if (guessed.length) {
+    note.append(`Répartition devinée pour ${guessed.length} ligne${guessed.length > 1 ? "s" : ""}, à préciser dans la fiche de l'actif si besoin.`);
+    note.append(" ", makeTip(guessed.map((g) => `${g.asset} : ${g.why}.`).join(" ")));
+  }
+
+  let map;
+  try {
+    map = await loadWorldMap();
+  } catch (err) {
+    box.textContent = err.message;
+    return;
+  }
+  const byCode = new Map(rows.map((r) => [r.code, r]));
+  const max = Math.max(0, ...rows.filter((r) => !GEO_ZONES.has(r.code) && r.code !== "autres").map((r) => Number(r.pct)));
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("viewBox", `0 0 ${map.largeur} ${map.hauteur}`);
+  svg.setAttribute("aria-hidden", "true");
+  for (const [code, d] of Object.entries(map.pays)) {
+    const path = document.createElementNS(SVG_NS, "path");
+    path.setAttribute("d", d);
+    path.dataset.code = zoneOf(code);
+    const row = byCode.get(path.dataset.code);
+    if (row && Number(row.pct) > 0) {
+      path.classList.add("on");
+      path.style.fill = geoShade(Number(row.pct), max); // CSSOM : permis par la CSP
+    }
+    svg.append(path);
+  }
+  const tip = document.createElement("div");
+  tip.className = "geo-tip";
+  tip.hidden = true;
+  box.replaceChildren(svg, tip);
+  // Infobulle au survol d'un pays exposé, et ligne du tableau mise en avant.
+  const highlight = (code) => {
+    for (const tr of $("geo-table").tBodies[0].rows) tr.classList.toggle("active", tr.dataset.code === code);
+  };
+  svg.addEventListener("pointermove", (event) => {
+    const code = event.target.dataset?.code;
+    const row = code && byCode.get(code);
+    if (!row) { tip.hidden = true; highlight(null); return; }
+    const area = box.getBoundingClientRect();
+    tip.textContent = geoTipText(row);
+    tip.hidden = false;
+    const x = Math.min(event.clientX - area.left + 12, area.width - tip.offsetWidth - 4);
+    tip.style.left = `${Math.max(4, x)}px`;
+    tip.style.top = `${Math.max(4, event.clientY - area.top - tip.offsetHeight - 10)}px`;
+    highlight(code);
+  });
+  svg.addEventListener("pointerleave", () => { tip.hidden = true; highlight(null); });
+  // Survol d'une ligne du tableau : le pays ressort sur la carte.
+  $("geo-table").tBodies[0].onpointerover = (event) => {
+    const code = event.target.closest("tr")?.dataset.code;
+    for (const p of svg.querySelectorAll("path.hot")) p.classList.remove("hot");
+    if (code) for (const p of svg.querySelectorAll(`path[data-code="${CSS.escape(code)}"]`)) p.classList.add("hot");
+  };
+  $("geo-table").tBodies[0].onpointerleave = () => {
+    for (const p of svg.querySelectorAll("path.hot")) p.classList.remove("hot");
+  };
+}
+
+bindSortable("geo-table", ["pct", "value"]);
+$("geo-level").addEventListener("change", (event) => {
+  geoPref.level = event.target.value;
+  savePref(GEO_KEY, geoPref);
+  renderExposure();
+});
+
+// --- Fiche de l'actif : choix de la répartition --------------------------------------------
+// Une liste : Automatique (devinée par l'app), un modèle d'indice, un seul pays ou une
+// répartition personnalisée (lignes pays + %). Rien n'est saisi : la répartition devinée vaut.
+
+const geoName = (code) => geoRef?.countries.find((c) => c.code === code)?.name ?? code;
+
+function countryOptions(select, value) {
+  select.replaceChildren(...geoRef.countries.map((c) => new Option(c.name, c.code, false, c.code === value)));
+}
+
+const partsKey = (parts) => parts.map((p) => `${p.country}:${Number(p.weight)}`).sort().join("|");
+
+function geoRow(country = "", weight = "") {
+  const row = document.createElement("div");
+  row.className = "geo-row";
+  const select = document.createElement("select");
+  select.setAttribute("aria-label", "Pays");
+  countryOptions(select, country);
+  if (!country) select.prepend(new Option("Choisir un pays", "", true, true));
+  const input = document.createElement("input");
+  input.inputMode = "decimal";
+  input.placeholder = "%";
+  input.setAttribute("aria-label", "Part en %");
+  input.value = weight ? String(weight).replace(".", ",") : "";
+  input.addEventListener("input", showGeoTotal);
+  const del = document.createElement("button");
+  del.type = "button";
+  del.className = "icon";
+  del.setAttribute("aria-label", "Retirer ce pays");
+  const ic = document.createElementNS(SVG_NS, "svg");
+  ic.setAttribute("class", "ic");
+  ic.setAttribute("aria-hidden", "true");
+  const use = document.createElementNS(SVG_NS, "use");
+  use.setAttribute("href", "#i-x");
+  ic.append(use);
+  del.append(ic);
+  del.onclick = () => { row.remove(); showGeoTotal(); };
+  row.append(select, input, del);
+  return row;
+}
+
+function customParts() {
+  return [...$("asset-geo-list").children].map((row) => ({
+    country: row.querySelector("select").value,
+    weight: cleanDecimal(row.querySelector("input").value),
+  })).filter((p) => p.country && p.weight && Number(p.weight) > 0);
+}
+
+function showGeoTotal() {
+  const total = customParts().reduce((t, p) => t + Number(p.weight), 0);
+  const rest = 100 - total;
+  $("asset-geo-total").textContent = `Total : ${formatDecimal(String(Math.round(total * 100) / 100))} %${rest > 0.005 ? ` ; le reste (${formatDecimal(String(Math.round(rest * 100) / 100))} %) compte en « Autres »` : ""}`;
+}
+
+function syncGeoModel() {
+  const model = $("asset-geo-model").value;
+  $("asset-geo-one").hidden = model !== "pays";
+  $("asset-geo-rows").hidden = model !== "perso";
+  const id = $("form-asset").dataset.id;
+  const guess = geoRef?.assets[id]?.guess;
+  const template = geoRef?.templates.find((t) => t.key === model);
+  // Détail au survol de la liste : raison de la répartition devinée, ou parts du modèle.
+  $("asset-geo-model").title = model === "auto"
+    ? (guess ? `Devinée : ${guess.why}.` : id ? "Rien à deviner : l'actif compte en « sans pays connu »." : "L'app la devine à l'enregistrement.")
+    : template ? template.parts.map((p) => `${geoName(p.country)} ${formatDecimal(p.weight)} %`).join(", ") : "";
+  if (model === "perso" && !$("asset-geo-list").children.length) {
+    // Point de départ : la répartition devinée, à corriger.
+    for (const p of guess?.parts ?? []) $("asset-geo-list").append(geoRow(p.country, p.weight));
+    if (!$("asset-geo-list").children.length) $("asset-geo-list").append(geoRow());
+  }
+  showGeoTotal();
+}
+
+async function openAssetGeo(assetId) {
+  const select = $("asset-geo-model");
+  select.disabled = true;
+  try {
+    geoRef = await api("/api/geo");
+  } catch {
+    geoRef = null;
+  }
+  select.disabled = !geoRef;
+  if (!geoRef) {
+    select.replaceChildren(new Option("Indisponible", "auto"));
+    return;
+  }
+  // « Automatique » montre ce que l'app a deviné : un pays, un indice ou « sans pays ».
+  const guess = geoRef.assets[assetId]?.guess;
+  const template = guess && geoRef.templates.find((t) => partsKey(t.parts) === partsKey(guess.parts));
+  const result = !assetId ? "" : !guess ? "sans pays" : guess.parts.length === 1 ? geoName(guess.parts[0].country) : template?.label.split(",")[0] ?? "devinée";
+  const options = [new Option(result ? `Auto · ${result}` : "Automatique", "auto")];
+  const group = document.createElement("optgroup");
+  group.label = "Indices";
+  group.append(...geoRef.templates.map((t) => new Option(t.label, t.key)));
+  select.replaceChildren(...options, group, new Option("Un seul pays", "pays"), new Option("Personnalisée", "perso"));
+  countryOptions($("asset-geo-country"), "FR");
+  $("asset-geo-list").replaceChildren();
+  const saved = geoRef.assets[assetId]?.saved ?? [];
+  let model = "auto";
+  if (saved.length) {
+    const key = partsKey(saved);
+    const template = geoRef.templates.find((t) => partsKey(t.parts) === key);
+    if (template) model = template.key;
+    else if (saved.length === 1 && Number(saved[0].weight) === 100) {
+      model = "pays";
+      $("asset-geo-country").value = saved[0].country;
+    } else {
+      model = "perso";
+      for (const p of saved) $("asset-geo-list").append(geoRow(p.country, p.weight));
+    }
+  }
+  select.value = model;
+  syncGeoModel();
+}
+
+// Corps envoyé avec la fiche : [] = devinée par l'app ; null = inchangée (liste indisponible).
+function assetGeoBody() {
+  if (!geoRef) return null;
+  const model = $("asset-geo-model").value;
+  if (model === "auto") return [];
+  if (model === "pays") return [{ country: $("asset-geo-country").value, weight: "100" }];
+  if (model === "perso") return customParts();
+  return geoRef.templates.find((t) => t.key === model)?.parts ?? [];
+}
+
+$("asset-geo-model").addEventListener("change", syncGeoModel);
+$("asset-geo-add").addEventListener("click", () => {
+  $("asset-geo-list").append(geoRow());
+  showGeoTotal();
+});

@@ -320,6 +320,7 @@ bindSortable("watch-table", ["order", "last", ...WATCH_PERIODS]);
 
 function refreshVisualisations() {
   renderTreemap();
+  renderExposure();
   refreshWatch().catch((err) => {
     $("watch-rows").replaceChildren(emptyRow(`Listes indisponibles : ${err.message}`));
   });

@@ -159,3 +159,16 @@ def test_crypto_et_aave(client):
     assert borrows["markets"][0]["health_factor"] is not None  # dépôts face à l'emprunt
     positions = client.get("/api/portfolio").json()["positions"]
     assert any(p["account"] == "Portefeuille démo" for p in positions)  # transfert reçu
+
+
+def test_exposition_geographique(client):
+    """Carte du monde (D-156) : répartition saisie (fonds retraite), devinée (ETF, actions,
+    stablecoin), rien de non renseigné dans la démo."""
+    expo = client.get("/api/portfolio").json()["exposure"]
+    codes = {c["code"] for c in expo["countries"]}
+    assert {"FR", "US", "DE", "CN", "ZZ"} <= codes
+    assert expo["missing"] == []
+    assert "Fonds retraite fictif" not in {g["asset"] for g in expo["guessed"]}  # saisie
+    continents = {c["code"]: c["name"] for c in expo["continents"]}
+    assert continents["europe"] == "Europe" and continents["autres"] == "Autres"  # crypto, or
+    assert {"amerique-nord", "asie"} <= set(continents)

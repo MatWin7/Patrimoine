@@ -24,6 +24,7 @@ VENDOR_LICENCES = [
     ("chartjs-chart-treemap", VENDOR / "chartjs-chart-treemap-LICENSE.md"),
     ("Police Inter", VENDOR / "inter" / "LICENSE"),
     ("Icônes Lucide", VENDOR / "lucide-LICENSE"),
+    ("Fond de carte et noms des pays", VENDOR / "monde-LICENSE"),
 ]
 NOTE_EXE = (
     "Patrimoine.exe est construit avec PyInstaller, dont le chargeur est sous GPL 2 avec une\n"

@@ -21,6 +21,8 @@ from pydantic import (
     model_validator,
 )
 
+from app import geo
+
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 
 # Bornes communes à tout ce qui est saisi (D-138). Un nombre ou une date absurde, tapé par
@@ -146,6 +148,20 @@ class AccountIn(Entree):
         return value
 
 
+class CountryShare(Entree):
+    """Part d'un pays dans un actif (D-156), en % ; code ISO alpha-2, EZ ou ZZ."""
+
+    country: Annotated[str, Upper, StringConstraints(pattern=r"^[A-Z]{2}$")]
+    weight: Decimal = Field(gt=0, le=100, allow_inf_nan=False)
+
+    @field_validator("country")
+    @classmethod
+    def pays_connu(cls, value: str) -> str:
+        if value not in geo.codes_valides():
+            raise ValueError("Pays introuvable : choisis-le dans la liste.")
+        return value
+
+
 class AssetIn(Entree):
     name: Text
     asset_class: Literal[
@@ -167,6 +183,18 @@ class AssetIn(Entree):
     color: int | None = Field(default=None, ge=1, le=12)  # None = automatique (D-052)
     ter: Decimal | None = Field(default=None, ge=0, le=10, allow_inf_nan=False)  # % par an
     category: Annotated[Category | None, Blank] = None
+    # Exposition géographique (D-156) : None = inchangée, [] = devinée par l'app.
+    countries: list[CountryShare] | None = Field(default=None, max_length=80)
+
+    @model_validator(mode="after")
+    def repartition(self):
+        if self.countries:
+            codes = [c.country for c in self.countries]
+            if len(set(codes)) != len(codes):
+                raise ValueError("Un pays apparaît deux fois : garde une seule ligne par pays.")
+            if sum((c.weight for c in self.countries), Decimal(0)) > Decimal("100.05"):
+                raise ValueError("La répartition par pays dépasse 100 % : baisse une des parts.")
+        return self
 
     @model_validator(mode="after")
     def identifiant_de_prix(self):
