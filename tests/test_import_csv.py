@@ -185,3 +185,75 @@ def test_lignes_collees_depuis_un_tableur(client, pea):
         "note": 8,
     }
     assert [r["status"] for r in data["rows"]] == ["ok", "ok"]
+
+
+def _autre_fichier() -> str:
+    """Mêmes données, colonnes dans un autre ordre et sous d'autres titres (fictif)."""
+    return "Cours;Sens;Titre;Nb;Jour\n50;Achat;FR0000000001;10;03/01/2025\n"
+
+
+def test_correspondance_retenue_puis_reprise(client, pea):
+    body = {"account_id": pea, "text": _autre_fichier()}
+    first = client.post("/api/import/preview", json=body).json()
+    assert first["saved_mapping"] is None
+    # Les titres inhabituels sont mal devinés : l'utilisateur règle les colonnes à la main.
+    mapping = {"date": 4, "type": 1, "asset": 2, "quantity": 3, "unit_price": 0}
+    body["mapping"] = mapping
+    assert client.post("/api/import", json=body).status_code == 201
+
+    # Même type de fichier (titres identiques, accents et casse ignorés) : reprise sans rien dire.
+    other = {
+        "account_id": pea,
+        "text": _autre_fichier().replace("Titre", "TITRE"),
+    }
+    again = client.post("/api/import/preview", json=other).json()
+    assert again["saved_mapping"] == "PEA test"
+    assert {k: v for k, v in again["mapping"].items() if v is not None} == mapping
+    assert sum(again["counts"].values()) == 1 and not again["counts"].get("erreur")
+
+    # Un choix explicite l'emporte sur la correspondance retenue.
+    other["mapping"] = {**mapping, "note": 0}
+    assert client.post("/api/import/preview", json=other).json()["saved_mapping"] is None
+
+    # Oubli : la correspondance n'est plus reprise.
+    forget = client.post(
+        "/api/import/mapping/forget", json={"columns": ["Cours", "Sens", "Titre", "Nb", "Jour"]}
+    )
+    assert forget.json() == {"forgotten": True}
+    del other["mapping"]
+    assert client.post("/api/import/preview", json=other).json()["saved_mapping"] is None
+    assert client.post("/api/import/mapping/forget", json={"columns": ["Cours"]}).json() == {
+        "forgotten": False
+    }
+
+
+def test_correspondance_non_retenue_si_refusee(client, pea):
+    body = {"account_id": pea, "text": _autre_fichier(), "remember_mapping": False}
+    body["mapping"] = {"date": 4, "type": 1, "asset": 2, "quantity": 3, "unit_price": 0}
+    assert client.post("/api/import", json=body).status_code == 201
+    body.pop("mapping")
+    assert client.post("/api/import/preview", json=body).json()["saved_mapping"] is None
+
+
+def test_correspondance_abimee_ignoree(client, pea):
+    from app import import_maps, settings
+
+    header = ["Cours", "Sens", "Titre", "Nb", "Jour"]
+    settings.write_section(
+        import_maps.SECTION,
+        {
+            import_maps.signature(header): {
+                "name": 3,
+                "mapping": {"date": 99, "inconnu": 1, "type": True},
+            }
+        },
+    )
+    got = import_maps.find(header)
+    assert got is not None and all(v is None for v in got[1].values())
+    # Plus de 50 correspondances : la plus ancienne part, contenu limité aux noms de colonnes.
+    for i in range(55):
+        import_maps.remember([f"A{i}", "B"], {"date": 0}, "x" * 200)
+    kept = settings.read_file()[import_maps.SECTION]
+    assert len(kept) == import_maps.MAX_KEPT
+    assert import_maps.find(["A0", "B"]) is None and import_maps.find(["A54", "B"]) is not None
+    assert len(kept[import_maps.signature(["A54", "B"])]["name"]) == import_maps.MAX_NAME

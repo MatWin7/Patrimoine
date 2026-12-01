@@ -11,7 +11,6 @@ const IMPORT_STATUS = {
   ok: "À importer", erreur: "Erreur", actif_inconnu: "Actif inconnu", sans_compte: "Sans compte",
   deja_importee: "Déjà importée", deja_saisie: "Déjà saisie", ignoree: "Ignorée",
 };
-const IMPORT_MAP_KEY = PREF + "import"; // correspondances retenues, par liste de colonnes
 // `profile` : null = reconnu d'après les en-têtes, "generique" = forcé ; `accounts` : compte
 // choisi par partie du relevé ; `plans` : plans d'investissement cochés (D-071).
 const importState = { text: null, accountId: null, mapping: null, columns: [], ready: 0, profile: null, accounts: {}, splits: {}, destinationTexts: {}, outside: {}, validated: new Set(), plans: new Set(), seenPlans: new Set() };
@@ -131,6 +130,7 @@ function importBody() {
     text: importState.text,
     mapping: importState.mapping,
     header: $("import-header").checked,
+    remember_mapping: $("import-remember").checked,
     profile: importState.profile,
     accounts: importState.accounts,
     splits,
@@ -204,18 +204,11 @@ async function previewImport() {
 }
 
 async function runPreview(run) {
-  const memory = loadPref(IMPORT_MAP_KEY, {});
   const onProgress = (percent, label) => { if (run === previewRun) setProgress(percent, label); };
-  let data = await previewStream(importBody(), onProgress);
+  // Sans choix de l'utilisateur, le serveur reprend la correspondance retenue pour ces colonnes
+  // (D-162), sinon il la propose d'après les titres.
+  const data = await previewStream(importBody(), onProgress);
   if (run !== previewRun) return;
-  // Fichier déjà vu (mêmes colonnes) : on reprend la correspondance choisie la dernière fois.
-  const remembered = memory[data.columns.join("|")];
-  if (!importState.mapping && remembered) {
-    importState.mapping = remembered;
-    data = await previewStream(importBody(), onProgress);
-    if (run !== previewRun) return;
-  }
-  importState.mapping = data.mapping;
   importState.columns = data.columns;
   // Plan vu pour la première fois : coché s'il est encore actif et créable.
   for (const plan of data.plans) {
@@ -324,7 +317,7 @@ function renderImport(data) {
     select.append(new Option("—", ""), ...data.columns.map((c, i) => new Option(c || `Colonne ${i + 1}`, i)));
     select.value = data.mapping[field] ?? "";
     select.addEventListener("change", () => {
-      importState.mapping = { ...importState.mapping, [field]: select.value === "" ? null : Number(select.value) };
+      importState.mapping = { ...data.mapping, [field]: select.value === "" ? null : Number(select.value) };
       previewImport().catch((err) => showMessage(err.message, true));
     });
     const wrap = document.createElement("label");
@@ -332,6 +325,8 @@ function renderImport(data) {
     return wrap;
   });
   $("import-mapping").replaceChildren(...selects);
+  $("import-saved").hidden = !data.saved_mapping && data.saved_mapping !== "";
+  $("import-saved-name").textContent = data.saved_mapping ? `« ${data.saved_mapping} »` : "";
 
   // Actifs inconnus : un bouton par valeur, qui ouvre « Ajouter un actif » pré-rempli.
   const unknown = new Map(data.rows.filter((r) => r.status === "actif_inconnu").map((r) => [r.asset, r]));
@@ -632,6 +627,17 @@ $("import-header").addEventListener("change", () => {
   previewImport().catch((err) => showMessage(err.message, true));
 });
 
+$("import-forget").addEventListener("click", async (event) => {
+  event.preventDefault();
+  try {
+    await api("/api/import/mapping/forget", { method: "POST", body: JSON.stringify({ columns: importState.columns }) });
+    importState.mapping = null;
+    await previewImport();
+  } catch (err) {
+    showMessage(err.message, true);
+  }
+});
+
 $("import-cancel").addEventListener("click", () => $("dlg-import").close());
 
 $("import-go").addEventListener("click", async () => {
@@ -641,10 +647,6 @@ $("import-go").addEventListener("click", async () => {
   setProgress(null, "Enregistrement");
   try {
     const result = await api("/api/import", { method: "POST", body: importBody() });
-    // Correspondance retenue pour ce modèle de fichier : noms de colonnes seulement, aucun montant.
-    const memory = loadPref(IMPORT_MAP_KEY, {});
-    memory[importState.columns.join("|")] = importState.mapping;
-    savePref(IMPORT_MAP_KEY, memory);
     $("dlg-import").close();
     const plans = result.plans ? ` et ${result.plans} achat${result.plans > 1 ? "s" : ""} programmé${result.plans > 1 ? "s" : ""} créé${result.plans > 1 ? "s" : ""}` : "";
     const auto = result.auto_assets?.length ? ` ; ${result.auto_assets.length} actif${result.auto_assets.length > 1 ? "s" : ""} déjà revendu${result.auto_assets.length > 1 ? "s" : ""} créé${result.auto_assets.length > 1 ? "s" : ""} (dans Gérer > Actifs soldés)` : "";
