@@ -20,6 +20,7 @@ from app.api import (
     performance,
     projection,
     quotes,
+    sante,
     splits,
     targets,
     watchlists,
@@ -243,6 +244,7 @@ for routes in (
     geo,
     projection,
     splits,
+    sante,
 ):
     app.include_router(routes.router)
 

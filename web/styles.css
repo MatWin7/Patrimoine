@@ -599,6 +599,15 @@ dialog.import-dialog input[type="checkbox"] { width: auto; }
   line-height: 18px; text-align: center; font-variant-numeric: tabular-nums;
 }
 .tab-badge[hidden] { display: none; }
+/* Santé des données (D-164) : nombre d'alertes sur l'icône du haut */
+.icon-badge {
+  position: absolute; top: 2px; right: 2px; min-width: 16px; padding: 0 var(--s-1); border-radius: 999px;
+  background: var(--accent); color: var(--on-accent); font-size: var(--t-xs); font-weight: 600;
+  line-height: 16px; text-align: center; font-variant-numeric: tabular-nums; pointer-events: none;
+}
+.icon-badge[hidden] { display: none; }
+#sante-summary { margin: 0 0 var(--s-4); padding: var(--s-3) var(--s-4); border-radius: var(--radius); font-size: var(--t-md); }
+#sante-table td:nth-child(4) { white-space: normal; min-width: 260px; }
 .recurring-table input { width: 100%; min-width: 0; padding: var(--s-1) var(--s-2); }
 .recurring-table td:nth-child(4) { width: 150px; }
 .recurring-table td:nth-child(5), .recurring-table td:nth-child(6) { width: 110px; }

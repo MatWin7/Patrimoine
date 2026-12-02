@@ -195,3 +195,10 @@ def test_division_d_actions(client):
     first = lambda_ops[0]
     assert (first["quantity"], first["split_quantity"]) == ("4", "16")
     assert client.get("/api/splits").json()["probable"] == []  # prix cohérents après division
+
+
+def test_sante_des_donnees_a_quelque_chose_a_montrer(client):
+    """La page « Santé des données » (D-164) affiche de vrais points sur la démo."""
+    data = client.get("/api/sante").json()
+    assert data["points"]
+    assert {p["check"] for p in data["points"]} >= {"categorie"}

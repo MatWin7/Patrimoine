@@ -69,6 +69,7 @@ app/custody.py     garde d'un compte crypto (plateforme / portefeuille personnel
 app/crypto.py      onglet Crypto : récompenses par jeton, type, mois ; placements (compte, jeton), rendement réalisé en jetons, revenu estimé (fonctions pures, D-092, D-106)
 app/watchlist.py   listes de suivi : rendement d'un cours sur 1 jour à 5 ans (fonctions pures, D-072)
 app/income.py      dividendes reçus, frais payés, coût des frais courants (TER) ; fonctions pures
+app/sante.py       santé des données (D-164) : contrôles (cours périmés, taux manquant, transfert sans arrivée, division probable, échéance en retard, sans catégorie, solde à recaler), fonctions pures ; `GET /api/sante` (app/api/sante.py), page `#sante` (web/app/sante.js) hors des onglets, icône du haut
 app/splits.py      divisions d'actions (D-163) : opérations lues ajustées (`adjust`), division probable d'après les prix saisis (`probable_splits`, reprise par D-164) ; fonctions pures
 app/rebalance.py   allocation cible : répartition d'un versement sans vente (fonction pure)
 app/tax.py         repères fiscaux FR en estimation : plafond et 5 ans PEA, 8 ans AV, PER (plafond, sortie), plus-values CTO, crypto (portefeuille global)
