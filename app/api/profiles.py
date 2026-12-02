@@ -1,5 +1,5 @@
 """Routes des profils (D-098) : liste, ajout, ouverture, verrouillage, nom, code, photo, export,
-restauration, suppression. La logique est dans `app/profiles.py`."""
+restauration, suppression, chiffrement (D-166). La logique est dans `app/profiles.py`."""
 
 import os
 from datetime import date
@@ -12,8 +12,10 @@ from app.api.deps import SESSION_COOKIE, body_up_to
 from app.schemas import (
     ProfileCodeIn,
     ProfileDeleteIn,
+    ProfileEncryptIn,
     ProfileIn,
     ProfileOpenIn,
+    ProfilePasswordIn,
     ProfilePatchIn,
     ProfilePhotoIn,
 )
@@ -56,13 +58,26 @@ def create_profile(body: ProfileIn, request: Request, response: Response) -> dic
     if os.environ.get("PATRIMOINE_DB"):
         raise HTTPException(409, "Les profils sont désactivés sur cette installation.")
     first = not profiles.enabled()
+    recovery = None
     try:
-        profile = profiles.create(body.name, body.code or None, adopt_empty=body.adopt_empty)
+        if body.encrypt:  # D-166 : la clé de secours n'est montrée qu'ici, une seule fois
+            profile, recovery = profiles.create_encrypted(
+                body.name, body.code or "", adopt_empty=body.adopt_empty
+            )
+        else:
+            profile = profiles.create(body.name, body.code or None, adopt_empty=body.adopt_empty)
+        if first:
+            opened = profiles.load()[0]
+            # Profil chiffré : sa clé n'est rendue qu'avec son mot de passe, qui vient d'être tapé.
+            code = (body.code or "") if opened.encrypted else ""
+            token = profiles.open_session(opened.id, code, just_created=not opened.encrypted)
+            _set_session(response, token)
     except profiles.ProfileError as err:
         raise _profile_error(err) from err
-    if first:
-        _set_session(response, profiles.open_session(profiles.load()[0].id, just_created=True))
-    return profile.public()
+    out = profile.public()
+    if recovery is not None:
+        out["recovery_key"] = recovery
+    return out
 
 
 @router.post("/api/profiles/demo", status_code=201)
@@ -85,7 +100,10 @@ def open_profile(profile_id: str, body: ProfileOpenIn, request: Request, respons
     if not profiles.enabled():
         raise HTTPException(404, "Profils non activés.")
     try:
-        token = profiles.open_session(profile_id, body.code)
+        if body.recovery_key is not None:  # mot de passe oublié d'un profil chiffré (D-166)
+            token = profiles.recover(profile_id, body.recovery_key, body.new_code)
+        else:
+            token = profiles.open_session(profile_id, body.code)
     except profiles.ProfileError as err:
         raise _profile_error(err) from err
     profiles.close_session(request.cookies.get(SESSION_COOKIE))  # l'ancien jeton ne sert plus
@@ -139,6 +157,40 @@ def set_profile_photo(profile_id: str, body: ProfilePhotoIn, request: Request) -
     except profiles.ProfileError as err:
         raise _profile_error(err) from err
     return profile.public()
+
+
+@router.post("/api/profiles/{profile_id}/encrypt")
+def encrypt_profile(profile_id: str, body: ProfileEncryptIn, request: Request) -> dict:
+    """« Chiffrer ce profil » (D-166), le sien seulement. La clé de secours n'est montrée que
+    dans cette réponse : elle n'est gardée nulle part en clair."""
+    _profile_or_403(request, profile_id, "se chiffrer")
+    try:
+        recovery = profiles.encrypt(profile_id, body.password, body.current)
+    except profiles.ProfileError as err:
+        raise _profile_error(err) from err
+    return {"profile": profiles.get(profile_id).public(), "recovery_key": recovery}
+
+
+@router.post("/api/profiles/{profile_id}/decrypt")
+def decrypt_profile(profile_id: str, body: ProfilePasswordIn, request: Request) -> dict:
+    """« Ne plus chiffrer » (D-166) : la base repasse en clair, le mot de passe reste son code."""
+    _profile_or_403(request, profile_id, "retirer son chiffrement")
+    try:
+        profile = profiles.decrypt(profile_id, body.password)
+    except profiles.ProfileError as err:
+        raise _profile_error(err) from err
+    return profile.public()
+
+
+@router.post("/api/profiles/{profile_id}/recovery-key")
+def renew_recovery_key(profile_id: str, body: ProfilePasswordIn, request: Request) -> dict:
+    """Nouvelle clé de secours d'un profil chiffré ; l'ancienne ne sert plus (D-166)."""
+    _profile_or_403(request, profile_id, "changer sa clé de secours")
+    try:
+        recovery = profiles.new_recovery_key(profile_id, body.password)
+    except profiles.ProfileError as err:
+        raise _profile_error(err) from err
+    return {"recovery_key": recovery}
 
 
 def _profile_or_403(request: Request, profile_id: str, action: str) -> None:

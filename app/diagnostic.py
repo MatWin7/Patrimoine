@@ -99,7 +99,7 @@ def describe_error(exc: BaseException) -> tuple[str, tuple[str, ...]]:
     messages ne citent que des tables et des colonnes (« database is locked ») ; pour une erreur
     du système, seul le code errno (EACCES) : son message contient le chemin du fichier."""
     kind = type(exc).__name__
-    if isinstance(exc, sqlite3.Error):
+    if isinstance(exc, db.Error):
         text = " ".join(str(exc).split())[:MAX_SQLITE_MESSAGE]
         kind = f"{kind} : {text}" if text else kind
     elif isinstance(exc, OSError) and exc.errno in errno.errorcode:

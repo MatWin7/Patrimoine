@@ -13,7 +13,6 @@ plus profils.json ; puis, si BACKUP_COPY_DIR est réglé, les copies sont recopi
 import argparse
 import re
 import shutil
-import sqlite3
 import threading
 from collections.abc import Iterable
 from contextlib import closing
@@ -63,8 +62,16 @@ def backup(
     target_dir.mkdir(parents=True, exist_ok=True)
     prefix = f"{source.stem}-{label}-" if label else f"{source.stem}-"
     target = target_dir / f"{prefix}{now or datetime.now():%Y-%m-%d-%H%M%S}.db"
-    src = sqlite3.connect(source)
-    dst = sqlite3.connect(target)
+    key = db.key_for(source)
+    if key is None and db.is_encrypted(source):
+        # Base chiffrée d'un profil verrouillé (D-166) : sans sa clé, personne ne peut y écrire,
+        # le fichier est donc cohérent ; il est copié tel quel et reste chiffré.
+        shutil.copyfile(source, target)
+        return target
+    # Profil déverrouillé : l'API de sauvegarde, avec la même clé des deux côtés, donne une
+    # copie cohérente et chiffrée comme l'original.
+    src = db.connect(source, key=key)
+    dst = db.connect(target, key=key)
     try:
         src.backup(dst)
     finally:
@@ -73,12 +80,30 @@ def backup(
     return target
 
 
-def verify(path: Path) -> None:
-    """Relit une copie en lecture seule : BackupError si SQLite la trouve abîmée."""
+CIPHER_PAGE = 4096  # taille d'une page SQLCipher 4 : une base chiffrée en est un multiple
+
+
+def verify(path: Path, key: str | None = None, *, locked_ok: bool = False) -> None:
+    """Relit une copie en lecture seule : BackupError si SQLite la trouve abîmée.
+
+    `key` : clé de la base copiée (D-166), la copie chiffrée est alors relue en entier.
+    `locked_ok` : copie d'un profil chiffré verrouillé, sans clé en mémoire ; seule sa taille
+    se contrôle sans l'ouvrir. Sinon, un fichier sans en-tête SQLite est refusé."""
+    key = key or db.key_for(path)
+    if key is None and db.is_encrypted(path):
+        if not locked_ok:
+            raise BackupError(f"Copie illisible : {path.name} (chiffrée, ou abîmée)")
+        size = path.stat().st_size
+        if size == 0 or size % CIPHER_PAGE:
+            raise BackupError(f"Copie chiffrée tronquée : {path.name}")
+        return
     try:
-        with closing(sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True)) as conn:
+        with closing(db.connect(path, readonly=True, key=key)) as conn:
             result = conn.execute("PRAGMA integrity_check").fetchone()[0]
-    except sqlite3.DatabaseError as err:
+            if result == "ok" and key is not None:  # signature de chaque page chiffrée
+                bad = conn.execute("PRAGMA cipher_integrity_check").fetchall()
+                result = "ok" if not bad else f"{len(bad)} page(s) refusée(s)"
+    except db.DatabaseError as err:
         raise BackupError(f"Copie illisible : {path.name} ({err})") from err
     if result != "ok":
         raise BackupError(f"Copie abîmée : {path.name} ({result})")
@@ -154,9 +179,11 @@ def auto_backup(
     keep = backup_keep() if keep is None else keep
     if _has_copy_of_day(target_dir, source.stem, "db", now):
         return None
+    key = db.key_for(source)
+    locked = key is None and db.is_encrypted(source)  # profil chiffré verrouillé (D-166)
     target = backup(source, target_dir, AUTO, now)
     try:
-        verify(target)
+        verify(target, key=key, locked_ok=locked)
     except BackupError:
         target.unlink()
         raise
@@ -225,7 +252,9 @@ def _copy_out(
         if not AUTO_NAME.match(path.name) or (dest / path.name).exists():
             continue
         if path.suffix == ".db":
-            verify(path)  # une copie abîmée n'est jamais propagée
+            # Une copie abîmée n'est jamais propagée ; celle d'un profil chiffré n'est relue en
+            # entier qu'à sa création, quand la clé est en mémoire (D-166).
+            verify(path, locked_ok=True)
         _copy_file(path, dest / path.name)
         copied.append(dest / path.name)
     env_file = ENV_FILE if env_file is None else env_file
@@ -251,7 +280,7 @@ def daily(
         try:
             if saved := auto_backup(path, target_dir, now=now):
                 messages.append(f"Sauvegarde du jour : {saved}")
-        except (OSError, sqlite3.Error, RuntimeError) as err:
+        except (OSError, *db.Error, RuntimeError) as err:
             messages.append(f"Attention, sauvegarde automatique impossible ({path.name}) : {err}")
     try:
         registry_backup(target_dir, now=now)
@@ -261,7 +290,7 @@ def daily(
         dest = backup_copy_dir()
         if dest is not None and (copied := copy_out(dest, target_dir)):
             messages.append(f"Copie des sauvegardes : {len(copied)} fichier(s) dans {dest}")
-    except (OSError, sqlite3.Error, RuntimeError) as err:
+    except (OSError, *db.Error, RuntimeError) as err:
         messages.append(f"Attention, copie des sauvegardes impossible : {err}")
     return messages
 
@@ -280,12 +309,14 @@ def last_auto_day(stem: str, folder: Path | None = None) -> str | None:
 def describe_copy(path: Path) -> str:
     """Une ligne sur une copie : date, version du schéma, comptes et opérations (aucun montant)."""
     try:
-        verify(path)
-        with closing(sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True)) as conn:
+        verify(path, locked_ok=True)
+        if db.is_encrypted(path):  # D-166 : rien ne se lit sans la clé, qui n'est pas ici
+            return f"OK {path} : copie chiffrée, taille cohérente (contenu non relu)"
+        with closing(db.connect(path, readonly=True)) as conn:
             version = db.schema_version(conn)
             accounts = conn.execute("SELECT count(*) FROM account").fetchone()[0]
             operations = conn.execute("SELECT count(*) FROM operation").fetchone()[0]
-    except (BackupError, sqlite3.DatabaseError) as err:
+    except (BackupError, *db.DatabaseError) as err:
         return f"ILLISIBLE {path} : {err}"
     return f"OK {path} : schéma v{version}, {accounts} compte(s), {operations} opération(s)"
 

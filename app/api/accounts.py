@@ -3,7 +3,6 @@ avec ses opérations (D-074), comparaison au relevé de la banque (D-063), valeu
 actif sans cours public (D-056 : la valeur totale de la ligne à une date, rangée comme un prix,
 rien ne part sur le réseau)."""
 
-import sqlite3
 from datetime import date
 from decimal import Decimal
 from typing import Annotated, Literal
@@ -65,7 +64,7 @@ def create_account(body: AccountIn) -> dict:
             repository.set_account_tax_info(conn, account.id, body.opened_on, body.deposits_before)
             _set_custody(conn, account, body, created=True)
             account = repository.get_account(conn, account.id)
-    except sqlite3.IntegrityError as err:
+    except db.IntegrityError as err:
         raise conflict(err) from err
     return account_out(account)
 
@@ -82,7 +81,7 @@ def update_account(account_id: int, body: AccountIn) -> dict:
             repository.set_account_tax_info(conn, account_id, body.opened_on, body.deposits_before)
             _set_custody(conn, account, body, created=False)
             account = repository.get_account(conn, account_id)
-    except sqlite3.IntegrityError as err:
+    except db.IntegrityError as err:
         raise conflict(err) from err
     return account_out(account)
 
@@ -251,7 +250,7 @@ def create_asset(body: AssetIn) -> dict:
                     conn, asset.id, {c.sector: c.weight for c in body.sectors}
                 )
             asset = repository.get_asset(conn, asset.id)
-    except sqlite3.IntegrityError as err:
+    except db.IntegrityError as err:
         raise conflict(err) from err
     return asset_out(asset)
 
@@ -290,7 +289,7 @@ def update_asset(asset_id: int, body: AssetIn, client: HttpClient) -> dict:
             asset = repository.get_asset(conn, asset_id)
             if changed and not asset.ticker and not asset.coingecko_id:
                 valuations.refresh_latest(conn, asset)  # valeur saisie, dans la nouvelle devise
-    except sqlite3.IntegrityError as err:
+    except db.IntegrityError as err:
         raise conflict(err) from err
     return asset_out(asset)
 

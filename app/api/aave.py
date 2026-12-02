@@ -209,7 +209,7 @@ def create_aave_line(body: DefiLineIn, client: HttpClient) -> list[dict]:
                 body.asset_id,
                 reserve | {"chain_id": body.chain_id, "chain_name": chain},
             )
-        except sqlite3.IntegrityError as err:
+        except db.IntegrityError as err:
             raise HTTPException(
                 status_code=409, detail="Cette ligne est déjà suivie sur Aave."
             ) from err

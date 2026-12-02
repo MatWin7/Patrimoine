@@ -127,6 +127,11 @@ la page de la release sur GitHub.
 
 ### Sécurité
 
+- Socle du chiffrement des profils (SQLCipher, AES-256) : la base d'un profil peut être chiffrée,
+  sa clé rangée deux fois dans la liste des profils, enveloppée par le mot de passe (12 caractères
+  au moins) et par une clé de secours ; la clé n'est en mémoire que profil ouvert ; mise à jour
+  d'une base chiffrée au déverrouillage ; ses sauvegardes et son export restent chiffrés. Pas
+  encore d'écran : il viendra avec la carte Profils (D-166).
 - L'app refuse toute requête vers une adresse qui n'est pas déclarée dans la liste « Ce qui sort
   de cet ordinateur », ou qui n'est pas en https (D-131).
 - Code d'un profil : cinq essais ratés ferment le profil une minute, aussi pour le supprimer ou

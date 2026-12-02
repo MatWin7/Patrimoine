@@ -11,6 +11,8 @@ dependencies = [
     "uvicorn>=0.30",
     # Fenêtre d'application (D-125) : Windows et macOS seulement ; ailleurs, le navigateur.
     "pywebview>=6.2.1; sys_platform == 'win32' or sys_platform == 'darwin'",
+    # Chiffrement des profils (D-166) : SQLCipher et OpenSSL compilés dedans (Windows, macOS, Linux).
+    "sqlcipher3>=0.6.5",
 ]
 
 [dependency-groups]

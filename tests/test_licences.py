@@ -35,6 +35,10 @@ def test_texte_complet():
     # Chaque fichier de web/vendor/ a sa licence relevée.
     for _, chemin in licences.VENDOR_LICENCES:
         assert chemin.is_file()
+    # SQLCipher et OpenSSL, compilés dans sqlcipher3 sans leur licence (D-166).
+    for _, chemin in licences.EMBEDDED_LICENCES:
+        assert chemin.is_file()
+    assert "ZETETIC" in texte and "Apache License" in texte
 
 
 def test_recette_pose_les_licences():

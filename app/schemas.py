@@ -646,10 +646,33 @@ class ProfileIn(Entree):
     code: ProfileCode | None = None
     # Tutoriel de premier lancement : une base encore vide devient ce profil (pas de « Principal »).
     adopt_empty: bool = False
+    # Chiffrer ce profil (D-166) : `code` est alors son mot de passe, 12 caractères au moins.
+    encrypt: bool = False
+
+
+RecoveryKey = Annotated[str, StringConstraints(max_length=64)]
 
 
 class ProfileOpenIn(Entree):
+    """Ouvrir un profil : son code, ou (profil chiffré, mot de passe oublié) sa clé de secours
+    et le nouveau mot de passe choisi (D-166)."""
+
     code: ProfileCode = ""
+    recovery_key: RecoveryKey | None = None
+    new_code: ProfileCode = ""
+
+
+class ProfileEncryptIn(Entree):
+    """Chiffrer son profil (D-166) : mot de passe choisi, et code actuel s'il en a un."""
+
+    password: ProfileCode
+    current: ProfileCode = ""
+
+
+class ProfilePasswordIn(Entree):
+    """Mot de passe d'un profil chiffré : pour le déchiffrer ou refaire sa clé de secours."""
+
+    password: ProfileCode
 
 
 class ProfilePatchIn(Entree):
