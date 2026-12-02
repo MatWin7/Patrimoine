@@ -8,7 +8,9 @@ Statuts d'une ligne :
 - "deja_saisie" : une opération saisie à la main a la même date, le même type, le même actif et
   la même quantité ou le même montant ; ignorée pour ne pas compter deux fois la même chose ;
 - "ignoree" : écartée par un profil de plateforme (dépense par carte, virement...), D-071 ;
-- "sans_compte" : partie du relevé (PEA, compte-titres...) reliée à aucun compte de l'app.
+- "sans_compte" : partie du relevé (PEA, compte-titres...) reliée à aucun compte de l'app ;
+- "deja_detenue" : ligne d'un relevé de positions (D-165) que le compte détient déjà ; l'importer
+  doublerait la ligne (un relevé plus récent se rapproche avec « Vérifier un relevé », D-063).
 """
 
 import hashlib
@@ -16,6 +18,7 @@ import sqlite3
 from dataclasses import dataclass, replace
 from decimal import Decimal
 
+from app import valuations
 from app.importers.csv_generique import CsvLine
 from app.models import Account, Asset, Operation
 from app.portfolio import PositionError, RateHistory, compute_positions
@@ -111,6 +114,7 @@ def prepare(
     }
     manual_ids = {r[0] for r in conn.execute("SELECT id FROM operation WHERE source = 'manuel'")}
     manual = [op for op in operations if op.id in manual_ids]
+    held = _held(adjusted if adjusted is not None else operations)
     seen: dict[tuple, int] = {}
     out = []
     for line in lines:
@@ -152,6 +156,15 @@ def prepare(
                 )
             out.append(Prepared(line, "erreur", message, account=account, asset=asset))
             continue
+        if line.snapshot and line.quantity is None:
+            # Valeur saisie (D-056) : le montant devient des parts au dernier prix connu, comme
+            # dans le formulaire ; un titre coté doit avoir sa quantité.
+            if not asset.manual:
+                out.append(Prepared(line, "erreur", "Quantité manquante", asset, account=account))
+                continue
+            unit = valuations.unit_on(conn, asset.id, line.op_date)
+            quantity = (line.amount / unit).quantize(Decimal("0.00000001"))
+            line = replace(line, quantity=quantity, unit_price=unit, amount=None)
         if line.key:
             key = platform_key(line.key)
         else:
@@ -163,6 +176,12 @@ def prepare(
         prepared = Prepared(line, "ok", None, asset, currency, key, account)
         if key in imported:
             prepared = replace(prepared, status="deja_importee", message="Déjà importée")
+        elif line.snapshot and held.get((account.id, asset.id)):
+            message = (
+                f"Déjà dans ce compte ({_text(held[account.id, asset.id])} parts) : pour recaler,"
+                " « Vérifier un relevé »"
+            )
+            prepared = replace(prepared, status="deja_detenue", message=message)
         elif any(_same_manual(op, line, account.id, asset.id if asset else None) for op in manual):
             message = "Une opération identique existe déjà (saisie à la main)"
             prepared = replace(prepared, status="deja_saisie", message=message)
@@ -170,6 +189,15 @@ def prepare(
     # Positions d'une fusion : en actions d'aujourd'hui (D-163), comme tous les calculs ;
     # `operations` (telles que saisies) sert aux doublons, comparées aux lignes du relevé.
     return _price_mergers(out, operations if adjusted is None else adjusted)
+
+
+def _held(operations: list[Operation]) -> dict[tuple[int, int], Decimal]:
+    """Quantité détenue aujourd'hui par (compte, actif), lignes soldées exclues."""
+    try:
+        positions = compute_positions(operations)
+    except PositionError:
+        return {}
+    return {(p.account_id, p.asset_id): p.quantity for p in positions if p.quantity > 0}
 
 
 AMOUNTS = ("unit_price", "amount", "fees", "offered", "tax_withheld")

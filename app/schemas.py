@@ -478,6 +478,17 @@ class ImportIn(Entree):
     splits: dict[int, Annotated[list[SplitIn], Field(max_length=12)]] | None = None
     # CSV générique : garder la correspondance des colonnes pour ce type de fichier (D-162).
     remember_mapping: bool = True
+    # CSV générique : relevé de positions (D-165) plutôt qu'opérations ; None = deviné (pas de
+    # colonne « type »). Date des positions pour les lignes sans date (aujourd'hui sinon).
+    positions: bool | None = None
+    snapshot_date: date | None = None
+
+    @field_validator("snapshot_date")
+    @classmethod
+    def date_des_positions(cls, value: date | None) -> date | None:
+        if value is not None and value > date.today():
+            raise ValueError("La date des positions ne peut pas être dans le futur.")
+        return value
 
 
 class ForgetMappingIn(Entree):

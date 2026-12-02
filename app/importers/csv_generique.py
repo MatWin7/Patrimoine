@@ -84,10 +84,39 @@ HEADER_WORDS = {
     # Identifiant de l'actif : ISIN, ticker ou symbole. À défaut, le nom (voir guess_mapping).
     "asset": ["isin", "code isin", "ticker", "symbole", "symbol"],
     # Nom affiché (sert à reconnaître l'actif par son nom, et à pré-remplir sa création).
-    "asset_name": ["libelle", "nom", "name", "titre", "valeur", "produit", "instrument", "actif"],
+    "asset_name": [
+        "libelle",
+        "nom",
+        "name",
+        "titre",
+        "valeur",
+        "produit",
+        "instrument",
+        "actif",
+        "support",
+    ],
     "quantity": ["quantite", "qte", "qty", "quantity", "nombre", "nb", "parts", "shares"],
-    "unit_price": ["prix unitaire", "cours", "prix", "price", "cours execute"],
-    "amount": ["montant net", "montant", "amount", "total", "montant brut"],
+    "unit_price": [
+        "prix unitaire",
+        "pru",
+        "prix de revient unitaire",
+        "prix moyen",
+        "cours",
+        "prix",
+        "price",
+        "cours execute",
+    ],
+    "amount": [
+        "montant net",
+        "montant",
+        "amount",
+        "total",
+        "montant brut",
+        "prix de revient total",
+        "montant investi",
+        "valorisation",
+        "valeur actuelle",
+    ],
     "fees": ["frais", "commission", "fees", "courtage"],
     "currency": ["devise", "currency", "monnaie"],
     "note": ["note", "commentaire", "comment", "description"],
@@ -224,6 +253,8 @@ class CsvLine:
     # Montants convertibles dans la devise de l'actif au taux BCE du jour (D-085) : valeurs
     # estimées par l'app (crypto Binance), pas le prix d'une cotation précise.
     convertible: bool = False
+    # Ligne d'un relevé de positions (D-165) : refusée si le compte détient déjà l'actif.
+    snapshot: bool = False
 
 
 TRADES = ("achat", "vente", "solde_initial", "transfert_sortant")
@@ -292,3 +323,81 @@ def parse_line(number: int, row: list[str], mapping: dict[str, int | None]) -> C
         )
     except ValueError as err:
         return CsvLine(number, error=str(err))
+
+
+# Ligne d'espèces ou de total d'un relevé de positions (D-165) : pas un actif.
+_CASH = re.compile(r"^(especes|liquidites|cash|solde especes|solde)$")
+_TOTAL = re.compile(r"^(total|sous total|total general)\b")
+
+
+def parse_position(
+    number: int, row: list[str], mapping: dict[str, int | None], day: date
+) -> CsvLine:
+    """Ligne d'un relevé de positions (D-165) : « titres déjà détenus » (`solde_initial`) à la
+    date de sa colonne, sinon à `day` (date des positions, la même pour tout le fichier).
+
+    Prix : PRU, sinon montant ÷ quantité (prix de revient total, ou valeur de la ligne s'il
+    n'y a que celle-là, D-049). Quantité absente : seul le montant compte, ce qui ne vaut que
+    pour un actif à valeur saisie (fonds euros...) ; l'aperçu le vérifie avec l'actif trouvé.
+    """
+
+    def cell(field: str) -> str:
+        i = mapping.get(field)
+        return row[i] if i is not None and i < len(row) else ""
+
+    asset = cell("asset") or cell("asset_name") or None
+    plain = _plain(asset or "")
+    if _CASH.match(plain):
+        return CsvLine(number, skip="Espèces : à saisir dans le compte, pas comme une ligne")
+    if _TOTAL.match(plain):
+        return CsvLine(number, skip="Ligne de total")
+    try:
+        op_date = parse_date(cell("date")) if cell("date") else day
+        if op_date > date.today():
+            raise ValueError("Date dans le futur")
+        if asset is None:
+            raise ValueError("Actif manquant")
+        numbers = {f: parse_decimal(cell(f)) for f in ("quantity", "unit_price", "amount")}
+        quantity, unit_price, amount = (
+            abs(numbers[f]) if numbers[f] is not None else None
+            for f in ("quantity", "unit_price", "amount")
+        )
+        if quantity == 0:
+            raise ValueError("Quantité à zéro")
+        if quantity is None:
+            if not amount:
+                raise ValueError("Quantité manquante")
+            unit_price = None  # valeur saisie : des parts au dernier prix connu (préparation)
+        else:
+            if unit_price is None and amount:
+                unit_price = amount / quantity
+            if unit_price is None:
+                raise ValueError("Prix de revient manquant (PRU ou montant)")
+            amount = None
+        currency = cell("currency").upper() or None
+        if currency is not None and not re.fullmatch(r"[A-Z]{3}", currency):
+            raise ValueError(f"Devise illisible : « {cell('currency')} »")
+        return CsvLine(
+            number,
+            op_date,
+            "solde_initial",
+            asset,
+            cell("asset_name") or None,
+            quantity,
+            unit_price,
+            amount,
+            Decimal("0"),
+            currency,
+            cell("note")[:200] or None,
+            snapshot=True,
+        )
+    except ValueError as err:
+        return CsvLine(number, error=str(err))
+
+
+def looks_like_positions(mapping: dict[str, int | None]) -> bool:
+    """Fichier sans colonne « type » mais avec des quantités ou des montants : un relevé de
+    positions plutôt qu'une liste d'opérations (D-165)."""
+    return mapping.get("type") is None and (
+        mapping.get("quantity") is not None or mapping.get("amount") is not None
+    )

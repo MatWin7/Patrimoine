@@ -9,11 +9,22 @@ const IMPORT_FIELDS = {
 };
 const IMPORT_STATUS = {
   ok: "À importer", erreur: "Erreur", actif_inconnu: "Actif inconnu", sans_compte: "Sans compte",
-  deja_importee: "Déjà importée", deja_saisie: "Déjà saisie", ignoree: "Ignorée",
+  deja_importee: "Déjà importée", deja_saisie: "Déjà saisie", deja_detenue: "Déjà détenue", ignoree: "Ignorée",
+};
+// Relevé de positions (D-165) : sans type ni frais, libellés propres à un prix de revient.
+const POSITION_FIELDS = {
+  date: "Date (sinon celle des positions)", asset: "Actif (ISIN, ticker ou nom)", asset_name: "Nom de l'actif",
+  quantity: "Quantité", unit_price: "PRU", amount: "Prix de revient total ou valeur", currency: "Devise", note: "Note",
+};
+const IMPORT_HELP = {
+  operations: "Colonne de chaque information, proposée d'après les titres. Requis : date, type, actif, quantité, prix ou montant.",
+  positions: "Une ligne par titre détenu. Requis : actif, quantité, PRU ou montant.",
 };
 // `profile` : null = reconnu d'après les en-têtes, "generique" = forcé ; `accounts` : compte
 // choisi par partie du relevé ; `plans` : plans d'investissement cochés (D-071).
-const importState = { text: null, accountId: null, mapping: null, columns: [], ready: 0, profile: null, accounts: {}, splits: {}, destinationTexts: {}, outside: {}, validated: new Set(), plans: new Set(), seenPlans: new Set() };
+// `positions` : null = deviné par le serveur (pas de colonne Type), sinon choisi ; `snapshotDate` :
+// date des positions (aujourd'hui par défaut, D-165).
+const importState = { text: null, accountId: null, mapping: null, columns: [], ready: 0, profile: null, positions: null, snapshotDate: null, accounts: {}, splits: {}, destinationTexts: {}, outside: {}, validated: new Set(), plans: new Set(), seenPlans: new Set() };
 
 // UTF-8 d'abord ; sinon Windows-1252, l'encodage des CSV enregistrés par Excel en français.
 function decodeFile(buffer) {
@@ -41,6 +52,8 @@ $("form-import-start").addEventListener("submit", async (event) => {
     accountId: form.account_id.value ? Number(form.account_id.value) : null,
     mapping: null,
     profile: null,
+    positions: null,
+    snapshotDate: null,
     accounts: {},
     splits: {},
     destinationTexts: {},
@@ -75,7 +88,7 @@ $("import-paste-open").addEventListener("click", () => {
     showMessage("Crée d'abord un compte.", true);
     return;
   }
-  Object.assign(importState, { text: null, title: null, accountId: Number(form.account_id.value), mapping: null, profile: "generique", accounts: {}, splits: {}, destinationTexts: {}, outside: {}, validated: new Set(), plans: new Set(), seenPlans: new Set() });
+  Object.assign(importState, { text: null, title: null, accountId: Number(form.account_id.value), mapping: null, profile: "generique", positions: null, snapshotDate: null, accounts: {}, splits: {}, destinationTexts: {}, outside: {}, validated: new Set(), plans: new Set(), seenPlans: new Set() });
   $("import-header").checked = true;
   $("import-paste").value = "";
   $("import-paste-zone").hidden = false;
@@ -102,17 +115,24 @@ $("import-paste").addEventListener("input", () => {
 
 // Modèle à remplir dans un tableur : en-têtes reconnus d'office, une ligne d'exemple FICTIVE.
 // Séparateur « ; » et BOM UTF-8 : Excel français l'ouvre directement avec les accents.
-$("import-template").addEventListener("click", (event) => {
-  event.preventDefault();
-  const lines = [
+const IMPORT_TEMPLATES = {
+  "import-template": ["modele-operations.csv", [
     "Date;Type;ISIN ou ticker;Nom;Quantité;Prix unitaire;Montant;Frais;Note",
     "02/01/2025;Versement;;;;;1000;;exemple fictif, à remplacer",
     "03/01/2025;Achat;FR0000000001;ETF exemple;10;50,00;;1,00;exemple fictif, à remplacer",
-  ];
+  ]],
+  // Relevé de positions (D-165) : pas de type ; la date se choisit à l'import.
+  "import-template-positions": ["modele-positions.csv", [
+    "ISIN ou ticker;Nom;Quantité;PRU;Note",
+    "FR0000000001;ETF exemple;10;50,00;exemple fictif, à remplacer",
+  ]],
+};
+for (const [id, [filename, lines]] of Object.entries(IMPORT_TEMPLATES)) $(id).addEventListener("click", (event) => {
+  event.preventDefault();
   const blob = new Blob(["\uFEFF" + lines.join("\r\n") + "\r\n"], { type: "text/csv;charset=utf-8" });
   const link = document.createElement("a");
   link.href = URL.createObjectURL(blob);
-  link.download = "modele-operations.csv";
+  link.download = filename;
   link.click();
   URL.revokeObjectURL(link.href);
 });
@@ -131,6 +151,8 @@ function importBody() {
     mapping: importState.mapping,
     header: $("import-header").checked,
     remember_mapping: $("import-remember").checked,
+    positions: importState.positions,
+    snapshot_date: importState.snapshotDate || null,
     profile: importState.profile,
     accounts: importState.accounts,
     splits,
@@ -289,11 +311,16 @@ function renderImportPlans(plans) {
   }));
 }
 
+// « 3 positions » pour un relevé de positions (D-165), « 3 opérations » sinon.
+function importNoun(n) {
+  return `${importState.isPositions ? "position" : "opération"}${n > 1 ? "s" : ""}`;
+}
+
 function updateImportButton() {
   const ops = importState.ready;
   const plans = [...importState.plans].filter((k) => importState.creatablePlans?.has(k)).length;
   const parts = [];
-  if (ops) parts.push(`${ops} opération${ops > 1 ? "s" : ""}`);
+  if (ops) parts.push(`${ops} ${importNoun(ops)}`);
   if (plans) parts.push(`${plans} plan${plans > 1 ? "s" : ""}`);
   const pending = pendingOutflows();
   $("import-go").disabled = !parts.length || pending > 0;
@@ -312,7 +339,19 @@ function renderImport(data) {
   importState.creatablePlans = new Set(data.plans.filter((p) => !p.problem).map((p) => p.key));
   renderImportPlans(data.plans);
   renderOutflows(data);
-  const selects = Object.entries(IMPORT_FIELDS).map(([field, label]) => {
+  // Opérations ou positions à une date (D-165) : choix deviné par le serveur, modifiable.
+  const positions = Boolean(data.positions);
+  importState.isPositions = positions;
+  for (const b of $("import-kind").querySelectorAll("button")) {
+    const chosen = (b.dataset.kind === "positions") === positions;
+    b.classList.toggle("active", chosen);
+    b.setAttribute("aria-pressed", String(chosen));
+  }
+  $("import-snapshot").hidden = !positions;
+  $("import-snapshot-date").max = new Date().toLocaleDateString("sv"); // AAAA-MM-JJ du jour, heure locale
+  if (data.snapshot_date) $("import-snapshot-date").value = data.snapshot_date;
+  $("import-generic-help").textContent = IMPORT_HELP[positions ? "positions" : "operations"];
+  const selects = Object.entries(positions ? POSITION_FIELDS : IMPORT_FIELDS).map(([field, label]) => {
     const select = document.createElement("select");
     select.append(new Option("—", ""), ...data.columns.map((c, i) => new Option(c || `Colonne ${i + 1}`, i)));
     select.value = data.mapping[field] ?? "";
@@ -405,7 +444,7 @@ function renderImport(data) {
 
   const c = data.counts;
   importState.ready = c.ok ?? 0;
-  const parts = [`${importState.ready} opération${importState.ready > 1 ? "s" : ""} à importer`];
+  const parts = [`${importState.ready} ${importNoun(importState.ready)} à importer`];
   for (const [status, label] of Object.entries(IMPORT_STATUS)) {
     if (status !== "ok" && c[status]) parts.push(`${c[status]} ${label.toLowerCase()}${status === "ignoree" && c[status] > 1 ? "s" : ""}`);
   }
@@ -433,7 +472,7 @@ function renderImport(data) {
     const status = cell("", "status");
     const tone = r.status === "ok" ? "ok" : ["erreur", "actif_inconnu", "sans_compte"].includes(r.status) ? "ko" : "off";
     status.append(Object.assign(document.createElement("span"), { className: `pill ${tone}`, textContent: IMPORT_STATUS[r.status] ?? r.status }));
-    if (r.message && ["erreur", "deja_saisie", "sans_compte"].includes(r.status)) {
+    if (r.message && ["erreur", "deja_saisie", "deja_detenue", "sans_compte"].includes(r.status)) {
       const msg = document.createElement("span");
       msg.className = "msg";
       msg.textContent = r.message;
@@ -622,6 +661,20 @@ $("import-as-generic").addEventListener("click", (event) => {
   previewImport().catch((err) => showMessage(err.message, true));
 });
 
+$("import-kind").addEventListener("click", (event) => {
+  const button = event.target.closest("button[data-kind]");
+  if (!button) return;
+  importState.positions = button.dataset.kind === "positions";
+  importState.mapping = null; // autre lecture : nouvelle proposition de colonnes
+  previewImport().catch((err) => showMessage(err.message, true));
+});
+
+$("import-snapshot-date").addEventListener("change", (event) => {
+  if (!event.target.value) return;
+  importState.snapshotDate = event.target.value;
+  previewImport().catch((err) => showMessage(err.message, true));
+});
+
 $("import-header").addEventListener("change", () => {
   importState.mapping = null; // autres colonnes : nouvelle proposition
   previewImport().catch((err) => showMessage(err.message, true));
@@ -652,7 +705,7 @@ $("import-go").addEventListener("click", async () => {
     refreshImportMaps().catch(() => {});
     const plans = result.plans ? ` et ${result.plans} achat${result.plans > 1 ? "s" : ""} programmé${result.plans > 1 ? "s" : ""} créé${result.plans > 1 ? "s" : ""}` : "";
     const auto = result.auto_assets?.length ? ` ; ${result.auto_assets.length} actif${result.auto_assets.length > 1 ? "s" : ""} déjà revendu${result.auto_assets.length > 1 ? "s" : ""} créé${result.auto_assets.length > 1 ? "s" : ""} (dans Gérer > Actifs soldés)` : "";
-    showMessage(`${result.imported} opération${result.imported > 1 ? "s" : ""} importée${result.imported > 1 ? "s" : ""}${plans}${auto}.`);
+    showMessage(`${result.imported} ${importNoun(result.imported)} importée${result.imported > 1 ? "s" : ""}${plans}${auto}.`);
     await refresh();
     if (result.plans) await refreshRecurring();
   } catch (err) {
