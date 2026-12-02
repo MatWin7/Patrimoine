@@ -8,8 +8,8 @@
   const JSON_HEADERS = { "Content-Type": "application/json" };
 
   // Requête vers l'API des profils ; annonce le profil affiché (X-Profile-Id), comme app.js.
-  async function send(path, { method = "POST", body, raw, json = true } = {}) {
-    const headers = raw ? { "Content-Type": "application/octet-stream" } : { ...JSON_HEADERS };
+  async function send(path, { method = "POST", body, raw, json = true, extra = {} } = {}) {
+    const headers = { ...(raw ? { "Content-Type": "application/octet-stream" } : JSON_HEADERS), ...extra };
     if (window.patrimoineProfile) headers["X-Profile-Id"] = window.patrimoineProfile.id;
     let res;
     try {
@@ -26,7 +26,9 @@
     } catch {
       // réponse en texte (refus du serveur) : message générique
     }
-    throw new Error(detail);
+    const error = new Error(detail);
+    error.need = res.headers.get("X-Restore"); // restauration d'un fichier chiffré (D-168)
+    throw error;
   }
 
   const call = (path, body) => send(path, { body: body ?? {} });
@@ -648,10 +650,17 @@
 
     // Restaurer : un fichier .db exporté devient un nouveau profil (jamais par-dessus un autre).
     const restore = $("form-profile-restore");
+    // Fichier chiffré (D-168) : mot de passe ou clé de secours ; avec la clé de secours, un
+    // nouveau mot de passe. Champs montrés quand le fichier ou le serveur le demande.
+    const showSecret = (need) => {
+      restore.querySelector("[data-restore=secret]").hidden = false;
+      if (need === "new-password") restore.querySelector("[data-restore=new-password]").hidden = false;
+    };
     restore.file.addEventListener("change", () => {
       const file = restore.file.files[0];
+      if (file && /\.patrimoine$/i.test(file.name)) showSecret("secret");
       if (file && !restore.name.value) {
-        restore.name.value = file.name.replace(/\.db$/i, "").replace(/^patrimoine-/, "").replace(/-\d{4}-\d{2}-\d{2}$/, "");
+        restore.name.value = file.name.replace(/\.(db|patrimoine)$/i, "").replace(/^patrimoine-/, "").replace(/-\d{4}-\d{2}-\d{2}$/, "");
       }
     });
     restore.addEventListener("submit", async (e) => {
@@ -662,9 +671,23 @@
       button.disabled = true;
       button.setAttribute("aria-busy", "true");
       try {
-        const restored = await send(`/api/profiles/restore?name=${encodeURIComponent(restore.name.value)}`, { raw: await file.arrayBuffer() });
+        const extra = {};
+        if (restore.secret.value) extra["X-Restore-Secret"] = encodeURIComponent(restore.secret.value);
+        if (restore.new_password.value) extra["X-Restore-New-Password"] = encodeURIComponent(restore.new_password.value);
+        const restored = await send(`/api/profiles/restore?name=${encodeURIComponent(restore.name.value)}`, { raw: await file.arrayBuffer(), extra });
+        if (restored.recovery_key) {
+          // Copie rechiffrée (D-168) : nouvelle clé de secours, montrée une seule fois, jamais
+          // gardée par la page ; le rechargement attend que la personne l'ait notée.
+          const box = $("profile-restore-key");
+          box.querySelector("code").textContent = restored.recovery_key;
+          box.hidden = false;
+          restore.hidden = true;
+          box.querySelector("button").addEventListener("click", () => reloadWith(`Profil ${restored.name} restauré.`), { once: true });
+          return;
+        }
         reloadWith(`Profil ${restored.name} restauré.`);
       } catch (err) {
+        if (err.need) showSecret(err.need);
         showError($("profile-restore-error"), err.message);
       } finally {
         button.disabled = false;

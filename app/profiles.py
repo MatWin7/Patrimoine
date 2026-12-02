@@ -202,13 +202,17 @@ def create(
     pid: str | None = None,
     demo: bool = False,
     adopt_empty: bool = False,
+    encryption: dict | None = None,
 ) -> Profile:
     """Ajoute un profil et crée sa base vide, ou y range `source` (base restaurée, déjà
     vérifiée par `check_restored`). Le premier ajout enregistre d'abord la base actuelle
     (data/patrimoine.db) comme profil « Principal », renommable ensuite.
 
     `adopt_empty` (tutoriel de premier lancement) : si cette base est encore vide, elle devient
-    directement le profil demandé, sans « Principal » inutile à côté."""
+    directement le profil demandé, sans « Principal » inutile à côté.
+
+    `encryption` : enveloppes d'une base chiffrée restaurée (D-168), écrites dans la liste en
+    même temps que le profil : jamais une base chiffrée sans sa clé."""
     name = _clean_name(name)
     with _lock:
         profiles = load()
@@ -246,6 +250,7 @@ def create(
             _today(),
             _hash(code) if code else None,
             demo=demo,
+            encryption=encryption,
         )
         path = db_file(profile)
         if path.exists():  # reste d'un profil effacé à la main : ne jamais le reprendre
@@ -332,22 +337,31 @@ def _known_tables() -> set[str]:
     return {m.lower() for f in sources for m in pattern.findall(f.read_text(encoding="utf-8"))}
 
 
-def check_restored(path: Path) -> int:
+def check_restored(path: Path, key: bytes | None = None) -> int:
     """Vérifie qu'un fichier reçu est bien une base de l'app avant de l'accepter, puis la met
     à jour si elle est plus ancienne. Un fichier .db peut contenir du code SQL qui s'exécute
     tout seul (déclencheurs, vues) : il est refusé, comme toute table inconnue. Renvoie la
-    version du schéma d'origine."""
-    with path.open("rb") as f:
-        if f.read(16) != SQLITE_HEADER:
-            raise ProfileError("Ce fichier n'est pas une base de l'app (.db).")
-    conn = sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True)
+    version du schéma d'origine.
+
+    `key` : clé de données d'une base chiffrée (D-168), relue alors avec SQLCipher, signature
+    de chaque page comprise."""
+    if key is None:
+        with path.open("rb") as f:
+            if f.read(16) != SQLITE_HEADER:
+                raise ProfileError("Ce fichier n'est pas une base de l'app (.db).")
+    try:
+        conn = db.connect(path, readonly=True, key=key.hex() if key else None)
+    except db.DatabaseError as err:
+        raise ProfileError("Ce fichier n'est pas une base de l'app (.db).") from err
     try:
         conn.execute("PRAGMA trusted_schema = OFF")
         if conn.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
             raise ProfileError("Ce fichier est abîmé : la restauration est refusée.")
+        if key is not None and conn.execute("PRAGMA cipher_integrity_check").fetchall():
+            raise ProfileError("Ce fichier est abîmé : la restauration est refusée.")
         rows = conn.execute("SELECT type, name FROM sqlite_master").fetchall()
         version = conn.execute("PRAGMA user_version").fetchone()[0]
-    except sqlite3.DatabaseError as err:
+    except db.DatabaseError as err:
         raise ProfileError("Ce fichier n'est pas une base de l'app (.db).") from err
     finally:
         conn.close()
@@ -363,43 +377,219 @@ def check_restored(path: Path) -> int:
             "Mets l'app à jour d'abord."
         )
     if version < db.SCHEMA_VERSION:
-        db.migrate(path)
+        if key is not None:
+            db.remember_key(path, key)  # le temps de la mise à jour : db.migrate ouvre seul
+        try:
+            db.migrate(path)
+        finally:
+            if key is not None:
+                db.forget_key(path)
     return version
 
 
-def restore(name: str, data: bytes) -> Profile:
-    """Nouveau profil à partir d'une base exportée : jamais par-dessus un profil existant."""
+# Profil chiffré exporté (D-168) : la base seule ne suffirait pas, sa clé est enveloppée dans
+# profils.json. Le fichier exporté porte donc ses deux enveloppes, devant la base chiffrée :
+# EXPORT_MAGIC, longueur de l'en-tête (4 octets), en-tête JSON, puis la base telle quelle. Rien
+# n'y est en clair : sans le mot de passe ou la clé de secours, les enveloppes ne disent rien.
+EXPORT_MAGIC = b"Patrimoine profil chiffre v1\n"
+EXPORT_SUFFIX = ".patrimoine"
+EXPORT_HEADER_MAX = 16 * 1024
+RESTORE_SLOT = ":restauration"  # compteur d'essais ratés des restaurations (jamais un id)
+RESTORE_CANDIDATES_MAX = 12  # enveloppes essayées pour une copie sans les siennes (~0,4 s chacune)
+
+
+class SecretRequired(ProfileError):
+    """Fichier chiffré : il faut le mot de passe, ou la clé de secours et un nouveau mot de
+    passe (`need` : "secret" ou "new-password"), pour le restaurer."""
+
+    def __init__(self, message: str, need: str):
+        super().__init__(message)
+        self.need = need
+
+
+def pack_export(encryption: dict, base: bytes) -> bytes:
+    header = json.dumps({"format": 1, "encryption": encryption}, separators=(",", ":"))
+    raw = header.encode("utf-8")
+    return EXPORT_MAGIC + len(raw).to_bytes(4, "big") + raw + base
+
+
+def unpack_export(data: bytes) -> tuple[dict | None, bytes]:
+    """(enveloppes, base) d'un export chiffré ; (None, data) pour tout autre fichier."""
+    if not data.startswith(EXPORT_MAGIC):
+        return None, data
+    start = len(EXPORT_MAGIC) + 4
+    size = int.from_bytes(data[len(EXPORT_MAGIC) : start], "big")
+    if size > EXPORT_HEADER_MAX or len(data) < start + size:
+        raise ProfileError("Ce fichier chiffré est incomplet ou abîmé.")
+    try:
+        header = json.loads(data[start : start + size].decode("utf-8"))
+        encryption = header["encryption"]
+        if header.get("format") != 1 or not isinstance(encryption, dict):
+            raise ValueError
+        for part in ("password", "recovery"):
+            if clean_envelope(encryption.get(part)) is None:
+                raise ValueError
+    except (ValueError, KeyError, TypeError, UnicodeDecodeError) as err:
+        raise ProfileError("Ce fichier chiffré est incomplet ou abîmé.") from err
+    return encryption, data[start + size :]
+
+
+def _known_encryptions() -> list[dict]:
+    """Enveloppes connues sur cet ordinateur, pour restaurer une copie chiffrée qui n'a pas les
+    siennes (sauvegarde d'un profil, D-168) : liste des profils, puis ses copies quotidiennes
+    (sauvegardes/profils-auto-*.json), qui gardent celles d'avant une nouvelle clé de secours.
+    Sans doublon, les plus récentes d'abord."""
+    from app import backup  # import ici : backup importe ce module
+
+    sources = [registry_path()]
+    folder = backup.backup_dir()
+    if folder.is_dir():
+        sources += sorted(folder.glob(f"{backup.REGISTRY_STEM}-{backup.AUTO}-*.json"), reverse=True)
+    found: list[dict] = []
+    for source in sources:
+        try:
+            items = json.loads(source.read_text(encoding="utf-8")).get("profiles", [])
+        except (OSError, ValueError, AttributeError):
+            continue
+        for item in items if isinstance(items, list) else []:
+            enc = item.get("encryption") if isinstance(item, dict) else None
+            if isinstance(enc, dict) and enc not in found:
+                found.append(enc)
+    return found[:RESTORE_CANDIDATES_MAX]
+
+
+def _opens(path: Path, key: bytes) -> bool:
+    try:
+        with closing(db.connect(path, readonly=True, key=key.hex())) as conn:
+            conn.execute("SELECT count(*) FROM sqlite_master").fetchone()
+        return True
+    except db.DatabaseError:
+        return False
+
+
+def _restore_key(
+    path: Path, candidates: list[dict], secret: str, new_password: str
+) -> tuple[bytes, dict, str]:
+    """Clé de données d'une copie chiffrée, enveloppes qui l'ont ouverte, et mot de passe du
+    profil restauré : celui tapé, ou, avec la clé de secours (mot de passe oublié), le nouveau.
+    Un texte est toujours essayé comme mot de passe, même s'il a la forme d'une clé de secours.
+    Essais ratés comptés comme pour ouvrir un profil : cinq de suite ferment la restauration une
+    minute."""
+    if not db.cipher_available():
+        raise ProfileError("Le module de chiffrement (SQLCipher) ne se charge pas ici.")
+    if not secret:
+        raise SecretRequired(
+            "Fichier chiffré : tape le mot de passe du profil exporté, ou sa clé de secours.",
+            "secret",
+        )
+    _attempt(RESTORE_SLOT)
+    for encryption in candidates:
+        key = _unwrap(encryption.get("password"), _secret(secret))
+        if key is not None and _opens(path, key):
+            _succeeded(RESTORE_SLOT)
+            return key, encryption, secret
+    if (recovery := _recovery_secret(secret)) is not None:
+        for encryption in candidates:
+            key = _unwrap(encryption.get("recovery"), recovery)
+            if key is not None and _opens(path, key):
+                _succeeded(RESTORE_SLOT)
+                if not new_password:
+                    raise SecretRequired(
+                        "Avec la clé de secours, choisis aussi un nouveau mot de passe.",
+                        "new-password",
+                    )
+                _check_password(new_password)
+                return key, encryption, new_password
+    raise ProfileError("Mot de passe ou clé de secours incorrect pour ce fichier.")
+
+
+def restore(
+    name: str, data: bytes, secret: str = "", new_password: str = ""
+) -> tuple[Profile, str | None]:
+    """Nouveau profil à partir d'une base exportée : jamais par-dessus un profil existant.
+    Renvoie (profil, nouvelle clé de secours ou None).
+
+    Base en clair : comme avant (D-098). Export chiffré (D-168) : ses enveloppes et le mot de
+    passe, ou la clé de secours et un nouveau mot de passe. Copie chiffrée sans enveloppes
+    (sauvegarde d'un profil chiffré) : les enveloppes connues sur cet ordinateur sont essayées.
+    Le profil restauré reste chiffré. Si les enveloppes qui l'ouvrent ne sont plus celles d'un
+    profil (clé de secours refaite depuis, peut-être parce qu'elle avait fuité), la copie est
+    rechiffrée avec une nouvelle clé de données et une nouvelle clé de secours, rendue ici."""
     if len(data) > RESTORE_MAX_BYTES:
         raise ProfileError("Fichier trop gros pour une base de l'app.")
+    encryption, base = unpack_export(data)
     DATA_DIR.mkdir(parents=True, exist_ok=True)
-    tmp = DATA_DIR / f".restauration-{secrets.token_hex(8)}.db"
+    token = secrets.token_hex(8)
+    tmp = DATA_DIR / f".restauration-{token}.db"
+    fresh = DATA_DIR / f".restauration-{token}-cle.db"
     try:
-        tmp.write_bytes(data)
+        tmp.write_bytes(base)
         tmp.chmod(0o600)
-        check_restored(tmp)
-        return create(name, source=tmp)
+        if encryption is None and not db.is_encrypted(tmp):
+            check_restored(tmp)
+            return create(name, source=tmp), None
+        candidates = [encryption] if encryption is not None else _known_encryptions()
+        if not candidates:
+            raise ProfileError(
+                "Ce fichier n'est pas une base de l'app, ou une copie chiffrée dont la clé "
+                "n'est pas sur cet ordinateur : restaure plutôt un profil exporté par l'app."
+            )
+        key, found, password = _restore_key(tmp, candidates, secret, new_password)
+        check_restored(tmp, key=key)
+        current = [p.encryption for p in load() if p.encryption]
+        if encryption is None and found not in current:
+            data_key = secrets.token_bytes(DATA_KEY_BYTES)
+            recovery = secrets.token_bytes(RECOVERY_BYTES)
+            db.convert(tmp, fresh, source_key=key.hex(), target_key=data_key.hex())
+            fresh.chmod(0o600)
+            envelopes = _envelopes(data_key, password, recovery)
+            return create(name, source=fresh, encryption=envelopes), format_recovery_key(recovery)
+        envelopes = {
+            "version": ENCRYPTION_VERSION,
+            "cipher": f"sqlcipher{db.CIPHER_COMPATIBILITY}",
+            "password": _wrap(key, _secret(password), PASSWORD_SCRYPT)
+            if password != secret
+            else clean_envelope(found["password"]),
+            "recovery": clean_envelope(found.get("recovery")),
+        }
+        if envelopes["recovery"] is None:
+            raise ProfileError("Ce fichier chiffré est incomplet ou abîmé.")
+        return create(name, source=tmp, encryption=envelopes), None
+    except (ValueError, OSError, *db.Error) as err:
+        if isinstance(err, ProfileError):
+            raise
+        raise ProfileError(f"Restauration impossible : {type(err).__name__}.") from err
     finally:
         tmp.unlink(missing_ok=True)
+        fresh.unlink(missing_ok=True)
 
 
-def export(profile_id: str) -> bytes:
-    """Copie cohérente de la base d'un profil (API de sauvegarde de SQLite), en mémoire."""
+def export(profile_id: str) -> tuple[bytes, bool]:
+    """Copie cohérente de la base d'un profil (API de sauvegarde de SQLite), en mémoire.
+    Renvoie (contenu, chiffré). Profil chiffré (D-166, D-168) : la copie l'est avec la même clé
+    et porte ses deux enveloppes ; elle ne sort jamais en clair."""
     profile = get(profile_id)
     if profile is None:
         raise ProfileError("Profil inconnu.")
+    key = db.key_for(db_file(profile))
+    if profile.encrypted and key is None:
+        raise ProfileError("Profil chiffré verrouillé : ouvre-le avant d'exporter.")
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     tmp = DATA_DIR / f".export-{secrets.token_hex(8)}.db"
-    # Profil chiffré (D-166) : la copie l'est avec la même clé, elle ne sort jamais en clair.
-    key = db.key_for(db_file(profile))
     src, dst = db.connect(db_file(profile), key=key), db.connect(tmp, key=key)
     try:
         src.backup(dst)
         dst.close()
-        return tmp.read_bytes()
+        data = tmp.read_bytes()
     finally:
         dst.close()
         src.close()
         tmp.unlink(missing_ok=True)
+    if key is None:
+        return data, False
+    if (now := get(profile_id)) is None or now.encryption != profile.encryption:
+        raise ProfileError("Le profil a changé pendant l'export : recommence.")  # autre onglet
+    return pack_export(profile.encryption, data), True
 
 
 def delete(profile_id: str, confirm: str, code: str = "") -> Path:
@@ -564,17 +754,7 @@ def _verify_code(
     ouvre son enveloppe ; la clé de données ainsi retrouvée est renvoyée. Sinon None."""
     if not profile.has_code:
         return None
-    now = _now()
-    with _lock:
-        fails = _failures.setdefault(profile.id, _Failures())
-        if fails.until and now < fails.until:
-            seconds = int((fails.until - now).total_seconds()) + 1
-            raise LockedOut(f"Trop d'essais. Réessaie dans {seconds} secondes.")
-        # L'essai est compté avant la comparaison, qui est lente exprès (scrypt) : des essais
-        # lancés en même temps passaient tous avant que le premier échec soit compté.
-        fails.count += 1
-        if fails.count >= MAX_FAILURES:
-            fails.count, fails.until = 0, now + LOCKOUT
+    _attempt(profile.id)
     key = None
     if profile.encrypted:
         envelope = profile.encryption["recovery" if recovery else "password"]
@@ -584,10 +764,39 @@ def _verify_code(
     else:
         ok = _matches(profile, code)
     if ok:
-        with _lock:
-            _failures.pop(profile.id, None)  # bon code : compteur et délai effacés
+        _succeeded(profile.id)
         return key
     raise ProfileError(message)
+
+
+def check_code(profile_id: str, code: str) -> None:
+    """Code ou mot de passe redemandé avant une action sur tout l'ordinateur (ménage des
+    copies, D-168) ; essais ratés comptés comme pour ouvrir le profil. Sans code : rien."""
+    profile = get(profile_id)
+    if profile is None:
+        raise ProfileError("Profil inconnu.")
+    _verify_code(profile, code, "Code ou mot de passe incorrect.")
+
+
+def _attempt(slot: str) -> None:
+    """Compte un essai de code ou de mot de passe (`slot` : id du profil, ou RESTORE_SLOT) :
+    cinq de suite sans succès ferment la porte une minute. L'essai est compté avant la
+    comparaison, qui est lente exprès (scrypt) : des essais lancés en même temps passaient tous
+    avant que le premier échec soit compté."""
+    now = _now()
+    with _lock:
+        fails = _failures.setdefault(slot, _Failures())
+        if fails.until and now < fails.until:
+            seconds = int((fails.until - now).total_seconds()) + 1
+            raise LockedOut(f"Trop d'essais. Réessaie dans {seconds} secondes.")
+        fails.count += 1
+        if fails.count >= MAX_FAILURES:
+            fails.count, fails.until = 0, now + LOCKOUT
+
+
+def _succeeded(slot: str) -> None:
+    with _lock:
+        _failures.pop(slot, None)  # bon code : compteur et délai effacés
 
 
 def idle_limit() -> timedelta:
@@ -748,13 +957,14 @@ def _wrap(data_key: bytes, secret: bytes, params: dict) -> dict:
     return {"kdf": "scrypt", **params, "salt": salt.hex(), "key": wrapped.hex(), "tag": tag.hex()}
 
 
-def _unwrap(envelope: dict, secret: bytes) -> bytes | None:
-    """Clé de données si `secret` ouvre l'enveloppe, sinon None. Réglages bornés : un fichier
-    modifié à la main ne fait pas tourner scrypt avec un coût démesuré."""
+def clean_envelope(envelope) -> dict | None:
+    """Enveloppe réduite à ses seuls champs, réglages bornés ; None si elle est mal formée.
+    Un fichier modifié à la main ne fait pas tourner scrypt avec un coût démesuré, et un
+    fichier restauré n'ajoute rien d'autre à la liste des profils (D-168)."""
     try:
         params = {k: int(envelope[k]) for k in ("n", "r", "p")}
         salt, wrapped, tag = (bytes.fromhex(envelope[k]) for k in ("salt", "key", "tag"))
-    except (KeyError, TypeError, ValueError):
+    except (KeyError, TypeError, ValueError, AttributeError):
         return None
     if (
         envelope.get("kdf") != "scrypt"
@@ -763,8 +973,20 @@ def _unwrap(envelope: dict, secret: bytes) -> bytes | None:
         or params["p"] != 1
         or 128 * params["r"] * params["n"] > SCRYPT_MAXMEM // 2  # mémoire demandée par scrypt
         or len(wrapped) != DATA_KEY_BYTES
+        or len(salt) != 16
+        or len(tag) != 32
     ):
         return None
+    return {"kdf": "scrypt", **params, "salt": salt.hex(), "key": wrapped.hex(), "tag": tag.hex()}
+
+
+def _unwrap(envelope: dict, secret: bytes) -> bytes | None:
+    """Clé de données si `secret` ouvre l'enveloppe, sinon None. Réglages bornés : un fichier
+    modifié à la main ne fait pas tourner scrypt avec un coût démesuré."""
+    if (clean := clean_envelope(envelope)) is None:
+        return None
+    params = {k: clean[k] for k in ("n", "r", "p")}
+    salt, wrapped, tag = (bytes.fromhex(clean[k]) for k in ("salt", "key", "tag"))
     try:
         mask, mac_key = _stream(secret, salt, params)
     except (ValueError, MemoryError):
@@ -851,8 +1073,10 @@ def _replace_base(profile: Profile, convert, *, key_after: bytes | None, **chang
     écriture arrivée pendant la copie (date ou taille du fichier changée) annule tout."""
     path = db_file(profile)
     token = secrets.token_hex(8)
-    tmp = path.with_name(f".conversion-{token}.db")
-    aside = path.with_name(f".avant-conversion-{token}.db")
+    # Id du profil dans le nom (D-168) : le ménage ne propose une version mise de côté qu'à son
+    # profil, une fois sa base en service prouvée bonne.
+    tmp = path.with_name(f".conversion-{profile.id}-{token}.db")
+    aside = path.with_name(f".avant-conversion-{profile.id}-{token}.db")
     release_connections()
     before = path.stat()
     try:

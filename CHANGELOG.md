@@ -132,6 +132,14 @@ la page de la release sur GitHub.
   au moins) et par une clé de secours ; la clé n'est en mémoire que profil ouvert ; mise à jour
   d'une base chiffrée au déverrouillage ; ses sauvegardes et son export restent chiffrés. Pas
   encore d'écran : il viendra avec la carte Profils (D-166).
+- Copies d'un profil chiffré : l'export (`.patrimoine`) garde la base chiffrée et ses deux
+  enveloppes, et se restaure avec le mot de passe, ou la clé de secours et un nouveau mot de
+  passe ; une sauvegarde chiffrée se restaure avec le mot de passe ; le changement de dossier des
+  données recopie un profil chiffré tel quel ; le diagnostic compte les profils chiffrés sans les
+  ouvrir. Ménage proposé, jamais fait seul : copies en clair d'un profil chiffré (à rechiffrer
+  ou supprimer), copies d'une ancienne clé, profils supprimés en clair dans la corbeille,
+  versions mises de côté, ancien dossier `data/` ; rappel Time Machine sur Mac. Écran du ménage
+  avec la carte Sécurité (D-168).
 - L'app refuse toute requête vers une adresse qui n'est pas déclarée dans la liste « Ce qui sort
   de cet ordinateur », ou qui n'est pas en https (D-131).
 - Code d'un profil : cinq essais ratés ferment le profil une minute, aussi pour le supprimer ou

@@ -23,7 +23,6 @@ import os
 import platform
 import re
 import shutil
-import sqlite3
 import sys
 import threading
 import traceback
@@ -34,7 +33,7 @@ from datetime import datetime
 from importlib import metadata
 from pathlib import Path
 
-from app import backup, config, db, outbound, profiles, settings, updates
+from app import backup, config, db, menage, outbound, profiles, settings, updates
 from app.version import __version__
 
 APP_ROOT = Path(__file__).resolve().parent  # dossier app/ : seules ses lignes sont citées
@@ -202,12 +201,16 @@ def data_line() -> str:
 
 
 def _read_version(path: Path) -> str:
+    """Version du schéma ; « chiffrée » pour la base d'un profil chiffré verrouillé (D-168) :
+    elle ne s'ouvre pas sans sa clé, et le diagnostic ne la demande jamais."""
     if not path.is_file():
         return "absente"
+    if db.is_encrypted(path) and db.key_for(path) is None:
+        return "chiffrée"
     try:
-        with closing(sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)) as conn:
+        with closing(db.connect(path, readonly=True)) as conn:
             return f"v{db.schema_version(conn)}"
-    except sqlite3.Error:
+    except (*db.Error, db.CipherUnavailable):
         return "illisible"
 
 
@@ -228,6 +231,23 @@ def bases_line(unready: int = 0) -> str:
     return line
 
 
+def encryption_line() -> str | None:
+    """Profils chiffrés (D-166), module SQLCipher chargé ou non, et nombre de copies en clair
+    ou d'une ancienne clé que le ménage propose de ranger (D-168). Aucun nom, aucun chemin.
+    None sans profils."""
+    if os.environ.get("PATRIMOINE_DB") or not profiles.enabled():
+        return None
+    items = profiles.load()
+    count = sum(p.encrypted for p in items)
+    module = "module chargé" if db.cipher_available() else "module NON chargé"
+    line = f"{count} profil(s) chiffré(s) sur {len(items)}, {module}"
+    try:
+        left = len(menage.inventory(None))
+    except (OSError, ValueError, RuntimeError):
+        return line + " ; copies à ranger : inconnu"
+    return line + f" ; copies à ranger : {left}"
+
+
 def _counted(values: list[str]) -> list[tuple[str, int]]:
     seen: dict[str, int] = {}
     for value in values:
@@ -239,8 +259,10 @@ def open_base_line(path: Path | None) -> str | None:
     """Taille de la base ouverte, par tranches. None : aucun profil ouvert."""
     if path is None or not path.is_file():
         return None
+    if db.is_encrypted(path) and db.key_for(path) is None:
+        return "chiffré, verrouillé"
     try:
-        with closing(sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)) as conn:
+        with closing(db.connect(path, readonly=True)) as conn:
             sizes = [
                 (label, conn.execute(f"SELECT count(*) FROM {table}").fetchone()[0])
                 for table, label in (
@@ -249,7 +271,7 @@ def open_base_line(path: Path | None) -> str | None:
                     ("operation", "opérations"),
                 )
             ]
-    except sqlite3.Error as err:
+    except (*db.Error, db.CipherUnavailable) as err:
         return f"illisible ({type(err).__name__})"
     return ", ".join(f"{label} {size_range(n)}" for label, n in sizes)
 
@@ -351,6 +373,8 @@ def report(open_db: Path | None = None, *, running: bool = True, unready: int = 
         f"Données : {data_line()}",
         f"Bases : {bases_line(unready)}",
     ]
+    if (encryption := encryption_line()) is not None:
+        lines.append(f"Chiffrement : {encryption}")
     if (size := open_base_line(open_db)) is not None:
         lines.append(f"Profil ouvert : {size}")
     lines += [
