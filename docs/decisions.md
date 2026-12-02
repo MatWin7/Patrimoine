@@ -1420,3 +1420,21 @@ Base existante : mise à jour au prochain lancement, copie `avant-migration` d'a
 - Sous Linux et macOS, seul le dossier des données par défaut est en 0700 (D-119) ; un dossier choisi garde ses droits, et les bases qu'il contient aussi. Sous Linux multi-comptes, un tel dossier lisible par les autres rend le jeton inutile : à mettre dans le guide de la PR 4.
 - Copie hors de WSL sur `/mnt/c` : les droits 0600 n'y ont pas d'effet (système de fichiers Windows).
 - Pas vérifié dans le conteneur : WebView2 et WebKit réels (vérifiés par la CI Windows et macOS), boîtes de notification, droits sous Windows.
+
+## D-169 · 2026-12-02 · Chiffrement des profils, PR 4 sur 4 : l'interface
+
+**Problème.** D-166 à D-168 chiffrent les profils et rangent leurs copies, mais tout passait par l'API ou le terminal : aucun écran pour chiffrer, noter la clé de secours, changer le mot de passe ou ranger les anciennes copies, et rien ne parlait du chiffrement du disque, que seul il couvre les restes (fichiers supprimés, mémoire d'échange).
+
+**Choix.**
+- **Création** : « Chiffrer ce profil » coché par défaut (carte Profils et tutoriel de premier lancement), mot de passe retapé (12 caractères au moins, une phrase de passe convient). Décoché : profil en clair, code facultatif comme avant.
+- **Clé de secours** : une seule fenêtre (`dlg-recovery`, `showRecoveryKey` de `web/profiles.js`) pour la création, le chiffrement d'un profil existant, « Clé de secours » et la restauration rechiffrée (elle remplace la zone intégrée de D-168). Échap est sans effet ; elle ne se ferme qu'après avoir retapé un groupe de la clé tiré au hasard (preuve qu'on l'a regardée, pas qu'on l'a gardée en lieu sûr). Imprimer = `window.print()` avec une feuille d'impression qui ne montre que la fenêtre. Pas de bouton « copier » ni d'enregistrement en fichier : le presse-papiers et le disque de l'ordinateur sont les endroits à éviter. La page ne garde pas la clé et l'efface à la fermeture.
+- **Écran d'accueil et menu du profil** : un profil chiffré demande un « Mot de passe » (pas un « Code »), cadenas « Chiffré », et « Mot de passe oublié ? » ouvre clé de secours et nouveau mot de passe (`POST …/open` avec `recovery_key`).
+- **Carte Sécurité** (`web/app/securite.js`, Réglages) : état du profil ouvert et ses actions (chiffrer, mot de passe, clé de secours avec le texte de D-166 sur ce qu'elle révoque et ce qu'elle ne révoque pas, ne plus chiffrer avec confirmation) ; état du disque ; ménage des copies de D-168 en tableau triable avec cases, « Rechiffrer » et « Supprimer » (chacun seulement si toutes les copies choisies le permettent), confirmation à l'écran avant tout, code redemandé pour la corbeille et l'ancien dossier, rappel Time Machine sur Mac. Chargée à l'ouverture de la page Réglages. Masquée pour le profil Démo.
+- **Disque** (`app/disque.py`, `GET /api/security`) : sur Mac, `/usr/bin/fdesetup status` (sans droits particuliers) dit si FileVault est actif ; ailleurs « non lu ». Sous Windows, BitLocker et le Chiffrement de l'appareil ne se lisent qu'avec des droits d'administrateur : l'app ne les demande pas et ne devine pas. Aucune sortie réseau, aucun chemin ni nom dans la réponse.
+- Guide pour chiffrer le disque : texte repliable de la carte Sécurité et section « Chiffrement » du README.
+
+**Écarté.** Lire l'état de BitLocker (droits d'administrateur, ou une ligne de registre peu fiable). Un bouton « copier la clé » (presse-papiers lisible par tout programme). Retaper la clé entière (friction sans gain sur un groupe tiré au hasard).
+
+**Limites connues.** Si SQLCipher ne se charge pas (Smart App Control), la case « Chiffrer » échoue avec le message du serveur : décocher pour continuer ; la page ne sait pas l'annoncer d'avance. Si le chiffrement échoue après la création, le profil existe avec ce mot de passe comme code (message du serveur) mais la liste n'est pas rechargée.
+
+**Non vérifié.** Essais sous Linux (Chromium d'essai : clair, sombre, 390 px). Non essayé sous Windows et macOS : fenêtres WebView2 et WebKit (impression de la clé, `window.print()` peut ne rien faire dans la fenêtre pywebview), lecture de FileVault, libellés exacts des menus du guide pour le disque (Windows 10/11 Famille ou Pro, macOS récent).

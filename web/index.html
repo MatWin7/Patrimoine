@@ -24,6 +24,7 @@
   <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/> <circle cx="12" cy="12" r="3"/></symbol>
   <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/> <path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/> <path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/> <path d="m2 2 20 20"/></symbol>
   <symbol id="i-lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+  <symbol id="i-printer" viewBox="0 0 24 24"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/></symbol>
   <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 5h16"/> <path d="M4 12h16"/> <path d="M4 19h16"/></symbol>
 </svg>
 <!-- Page de démarrage (D-098, D-133) : seule affichée tant qu'aucun profil n'est ouvert. Un mot
@@ -40,13 +41,28 @@
       <p id="picker-locked" class="picker-locked" role="status" hidden></p>
       <div id="picker-list" class="picker-list"></div>
       <form id="picker-code" class="picker-code" hidden>
-        <label><span>Code de <span id="picker-name"></span></span>
-          <input name="code" type="password" autocomplete="current-password" required minlength="4" maxlength="64">
+        <label><span><span id="picker-secret">Code</span> de <span id="picker-name"></span></span>
+          <input name="code" type="password" autocomplete="current-password" required maxlength="64">
         </label>
         <p id="picker-error" class="ko small" role="alert" hidden></p>
+        <button type="button" id="picker-forgot" class="link-plain small" hidden>Mot de passe oublié ?</button>
         <div class="picker-actions">
           <button type="button" id="picker-back">Retour</button>
           <button type="submit" class="primary">Ouvrir</button>
+        </div>
+      </form>
+      <form id="picker-recover" class="picker-code" hidden>
+        <p class="small">Clé de secours de <span id="picker-recover-name"></span> : elle rouvre le profil et te laisse choisir un nouveau mot de passe.</p>
+        <label>Clé de secours
+          <input name="key" autocomplete="off" required maxlength="64" spellcheck="false" placeholder="XXXX-XXXX-…">
+        </label>
+        <label>Nouveau mot de passe (12 caractères au moins)
+          <input name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="64">
+        </label>
+        <p id="picker-recover-error" class="ko small" role="alert" hidden></p>
+        <div class="picker-actions">
+          <button type="button" id="picker-recover-back">Retour</button>
+          <button type="submit" class="primary">Rouvrir</button>
         </div>
       </form>
       <p class="picker-foot"><button type="button" class="link-plain small" data-diagnostic-open>Signaler un problème</button></p>
@@ -113,13 +129,28 @@
     <h3 id="profile-others-title" class="profile-others-title" hidden>Changer de compte</h3>
     <div id="profile-others" class="profile-others" hidden></div>
     <form id="form-profile-open" class="profile-open" hidden>
-      <label><span>Code de <span id="profile-open-name"></span></span>
+      <label><span><span id="profile-open-secret">Code</span> de <span id="profile-open-name"></span></span>
         <input name="code" type="password" autocomplete="current-password" maxlength="64" required>
       </label>
       <p id="profile-open-error" class="ko small" role="alert" hidden></p>
+      <button type="button" id="profile-open-forgot" class="link-plain small" hidden>Mot de passe oublié ?</button>
       <div class="picker-actions">
         <button type="button" id="profile-open-cancel" class="secondary">Annuler</button>
         <button type="submit" class="primary">Ouvrir</button>
+      </div>
+    </form>
+    <form id="form-profile-recover" class="profile-open" hidden>
+      <p class="small">Clé de secours de <span id="profile-recover-name"></span> : elle rouvre le profil et te laisse choisir un nouveau mot de passe.</p>
+      <label>Clé de secours
+        <input name="key" autocomplete="off" required maxlength="64" spellcheck="false" placeholder="XXXX-XXXX-…">
+      </label>
+      <label>Nouveau mot de passe (12 caractères au moins)
+        <input name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="64">
+      </label>
+      <p id="profile-recover-error" class="ko small" role="alert" hidden></p>
+      <div class="picker-actions">
+        <button type="button" id="profile-recover-cancel" class="secondary">Annuler</button>
+        <button type="submit" class="primary">Rouvrir</button>
       </div>
     </form>
     <div class="profile-lock-row">
@@ -884,7 +915,14 @@
         <label>Nouveau profil
           <input name="name" required maxlength="40" placeholder="Prénom" autocomplete="off">
         </label>
+        <label data-encrypt-field>Mot de passe
+          <input name="password" type="password" required minlength="12" maxlength="64" autocomplete="new-password" placeholder="12 caractères au moins">
+        </label>
+        <label data-encrypt-field>Confirmer
+          <input name="confirm" type="password" required minlength="12" maxlength="64" autocomplete="new-password">
+        </label>
         <button type="submit">Ajouter</button>
+        <label class="check profile-new-encrypt"><input name="encrypt" type="checkbox" checked> Chiffrer ce profil <button type="button" class="tip" data-tip="La base du profil est chiffrée (AES-256) : sans le mot de passe, le fichier ne se lit pas, même copié ailleurs. Une clé de secours à noter est donnée à la création : sans mot de passe ni clé, les données sont perdues, personne ne peut les récupérer. Décoché : le profil reste en clair, avec un code facultatif seulement contre les regards curieux." aria-label="Plus d'infos">?</button></label>
       </form>
       <p id="profile-new-error" class="ko small" role="alert" hidden></p>
       <button type="button" id="profile-demo-add" class="link edit">+ Profil Démo, avec des données fictives</button>
@@ -905,13 +943,51 @@
           </label>
           <button type="submit">Restaurer</button>
         </form>
-        <p class="muted small">Il devient un nouveau profil, sans rien remplacer. <button type="button" class="tip" data-tip="Le fichier vient de « Exporter » sur un autre ordinateur ou une ancienne copie. L'app vérifie qu'il s'agit bien d'une de ses bases avant de l'accepter, puis la met à jour si elle est ancienne." aria-label="Plus d'infos">?</button></p>
-        <div id="profile-restore-key" hidden>
-          <p class="small">Profil restauré avec une nouvelle clé de secours : note-la, elle ne sera plus montrée. L'ancienne n'ouvre pas ce profil.</p>
-          <p><code></code></p>
-          <button type="button">J'ai noté la clé</button>
-        </div>
+        <p class="muted small">Il devient un nouveau profil, sans rien remplacer. <button type="button" class="tip" data-tip="Le fichier vient de « Exporter » sur un autre ordinateur ou une ancienne copie. L'app vérifie qu'il s'agit bien d'une de ses bases avant de l'accepter, puis la met à jour si elle est ancienne. Un fichier .patrimoine est chiffré : il demande le mot de passe du profil, ou sa clé de secours avec un nouveau mot de passe." aria-label="Plus d'infos">?</button></p>
         <p id="profile-restore-error" class="ko small" role="alert" hidden></p>
+      </div>
+    </section>
+    <section class="card half" data-card="securite">
+      <div class="card-head">
+        <h2>Sécurité <button type="button" class="tip" data-tip="Le chiffrement du profil protège le fichier de sa base. Le chiffrement du disque protège tout le reste : fichiers supprimés, mémoire d'échange, veille prolongée, relevés téléchargés. Les deux se complètent." aria-label="Plus d'infos">?</button></h2>
+      </div>
+      <div id="security-profile" hidden>
+        <h3>Ce profil</h3>
+        <p class="security-row"><span id="security-profile-state" class="pill"></span><span id="security-profile-actions" class="profile-row-actions"></span></p>
+        <p id="security-profile-error" class="ko small" role="alert" hidden></p>
+      </div>
+      <div class="card-part" id="security-disk">
+        <h3>Disque de l'ordinateur</h3>
+        <p class="security-row"><span id="security-disk-state" class="pill"></span></p>
+        <details class="note">
+          <summary>Comment chiffrer le disque</summary>
+          <div class="note-body">
+            <p><strong>Mac (FileVault)</strong> : Réglages Système, Confidentialité et sécurité, FileVault, « Activer ». Choisis la clé de récupération Apple ou ton compte iCloud, et garde-la hors du Mac. Le chiffrement se fait en arrière-plan.</p>
+            <p><strong>Windows 11</strong> : Paramètres, Confidentialité et sécurité, « Chiffrement de l'appareil » (éditions Famille et Pro, si l'ordinateur le permet : puce TPM et compte Microsoft). Sinon, avec Windows Pro, « Chiffrement de lecteur BitLocker » depuis le Panneau de configuration. Sauvegarde la clé de récupération hors de l'ordinateur.</p>
+            <p><strong>Windows 10 Famille</strong> : « Chiffrement de l'appareil » seulement s'il apparaît dans Paramètres, Mise à jour et sécurité ; sinon BitLocker n'est pas proposé.</p>
+            <p><strong>Linux</strong> : le chiffrement LUKS se choisit à l'installation de la distribution.</p>
+            <p>Sans la clé de récupération du disque, un oubli de mot de passe rend ses données illisibles pour toujours. Ces étapes changent un peu selon la version du système : vérifie sur la page d'aide de Microsoft ou d'Apple.</p>
+          </div>
+        </details>
+      </div>
+      <div class="card-part" id="security-copies" hidden>
+        <h3>Anciennes copies <button type="button" class="tip" data-tip="Avant le chiffrement, l'app a gardé des copies en clair de ta base (sauvegardes, corbeille, ancien dossier de données). Rien n'est touché sans ton accord : rechiffrer garde la copie mais la protège, supprimer l'efface (sans effet garanti sur un SSD : le chiffrement du disque couvre ces restes). Une copie « ancienne clé » a été faite avant une nouvelle clé de secours." aria-label="Plus d'infos">?</button></h3>
+        <p id="security-copies-empty" class="muted small" hidden>Aucune ancienne copie à ranger.</p>
+        <div id="security-reminders"></div>
+        <div id="security-copies-list" hidden>
+          <div class="table-scroll"><table id="security-copies-table">
+            <thead><tr><th><input type="checkbox" id="security-copies-all" aria-label="Tout sélectionner"></th><th data-sort="kind_label"><button type="button" class="sort">Copie</button></th><th data-sort="place_label"><button type="button" class="sort">Où</button></th><th data-sort="day"><button type="button" class="sort">Date</button></th><th class="num" data-sort="size"><button type="button" class="sort">Taille</button></th></tr></thead>
+            <tbody></tbody>
+          </table></div>
+          <form id="form-security-copies" class="profile-new">
+            <label data-copies-code hidden>Code du profil
+              <input name="code" type="password" maxlength="64" autocomplete="current-password">
+            </label>
+            <button type="submit" data-copies-action="rechiffrer">Rechiffrer</button>
+            <button type="submit" class="danger" data-copies-action="supprimer">Supprimer</button>
+          </form>
+          <p id="security-copies-error" class="ko small" role="alert" hidden></p>
+        </div>
       </div>
     </section>
     <section class="card half" data-card="apparence">
@@ -1076,6 +1152,23 @@
     <div class="presets" id="zoom-chips" role="group" aria-label="Détail affiché"></div>
     <div class="zoom-body"><div class="chart" id="zoom-chart"><canvas id="chart-zoom"></canvas></div></div>
     <p id="zoom-note" class="muted small"></p>
+  </dialog>
+
+  <!-- Clé de secours (D-169) : montrée une seule fois, jamais fermée sans que la personne l'ait notée. -->
+  <dialog id="dlg-recovery" class="form-dialog recovery-dialog" aria-labelledby="recovery-title">
+    <h2 id="recovery-title">Clé de secours</h2>
+    <p class="small">Elle rouvre <strong id="recovery-profile"></strong> si tu oublies ton mot de passe. Note-la ou imprime-la, loin de cet ordinateur : elle ne sera plus montrée. <button type="button" class="tip" data-tip="Sans le mot de passe ni cette clé, les données du profil sont perdues : personne ne peut les récupérer, ni l'app ni son auteur. Ne la garde pas dans un fichier de cet ordinateur ; un papier rangé en lieu sûr suffit." aria-label="Plus d'infos">?</button></p>
+    <p class="recovery-key"><code id="recovery-code"></code></p>
+    <form id="form-recovery" class="recovery-form">
+      <label><span>Pour vérifier, retape le groupe n° <strong id="recovery-n"></strong></span>
+        <input name="check" autocomplete="off" required maxlength="8" spellcheck="false">
+      </label>
+      <p id="recovery-error" class="ko small" role="alert" hidden></p>
+      <div class="picker-actions">
+        <button type="button" id="recovery-print" class="secondary"><svg class="ic" aria-hidden="true"><use href="#i-printer"/></svg>Imprimer</button>
+        <button type="submit" class="primary">J'ai noté la clé</button>
+      </div>
+    </form>
   </dialog>
 
   <dialog id="dlg-crop" class="form-dialog crop-dialog" aria-labelledby="crop-title">

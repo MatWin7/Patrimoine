@@ -6,6 +6,7 @@ const PAGES = {
   visualisations: refreshVisualisations, performance: refreshBenchmark, // la comparaison vit dans Performance (D-133)
   projection: () => Promise.all([refreshProjection(), refreshTargets()]),
   sante: () => refreshDataHealth(),
+  reglages: () => refreshSecurity().catch((err) => showMessage(err.message, true)),
   revenus: () => refreshIncome(), fiscalite: () => refreshTax(), crypto: () => refreshAave().finally(refreshRewards).finally(refreshBorrows),
 };
 // Anciennes adresses (favoris) : Calendrier, Allocation cible et Comparaison ont rejoint d'autres pages.
