@@ -22,7 +22,7 @@ RACINE = Path(__file__).resolve().parent.parent
 def ouverte(conn: sqlite3.Connection) -> bool:
     try:
         conn.total_changes  # noqa: B018 : lève ProgrammingError sur une connexion fermée
-    except sqlite3.ProgrammingError:
+    except (sqlite3.ProgrammingError, *db.Error):  # base chiffrée : erreurs de sqlcipher3 (D-166)
         return False
     return True
 
@@ -36,8 +36,8 @@ def suivi(db_file, monkeypatch):
     vues: list[sqlite3.Connection] = []
     vrai = db.connect
 
-    def connect(path=None):
-        conn = vrai(path)
+    def connect(path=None, **options):
+        conn = vrai(path, **options)
         vues.append(conn)
         return conn
 

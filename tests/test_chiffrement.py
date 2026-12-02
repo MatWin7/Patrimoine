@@ -225,11 +225,18 @@ def test_mot_de_passe_oublie_cle_de_secours(client):
     assert client.post("/api/profiles/marie/open", json={"code": AUTRE}).status_code == 200
 
 
-def test_nouvelle_cle_de_secours_remplace_l_ancienne(client):
+def test_nouvelle_cle_de_secours_remplace_l_ancienne(client, data_dir):
     ancienne = chiffrer(client)
+    cle_avant = db.key_for(base(data_dir))
     res = client.post("/api/profiles/marie/recovery-key", json={"password": MOT_DE_PASSE})
     nouvelle = res.json()["recovery_key"]
     assert nouvelle != ancienne
+    # La base est rechiffrée : l'ancienne clé de données (celle des anciennes enveloppes,
+    # gardées dans les copies de profils.json) ne l'ouvre plus.
+    assert db.key_for(base(data_dir)) != cle_avant
+    with pytest.raises(db.DatabaseError):
+        db.connect(base(data_dir), key=cle_avant).execute("SELECT 1 FROM account").fetchall()
+    assert comptes(client) == ["PEA fictif"]
     client.post("/api/profiles/lock")
     body = {"recovery_key": ancienne, "new_code": AUTRE}
     assert client.post("/api/profiles/marie/open", json=body).status_code == 400
@@ -355,3 +362,38 @@ def test_conflit_sur_une_base_chiffree_reste_un_409(client):
     chiffrer(client)
     assert client.post("/api/watchlists", json={"name": "Liste fictive"}).status_code == 201
     assert client.post("/api/watchlists", json={"name": "Liste fictive"}).status_code == 409
+
+
+def test_enveloppes_jamais_ecrasees_par_un_calcul_parti_avant(client):
+    """Deux onglets : un changement calculé sur d'anciennes enveloppes est refusé, il n'écrase
+    pas un « Ne plus chiffrer » ou un autre changement arrivé pendant le calcul."""
+    chiffrer(client)
+    perime = profiles.get("marie")
+    res = client.put("/api/profiles/marie/code", json={"current": MOT_DE_PASSE, "new": AUTRE})
+    assert res.status_code == 200
+    with pytest.raises(profiles.ProfileError, match="changé entre-temps"):
+        profiles._commit_encryption(perime, {**perime.encryption})
+    client.post("/api/profiles/lock")
+    assert client.post("/api/profiles/marie/open", json={"code": AUTRE}).status_code == 200
+
+
+def test_le_balayage_n_oublie_pas_la_cle_pendant_la_mise_a_jour(client, data_dir, monkeypatch):
+    chiffrer(client)
+    profiles.reset_sessions()
+    vraie = migrate.upgrade
+    vues = []
+
+    def upgrade_avec_balayage(paths):
+        profiles._sweep()  # une autre requête arrive pendant la mise à jour
+        vues.append(db.key_for(base(data_dir)))
+        return vraie(paths)
+
+    monkeypatch.setattr(migrate, "upgrade", upgrade_avec_balayage)
+    assert client.post("/api/profiles/marie/open", json={"code": MOT_DE_PASSE}).status_code == 200
+    assert vues and vues[0] is not None
+    assert comptes(client) == ["PEA fictif"]
+
+
+def test_enveloppe_au_cout_demesure_refusee_sans_erreur():
+    env = profiles._wrap(bytes(32), b"secret", {"n": 2**14, "r": 8, "p": 1})
+    assert profiles._unwrap({**env, "n": 2**18, "r": 16}, b"secret") is None

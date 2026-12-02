@@ -507,17 +507,12 @@ def set_code(profile_id: str, new_code: str | None, current_code: str = "") -> P
         # change pas. Pas de profil chiffré sans mot de passe : « Ne plus chiffrer » d'abord.
         if not new_code:
             raise ProfileError("Un profil chiffré garde un mot de passe : déchiffre-le d'abord.")
+        # La clé de la base reste la même : l'ancien mot de passe ouvre encore les copies de
+        # profils.json déjà sauvegardées. Une nouvelle clé de secours rechiffre la base.
         _check_password(new_code)
         key = _verify_code(profile, current_code, "Mot de passe actuel incorrect.")
-        with _lock:
-            profiles = load()
-            target = next(p for p in profiles if p.id == profile_id)
-            target.encryption = {
-                **target.encryption,
-                "password": _wrap(key, _secret(new_code), PASSWORD_SCRYPT),
-            }
-            _save(profiles)
-            return target
+        envelope = _wrap(key, _secret(new_code), PASSWORD_SCRYPT)
+        return _commit_encryption(profile, {**profile.encryption, "password": envelope})
     _verify_code(profile, current_code, "Code actuel incorrect.")
     return _update(profile_id, code=_hash(new_code) if new_code else None)
 
@@ -622,12 +617,18 @@ def open_session(profile_id: str, code: str = "", just_created: bool = False) ->
 
 
 def _start_session(profile: Profile, key: bytes | None) -> str:
-    if key is not None:
-        _unlock(profile, key)
+    # La session existe avant le déverrouillage : le balayage (D-166) ne voit jamais un profil
+    # déverrouillé sans session pendant sa mise à jour, et n'oublie pas sa clé en route.
     token = secrets.token_urlsafe(32)
     with _lock:
         _failures.pop(profile.id, None)
         _sessions[token] = _Session(profile.id, _now())
+    if key is not None:
+        try:
+            _unlock(profile, key)
+        except BaseException:
+            close_session(token)
+            raise
     return token
 
 
@@ -760,10 +761,14 @@ def _unwrap(envelope: dict, secret: bytes) -> bytes | None:
         or params["n"] not in (2**14, 2**15, 2**16, 2**17, 2**18)
         or not 1 <= params["r"] <= 16
         or params["p"] != 1
+        or 128 * params["r"] * params["n"] > SCRYPT_MAXMEM // 2  # mémoire demandée par scrypt
         or len(wrapped) != DATA_KEY_BYTES
     ):
         return None
-    mask, mac_key = _stream(secret, salt, params)
+    try:
+        mask, mac_key = _stream(secret, salt, params)
+    except (ValueError, MemoryError):
+        return None
     expected = hmac.new(mac_key, WRAP_LABEL + wrapped, hashlib.sha256).digest()
     if not hmac.compare_digest(tag, expected):
         return None
@@ -786,9 +791,9 @@ def _unlock(profile: Profile, key: bytes) -> None:
     from app import migrate  # import ici : migrate importe ce module
 
     path = db_file(profile)
-    first = profile.id not in _unlocked
-    db.remember_key(path, key)
     with _lock:
+        first = profile.id not in _unlocked
+        db.remember_key(path, key)
         _unlocked[profile.id] = path
     _start_sweeper()
     if not first:
@@ -799,7 +804,7 @@ def _unlock(profile: Profile, key: bytes) -> None:
     except (migrate.UpgradeError, RuntimeError, *db.Error) as err:
         with _lock:
             _unlocked.pop(profile.id, None)
-        db.forget_key(path)
+            db.forget_key(path)
         raise ProfileError(f"Profil chiffré impossible à ouvrir : {err}") from err
 
 
@@ -813,11 +818,9 @@ def _sweep() -> None:
         for token in [t for t, s in _sessions.items() if now - s.last_seen > limit]:
             del _sessions[token]
         alive = {s.profile_id for s in _sessions.values()}
-        gone = [(pid, path) for pid, path in _unlocked.items() if pid not in alive]
-        for pid, _ in gone:
-            del _unlocked[pid]
-    for _, path in gone:
-        db.forget_key(path)
+        # Sous le verrou : un déverrouillage du même profil ne peut pas se glisser entre les deux.
+        for pid in [pid for pid in _unlocked if pid not in alive]:
+            db.forget_key(_unlocked.pop(pid))
 
 
 def _sweep_forever() -> None:
@@ -864,12 +867,20 @@ def _replace_base(profile: Profile, convert, *, key_after: bytes | None, **chang
             try:
                 os.replace(tmp, path)
                 profiles = load()
-                target = next(p for p in profiles if p.id == profile.id)
+                target = next((p for p in profiles if p.id == profile.id), None)
+                if target is None or target.encryption != profile.encryption:
+                    raise ProfileError("Le profil a changé entre-temps : recommence.")
                 for key, value in changes.items():
                     setattr(target, key, value)
                 _save(profiles)
-            except BaseException:
-                os.replace(aside, path)
+            except BaseException as err:
+                try:
+                    os.replace(aside, path)
+                except OSError as lost:
+                    raise ProfileError(
+                        f"Opération ratée ({err}) et base d'origine non remise en place : elle "
+                        f"est gardée à côté, sous le nom {aside.name}. Ne supprime rien."
+                    ) from lost
                 raise
             if key_after is not None:
                 db.remember_key(path, key_after)
@@ -877,12 +888,21 @@ def _replace_base(profile: Profile, convert, *, key_after: bytes | None, **chang
             else:
                 db.forget_key(path)
                 _unlocked.pop(profile.id, None)
-        aside.unlink()
-        return target
     except (ValueError, OSError, *db.Error) as err:
+        if isinstance(err, ProfileError) and "non remise en place" in str(err):
+            raise
         raise ProfileError(f"Opération annulée, la base n'a pas changé : {err}") from err
     finally:
         tmp.unlink(missing_ok=True)
+    # Ancienne version mise de côté, effacée seulement maintenant ; sous Windows une connexion
+    # encore ouverte peut l'empêcher : elle reste alors sous ce nom caché, sans rien défaire.
+    for _ in range(2):
+        try:
+            aside.unlink()
+            break
+        except OSError:
+            release_connections()
+    return target
 
 
 def _encryptable(profile: Profile) -> None:
@@ -950,21 +970,44 @@ def recover(profile_id: str, recovery_key: str, new_password: str) -> str:
     _check_password(new_password)
     key = _verify_code(profile, recovery_key, "Clé de secours incorrecte.", recovery=True)
     envelope = _wrap(key, _secret(new_password), PASSWORD_SCRYPT)
-    profile = _update(profile_id, encryption={**profile.encryption, "password": envelope})
+    profile = _commit_encryption(profile, {**profile.encryption, "password": envelope})
     return _start_session(profile, key)
 
 
+def _commit_encryption(profile: Profile, encryption: dict) -> Profile:
+    """Écrit de nouvelles enveloppes, seulement si celles lues avant le calcul (scrypt, ~0,4 s)
+    n'ont pas changé entre-temps : un « Ne plus chiffrer » ou un autre changement lancé depuis un
+    autre onglet n'est jamais écrasé."""
+    with _lock:
+        profiles = load()
+        target = next((p for p in profiles if p.id == profile.id), None)
+        if target is None or target.encryption != profile.encryption:
+            raise ProfileError("Le profil a changé entre-temps : recommence.")
+        target.encryption = encryption
+        _save(profiles)
+        return target
+
+
 def new_recovery_key(profile_id: str, password: str) -> str:
-    """Nouvelle clé de secours (l'ancienne, perdue ou vue par un autre, ne sert plus)."""
+    """Nouvelle clé de secours : la base est rechiffrée avec une nouvelle clé de données, que
+    le mot de passe et la nouvelle clé de secours enveloppent. L'ancienne clé de secours, perdue
+    ou vue par un autre, n'ouvre plus la base. Elle ouvre encore les anciennes copies de
+    sauvegarde (base et profils.json d'avant), qui gardent l'ancienne clé."""
     profile = get(profile_id)
     if profile is None:
         raise ProfileError("Profil inconnu.")
     if not profile.encrypted:
         raise ProfileError("Ce profil n'est pas chiffré.")
-    key = _verify_code(profile, password, "Mot de passe incorrect.")
+    old_key = _verify_code(profile, password, "Mot de passe incorrect.")
+    data_key = secrets.token_bytes(DATA_KEY_BYTES)
     recovery = secrets.token_bytes(RECOVERY_BYTES)
-    envelope = _wrap(key, recovery, RECOVERY_SCRYPT)
-    _update(profile_id, encryption={**profile.encryption, "recovery": envelope})
+    envelopes = _envelopes(data_key, password, recovery)
+    _replace_base(
+        profile,
+        lambda src, dst: db.convert(src, dst, source_key=old_key.hex(), target_key=data_key.hex()),
+        key_after=data_key,
+        encryption=envelopes,
+    )
     return format_recovery_key(recovery)
 
 
