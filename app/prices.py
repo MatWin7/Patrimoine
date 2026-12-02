@@ -304,16 +304,25 @@ def history_ticker(asset: Asset) -> str | None:
     return crypto_tickers.yahoo_ticker(asset.ticker, asset.coingecko_id)
 
 
-def _stored_in_hundredths(conn: sqlite3.Connection, asset_id: int, day: date, close: Decimal):
-    """La clôture en base de ce jour vaut-elle cent fois celle que Yahoo donne maintenant ?
-    C'est la trace d'un historique lu en pence avant D-138 (place de Londres) : il est alors
-    redemandé en entier."""
-    row = conn.execute(
-        "SELECT close FROM price_history WHERE asset_id = ? AND price_date = ?"
-        " AND source = 'yahoo'",
-        (asset_id, day.isoformat()),
-    ).fetchone()
-    return row is not None and from_db(row["close"]) == close * 100
+# Écart au-delà duquel une clôture stockée n'est plus celle de Yahoo. Une division de 3 pour 2,
+# la plus petite courante, fait 33 % ; une clôture provisoire corrigée, quelques % au plus.
+STALE = Decimal("0.25")
+
+
+def _stale(conn: sqlite3.Connection, asset_id: int, closes) -> bool:
+    """La première clôture stockée parmi `closes` ne vaut plus celle que Yahoo donne maintenant
+    pour le même jour : l'historique en cache est à redemander en entier. C'est la trace d'une
+    division survenue depuis (Yahoo ajuste toutes les clôtures d'avant, D-163), ou d'un
+    historique lu en pence avant D-138 (place de Londres)."""
+    for day, close in closes:
+        row = conn.execute(
+            "SELECT close FROM price_history WHERE asset_id = ? AND price_date = ?"
+            " AND source = 'yahoo'",
+            (asset_id, day.isoformat()),
+        ).fetchone()
+        if row is not None:
+            return abs(from_db(row["close"]) / close - 1) > STALE
+    return False
 
 
 def update_history(
@@ -352,9 +361,14 @@ def update_history(
         whole = first is None or first > start
         begin = history_begin(start) if whole else last - OVERLAP
         try:
-            currency, closes = yahoo.get_history(client, ticker, begin, today)
-            if closes and not whole and _stored_in_hundredths(conn, asset.id, *closes[0]):
-                currency, closes = yahoo.get_history(client, ticker, history_begin(start), today)
+            currency, closes, splits = yahoo.get_history_and_splits(client, ticker, begin, today)
+            # Division survenue depuis le dernier jour stocké (D-163) : les clôtures d'avant,
+            # en cache, ne sont pas ajustées ; ou historique lu en pence avant D-138.
+            fresh = any(d > last for d, _, _ in splits) if not whole else False
+            if not whole and (fresh or _stale(conn, asset.id, closes)):
+                currency, closes, splits = yahoo.get_history_and_splits(
+                    client, ticker, history_begin(start), today
+                )
         except ProviderError as err:
             errors[asset.id] = str(err)
             if isinstance(err, Unreachable):
@@ -365,8 +379,23 @@ def update_history(
             " VALUES (?, ?, ?, ?, 'yahoo')",
             [(asset.id, day.isoformat(), to_db(close), currency) for day, close in closes],
         )
+        # Divisions de la période (D-163) : proposées, jamais appliquées seules.
+        conn.executemany(
+            "INSERT OR IGNORE INTO split (asset_id, split_date, to_shares, from_shares, status,"
+            " source) VALUES (?, ?, ?, ?, 'proposee', 'yahoo')",
+            [(asset.id, d.isoformat(), to_db(t), to_db(f)) for d, t, f in splits],
+        )
         _history_checked[key] = today
     return errors
+
+
+def forget_history(conn: sqlite3.Connection, asset_id: int) -> None:
+    """Efface les clôtures Yahoo d'un actif : elles seront redemandées en entier au prochain
+    historique. Après une division appliquée ou retirée (D-163) : un cache rempli avant la
+    division mêle des clôtures d'avant, non ajustées, et d'après, ajustées. Des cours publics
+    seulement, aucune donnée personnelle n'est perdue."""
+    conn.execute("DELETE FROM price_history WHERE asset_id = ? AND source = 'yahoo'", (asset_id,))
+    _history_checked.pop((conn_key(conn), asset_id), None)
 
 
 # --- Indices de comparaison -------------------------------------------------------

@@ -165,7 +165,14 @@ def test_api_historique_et_repartition(db_file):
     assert data["points"][-1]["date"] == today.isoformat()
     # Règle 3 : la requête d'historique ne contient ni quantité ni montant.
     assert server.requests[0].content == b""
-    assert set(server.requests[0].url.params) == {"period1", "period2", "interval"}
+    # Avec `events=split` (D-163) : les divisions de la période, toujours sans rien de personnel.
+    assert dict(server.requests[0].url.params).keys() == {
+        "period1",
+        "period2",
+        "interval",
+        "events",
+    }
+    assert server.requests[0].url.params["events"] == "split"
 
     assert portfolio["allocation"] == [
         {"label": "ETF", "value": "60.00", "pct": "75.00"},  # 10 × 6,00 (cours en ligne)

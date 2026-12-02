@@ -210,7 +210,13 @@ def _read_import(
         )
     progress(95, "Vérification des doublons")
     prepared = preparation.prepare(
-        conn, accounts, lines, assets, repository.list_operations(conn), fx
+        conn,
+        accounts,
+        lines,
+        assets,
+        repository.list_operations(conn, as_entered=True),
+        fx,
+        adjusted=repository.list_operations(conn),
     )
     account_ids = {a.id for a in all_accounts}
     return _Import(

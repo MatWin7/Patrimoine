@@ -259,6 +259,7 @@ async function refresh(force = false) {
   renderLineFilter();
   refreshDebts().catch((err) => showMessage(err.message, true)); // sans réseau : immédiat
   refreshRecurring().catch((err) => showMessage(err.message, true)); // sans réseau : immédiat
+  refreshSplits().catch((err) => showMessage(err.message, true)); // sans réseau (D-163)
   const portfolio = await api(force ? "/api/portfolio?force=true" : "/api/portfolio");
   ttlMinutes = portfolio.price_ttl_minutes;
   renderPortfolio(portfolio, await overviewView(portfolio));

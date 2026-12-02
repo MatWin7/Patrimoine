@@ -435,6 +435,26 @@ class SplitIn(Entree):
     value: Annotated[Decimal, Field(gt=0, max_digits=40, allow_inf_nan=False)]
 
 
+# Rapport d'une division (D-163) : 10 pour 1, 3 pour 2, 1 pour 10 (regroupement).
+SplitShares = Annotated[Decimal, Field(gt=0, le=100_000, max_digits=12, allow_inf_nan=False)]
+
+
+class StockSplitIn(Entree):
+    """Division ou regroupement d'actions saisi (D-163) : à partir de `split_date`,
+    `from_shares` anciennes actions deviennent `to_shares`. « ignoree » écarte une division
+    probable sans rien changer."""
+
+    asset_id: int
+    split_date: date
+    to_shares: SplitShares
+    from_shares: SplitShares
+    status: Literal["appliquee", "ignoree"] = "appliquee"
+
+
+class StockSplitStatusIn(Entree):
+    status: Literal["appliquee", "ignoree"]
+
+
 class ImportIn(Entree):
     """Fichier CSV à lire (D-053) : son texte, le compte visé et la correspondance des colonnes
     ({champ: numéro de colonne}, proposée par le serveur si absente). Rien n'est gardé."""

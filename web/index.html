@@ -834,6 +834,27 @@
       </details>
       <p class="muted small">Avec un ticker, le cours se met à jour seul ; sans, saisis sa « Valeur ». <button type="button" class="tip" data-tip="Un actif = une ligne détenue. Sans ticker : fonds euros, bien immobilier… Supprimer un actif qui a des opérations demande de les déplacer ou de les supprimer aussi." aria-label="Plus d'infos">?</button></p>
     </section>
+    <!-- Divisions et regroupements d'actions (D-163) : les opérations restent telles que saisies,
+         les calculs les lisent en actions d'aujourd'hui. -->
+    <section class="card" data-card="divisions">
+      <div class="card-head">
+        <h2>Divisions d'actions <button type="button" class="tip" data-tip="Une division de 10 pour 1 change chaque action en 10 actions qui valent dix fois moins : ni achat, ni vente, ni impôt. Tes opérations restent comme sur ton relevé ; celles d'avant la date comptent en actions d'aujourd'hui (quantité × 10, prix ÷ 10), le prix de revient total ne bouge pas. Un regroupement (1 pour 10) fait l'inverse." aria-label="Plus d'infos">?</button></h2>
+        <button type="button" data-add="split">Ajouter</button>
+      </div>
+      <div id="splits-pending" hidden>
+        <div class="card-part part-head"><h3>À vérifier</h3></div>
+        <p class="muted small">Sur ton relevé : « Appliquer » s'il compte déjà les nouvelles actions. <button type="button" class="tip" data-tip="Yahoo : division publiée pour ce titre, rien de personnel n'est envoyé (seul le ticker part). Tes prix : un achat saisi à un prix proche de 10 fois (ou 2, 3, 5…) la clôture du jour, déjà ajustée par Yahoo, laisse deviner une division ; la date exacte importe peu s'il n'y a pas d'opération entre les deux." aria-label="Plus d'infos">?</button></p>
+        <div class="table-scroll"><table id="splits-pending-table">
+          <thead><tr><th data-sort="asset"><button type="button" class="sort">Actif</button></th><th data-sort="split_date"><button type="button" class="sort">Date</button></th><th class="num" data-sort="ratio"><button type="button" class="sort">Rapport</button></th><th data-sort="origin"><button type="button" class="sort">Trouvée par</button></th><th></th></tr></thead>
+          <tbody></tbody>
+        </table></div>
+      </div>
+      <div class="card-part part-head" id="splits-saved-head" hidden><h3>Enregistrées</h3></div>
+      <div class="table-scroll"><table id="splits-table">
+        <thead><tr><th data-sort="asset"><button type="button" class="sort">Actif</button></th><th data-sort="split_date"><button type="button" class="sort">Date</button></th><th class="num" data-sort="ratio"><button type="button" class="sort">Rapport</button></th><th data-sort="state"><button type="button" class="sort">État</button></th><th></th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+    </section>
   </div>
 
   <!-- Réglages (D-133) : ce qu'on règle une fois, hors de la barre d'onglets (roue dentée). -->
@@ -1259,6 +1280,20 @@
       <label><span class="lab">Taux annuel (%) <button type="button" class="tip" data-tip="Taux nominal du contrat, hors assurance (pas le TAEG). Vide : 0 %." aria-label="Plus d'infos">?</button></span> <input name="rate_pct" inputmode="decimal" placeholder="3,6"></label>
       <label><span class="lab">Durée (mois) <button type="button" class="tip" data-tip="Vide pour un prêt in fine ou sans échéancier : le capital ne baisse alors qu'avec un capital restant dû saisi." aria-label="Plus d'infos">?</button></span> <input name="months" type="number" min="1" max="600" placeholder="240"></label>
       <div class="form-actions wide"><button type="submit">Enregistrer</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-split" class="form-dialog" aria-labelledby="dlg-split-title">
+    <div class="card-head">
+      <h2 id="dlg-split-title">Ajouter une division</h2>
+      <button type="button" class="icon" data-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </div>
+    <form id="form-split">
+      <label class="wide">Actif <select name="asset_id" required></select></label>
+      <label><span class="lab">Date <button type="button" class="tip" data-tip="Premier jour coté après la division, sur le relevé ou chez l'émetteur. Les opérations d'avant cette date sont ajustées." aria-label="Plus d'infos">?</button></span> <input name="split_date" type="date" required></label>
+      <label><span class="lab">Nouvelles actions <button type="button" class="tip" data-tip="10 pour 1 : 10 nouvelles pour 1 ancienne. Regroupement 1 pour 10 : 1 nouvelle pour 10 anciennes." aria-label="Plus d'infos">?</button></span> <input name="to_shares" inputmode="decimal" required placeholder="10"></label>
+      <label>Pour anciennes <input name="from_shares" inputmode="decimal" required value="1"></label>
+      <div class="form-actions wide"><button type="submit">Appliquer</button></div>
     </form>
   </dialog>
 

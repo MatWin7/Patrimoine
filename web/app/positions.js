@@ -387,6 +387,19 @@ function cashRow(c) {
   return tr;
 }
 
+// Quantité saisie ; avant une division appliquée (D-163), celle d'aujourd'hui en dessous.
+function quantityCell(op) {
+  const td = cell(formatDecimal(op.quantity), "num");
+  if (op.split_quantity) {
+    const now = document.createElement("span");
+    now.className = "muted small block";
+    now.textContent = `→ ${formatDecimal(op.split_quantity)}`;
+    td.title = `${formatDecimal(op.split_quantity)} aujourd'hui, après division (Gérer, « Divisions d'actions »)`;
+    td.append(now);
+  }
+  return td;
+}
+
 function operationRow(op) {
   const tr = document.createElement("tr");
   const cash = CASH_TYPES.includes(op.op_type);
@@ -394,7 +407,7 @@ function operationRow(op) {
     cell(frDate(op.op_date)),
     cell(TYPES_FULL[op.op_type] ?? op.op_type),
     op.asset ? clipCell(op.asset, "clip") : cell("–", "muted"),
-    cell(formatDecimal(op.quantity), "num"),
+    quantityCell(op),
     cell(formatDecimal(op.unit_price, op.currency), "num"),
     cell(cash ? "" : formatDecimal(op.fees, op.currency), "num"),
     cell(formatDecimal(op.total, op.currency), `num ${["achat", "retrait", "frais"].includes(op.op_type) ? "" : "ok"}`),

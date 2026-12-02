@@ -4,19 +4,29 @@ from decimal import Decimal
 
 from fastapi import APIRouter, HTTPException
 
-from app import db, defi_sync, repository, valuations
+from app import db, defi_sync, repository, splits, valuations
 from app.api.common import operation_out
 from app.models import Operation
 from app.portfolio import ZERO, PositionError
-from app.schemas import CashIn, OperationIn, TradeIn
+from app.schemas import CashIn, OperationIn, TradeIn, plain
 
 router = APIRouter()
 
 
 @router.get("/api/operations")
 def list_operations() -> list[dict]:
+    """Opérations telles que saisies (relevé du courtier). Avant une division appliquée
+    (D-163), `split_quantity` donne la quantité en actions d'aujourd'hui."""
     with db.connection() as conn:
-        return [operation_out(op) for op in repository.list_operations(conn)]
+        entered = repository.list_operations(conn, as_entered=True)
+        adjusted = splits.adjust(entered, repository.list_splits(conn))
+    out = []
+    for op, adj in zip(entered, adjusted, strict=True):
+        item = operation_out(op)
+        if adj.quantity != op.quantity:
+            item["split_quantity"] = plain(adj.quantity)
+        out.append(item)
+    return out
 
 
 def save_operation(conn, body: TradeIn | CashIn, operation_id: int | None = None):

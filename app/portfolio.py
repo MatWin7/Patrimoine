@@ -111,6 +111,11 @@ def current_cash(
     )
 
 
+# Reste de quantité négligeable (1E-12 part) : arrondi d'un rapport de division inexact en
+# Decimal (D-163), jamais une vraie quantité.
+DUST = Decimal("1E-12")
+
+
 def _apply(state: dict[tuple[int, int], dict], op: Operation) -> None:
     """Ajoute une opération d'achat, de vente ou de solde initial à l'état des positions.
 
@@ -119,19 +124,24 @@ def _apply(state: dict[tuple[int, int], dict], op: Operation) -> None:
     key = (op.account_id, op.asset_id)
     pos = state.setdefault(key, {"qty": ZERO, "cost": ZERO, "price": ZERO, "cur": op.currency})
     if op.op_type in OUTGOING:
+        if pos["qty"] < op.quantity <= pos["qty"] + DUST:
+            # Regroupement 1 pour 3 (D-163) : 7/3 + 5/3 + 3/3 ne refait pas exactement 15/3 en
+            # Decimal. Un écart sous DUST est une vente de toute la ligne.
+            op = replace(op, quantity=pos["qty"])
         if op.quantity > pos["qty"]:
             what = "vendues" if op.op_type == "vente" else "transférées"
             raise PositionError(
                 f"{'Vente' if op.op_type == 'vente' else 'Transfert'} du {op.op_date} :"
                 f" {op.quantity:f} parts {what}, {pos['qty']:f} détenues."
             )
-        if op.quantity == pos["qty"]:
+        if op.quantity == pos["qty"] or pos["qty"] - op.quantity <= DUST:
             # Tout part : coût remis à zéro exactement. La division laissait parfois une
             # poussière (1E-24 €) qui restait dans le prix de revient d'un rachat (D-138).
             pos["cost"] = ZERO
+            pos["qty"] = ZERO
         else:
             pos["cost"] -= pos["cost"] * op.quantity / pos["qty"]
-        pos["qty"] -= op.quantity
+            pos["qty"] -= op.quantity
     else:
         pos["qty"] += op.quantity
         pos["cost"] += op.quantity * op.unit_price + op.fees

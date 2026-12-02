@@ -16,6 +16,7 @@ from app.portfolio import (
     replay_cash,
     with_transfers,
 )
+from app.splits import Split, adjust
 
 
 def _account(
@@ -498,9 +499,95 @@ def count_operations(conn: sqlite3.Connection, *, account_id=None, asset_id=None
 # --- Opérations ------------------------------------------------------------
 
 
-def list_operations(conn: sqlite3.Connection) -> list[Operation]:
+def list_operations(conn: sqlite3.Connection, *, as_entered: bool = False) -> list[Operation]:
+    """Opérations dans l'ordre chronologique, lues en actions d'aujourd'hui : quantités et prix
+    d'avant une division appliquée sont ajustés (D-163), ce que tous les calculs attendent.
+    `as_entered` : telles que saisies (liste affichée, modification, doublons d'un import)."""
     rows = conn.execute("SELECT * FROM operation ORDER BY op_date, id")
-    return [_operation(r) for r in rows]
+    operations = [_operation(r) for r in rows]
+    return operations if as_entered else adjust(operations, list_splits(conn))
+
+
+# --- Divisions d'actions (D-163) -------------------------------------------------
+
+
+def _split(row: sqlite3.Row) -> Split:
+    return Split(
+        id=row["id"],
+        asset_id=row["asset_id"],
+        split_date=date.fromisoformat(row["split_date"]),
+        to_shares=from_db(row["to_shares"]),
+        from_shares=from_db(row["from_shares"]),
+        status=row["status"],
+        source=row["source"],
+    )
+
+
+def list_splits(conn: sqlite3.Connection) -> list[Split]:
+    rows = conn.execute("SELECT * FROM split ORDER BY split_date, id")
+    return [_split(r) for r in rows]
+
+
+def get_split(conn: sqlite3.Connection, split_id: int) -> Split | None:
+    row = conn.execute("SELECT * FROM split WHERE id = ?", (split_id,)).fetchone()
+    return _split(row) if row else None
+
+
+def save_split(
+    conn: sqlite3.Connection,
+    asset_id: int,
+    split_date: date,
+    to_shares: Decimal,
+    from_shares: Decimal,
+    status: str = "appliquee",
+) -> Split:
+    """Enregistre une division saisie, appliquée (ou « ignorée » : une division probable que
+    l'utilisateur écarte). À la même date qu'une division déjà connue (proposée par Yahoo,
+    ignorée) : celle-ci est remplacée. Positions revérifiées."""
+    conn.execute(
+        "INSERT INTO split (asset_id, split_date, to_shares, from_shares, status, source)"
+        " VALUES (?, ?, ?, ?, ?, 'manuel')"
+        " ON CONFLICT (asset_id, split_date) DO UPDATE SET to_shares = excluded.to_shares,"
+        " from_shares = excluded.from_shares, status = excluded.status, source = 'manuel'",
+        (asset_id, split_date.isoformat(), to_db(to_shares), to_db(from_shares), status),
+    )
+    compute_positions(list_operations(conn))  # lève PositionError si incohérent
+    if status == "appliquee":
+        prices.forget_history(conn, asset_id)
+    row = conn.execute(
+        "SELECT * FROM split WHERE asset_id = ? AND split_date = ?",
+        (asset_id, split_date.isoformat()),
+    ).fetchone()
+    return _split(row)
+
+
+def set_split_status(conn: sqlite3.Connection, split_id: int, status: str) -> Split | None:
+    """Applique ou ignore une division (ou la remet « appliquée »). Positions revérifiées : une
+    division appliquée à tort peut rendre une vente impossible."""
+    before = get_split(conn, split_id)
+    if before is None:
+        return None
+    conn.execute("UPDATE split SET status = ? WHERE id = ?", (status, split_id))
+    compute_positions(list_operations(conn))
+    if "appliquee" in (status, before.status) and status != before.status:
+        prices.forget_history(conn, before.asset_id)
+    return get_split(conn, split_id)
+
+
+def delete_split(conn: sqlite3.Connection, split_id: int) -> bool:
+    """Retire une division saisie (erreur). Une division venue de Yahoo revient « ignorée »
+    plutôt que d'être reproposée au prochain historique. Positions revérifiées."""
+    split = get_split(conn, split_id)
+    if split is None:
+        return False
+    if split.source == "yahoo":
+        conn.execute("UPDATE split SET status = 'ignoree' WHERE id = ?", (split_id,))
+    else:
+        conn.execute("DELETE FROM split WHERE id = ?", (split_id,))
+    compute_positions(list_operations(conn))
+    if split.status == "appliquee":
+        prices.forget_history(conn, split.asset_id)
+    return True
 
 
 def create_trade(
