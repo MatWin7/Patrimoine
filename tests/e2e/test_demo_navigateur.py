@@ -85,3 +85,29 @@ def test_import_d_un_csv_fictif(page):
     expect(page.locator("#dlg-import")).to_be_hidden()
     assert operations(page) == avant + 1
     assert page.problemes == []
+
+
+def test_import_d_un_releve_de_positions(page):
+    """Relevé de positions collé (D-165) : reconnu sans colonne Type, date choisie, importé en
+    « titres déjà détenus » dans un compte vide."""
+    compte = httpx2.post(
+        f"{page.adresse}/api/accounts", json={"name": "CTO positions", "kind": "cto"}
+    )
+    assert compte.status_code == 201, compte.text
+    avant = operations(page)
+    page.goto(f"{page.adresse}/#gerer")
+    page.locator("#form-import-start select[name=account_id]").select_option(label="CTO positions")
+    page.locator("#import-paste-open").click()
+    page.locator("#import-paste").fill("Nom;Quantité;PRU\nETF Monde fictif;4;80,00\nEspèces;;120\n")
+    expect(page.locator("#import-kind [data-kind=positions]")).to_have_attribute(
+        "aria-pressed", "true"
+    )
+    expect(page.locator("#import-snapshot")).to_be_visible()
+    page.locator("#import-snapshot-date").fill("2026-06-30")
+    page.locator("#import-snapshot-date").dispatch_event("change")
+    expect(page.locator("#import-rows")).to_contain_text("30/06/2026")
+    expect(page.locator("#import-summary")).to_contain_text("1 position à importer")
+    page.locator("#import-go").click()
+    expect(page.get_by_text("1 position importée.")).to_be_visible()
+    assert operations(page) == avant + 1
+    assert page.problemes == []

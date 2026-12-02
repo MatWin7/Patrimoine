@@ -12,9 +12,9 @@ import re
 import unicodedata
 from dataclasses import dataclass
 from datetime import date, datetime
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
-from app.schemas import MAX_DECIMALS, MAX_NUMBER, MIN_DATE
+from app.schemas import MAX_DECIMALS, MAX_NUMBER, MIN_DATE, PRU_PLACES
 
 # Champs d'une opération qu'une colonne peut remplir.
 FIELDS = (
@@ -84,10 +84,39 @@ HEADER_WORDS = {
     # Identifiant de l'actif : ISIN, ticker ou symbole. À défaut, le nom (voir guess_mapping).
     "asset": ["isin", "code isin", "ticker", "symbole", "symbol"],
     # Nom affiché (sert à reconnaître l'actif par son nom, et à pré-remplir sa création).
-    "asset_name": ["libelle", "nom", "name", "titre", "valeur", "produit", "instrument", "actif"],
+    "asset_name": [
+        "libelle",
+        "nom",
+        "name",
+        "titre",
+        "valeur",
+        "produit",
+        "instrument",
+        "actif",
+        "support",
+    ],
     "quantity": ["quantite", "qte", "qty", "quantity", "nombre", "nb", "parts", "shares"],
-    "unit_price": ["prix unitaire", "cours", "prix", "price", "cours execute"],
-    "amount": ["montant net", "montant", "amount", "total", "montant brut"],
+    "unit_price": [
+        "prix unitaire",
+        "pru",
+        "prix de revient unitaire",
+        "prix moyen",
+        "cours",
+        "prix",
+        "price",
+        "cours execute",
+    ],
+    "amount": [
+        "montant net",
+        "montant",
+        "amount",
+        "total",
+        "montant brut",
+        "prix de revient total",
+        "montant investi",
+        "valorisation",
+        "valeur actuelle",
+    ],
     "fees": ["frais", "commission", "fees", "courtage"],
     "currency": ["devise", "currency", "monnaie"],
     "note": ["note", "commentaire", "comment", "description"],
@@ -224,6 +253,8 @@ class CsvLine:
     # Montants convertibles dans la devise de l'actif au taux BCE du jour (D-085) : valeurs
     # estimées par l'app (crypto Binance), pas le prix d'une cotation précise.
     convertible: bool = False
+    # Ligne d'un relevé de positions (D-165) : refusée si le compte détient déjà l'actif.
+    snapshot: bool = False
 
 
 TRADES = ("achat", "vente", "solde_initial", "transfert_sortant")
@@ -292,3 +323,107 @@ def parse_line(number: int, row: list[str], mapping: dict[str, int | None]) -> C
         )
     except ValueError as err:
         return CsvLine(number, error=str(err))
+
+
+# Ligne d'espèces ou de total d'un relevé de positions (D-165) : pas un actif.
+_CASH = re.compile(r"^(especes|liquidites|cash|solde especes|solde)\b")
+_TOTAL = re.compile(r"^(total|sous total|total general)$")
+
+
+def parse_position(
+    number: int, row: list[str], mapping: dict[str, int | None], day: date
+) -> CsvLine:
+    """Ligne d'un relevé de positions (D-165) : « titres déjà détenus » (`solde_initial`) à la
+    date de sa colonne, sinon à `day` (date des positions, la même pour tout le fichier).
+
+    Prix : PRU, sinon montant ÷ quantité (prix de revient total, ou valeur de la ligne s'il
+    n'y a que celle-là, D-049). Quantité absente : seul le montant compte, ce qui ne vaut que
+    pour un actif à valeur saisie (fonds euros...) ; l'aperçu le vérifie avec l'actif trouvé.
+    """
+
+    def cell(field: str) -> str:
+        i = mapping.get(field)
+        return row[i] if i is not None and i < len(row) else ""
+
+    asset = cell("asset") or cell("asset_name") or None
+    plain = _plain(asset or "")
+    if _CASH.match(plain) and not cell("quantity"):
+        return CsvLine(number, skip="Espèces : à saisir dans le compte, pas comme une ligne")
+    if _TOTAL.match(plain) and not cell("quantity"):
+        return CsvLine(number, skip="Ligne de total")
+    try:
+        op_date = parse_date(cell("date")) if cell("date") else day
+        if op_date > date.today():
+            raise ValueError("Date dans le futur")
+        if asset is None:
+            raise ValueError("Actif manquant")
+        numbers = {f: parse_decimal(cell(f)) for f in ("quantity", "unit_price", "amount")}
+        if any(v is not None and v < 0 for v in numbers.values()):
+            # Une position n'est jamais négative : c'est une vente, donc un fichier d'opérations.
+            raise ValueError("Nombre négatif : lis plutôt ce fichier comme des opérations")
+        quantity, unit_price, amount = (numbers[f] for f in ("quantity", "unit_price", "amount"))
+        if quantity == 0:
+            raise ValueError("Quantité à zéro")
+        if quantity is None:
+            if not amount:
+                raise ValueError("Quantité manquante")
+            unit_price = None  # valeur saisie : des parts au dernier prix connu (préparation)
+        else:
+            if unit_price is None and amount:
+                # Arrondi comme le formulaire (D-049) : l'écart reste bien sous le centime.
+                unit_price = (amount / quantity).quantize(PRU_PLACES, ROUND_HALF_UP)
+            if unit_price is None:
+                raise ValueError("Prix de revient manquant (PRU ou montant)")
+            amount = None
+        currency = cell("currency").upper() or None
+        if currency is not None and not re.fullmatch(r"[A-Z]{3}", currency):
+            raise ValueError(f"Devise illisible : « {cell('currency')} »")
+        return CsvLine(
+            number,
+            op_date,
+            "solde_initial",
+            asset,
+            cell("asset_name") or None,
+            quantity,
+            unit_price,
+            amount,
+            Decimal("0"),
+            currency,
+            cell("note")[:200] or None,
+            snapshot=True,
+        )
+    except ValueError as err:
+        return CsvLine(number, error=str(err))
+
+
+def looks_like_positions(mapping: dict[str, int | None], rows: list[list[str]] = ()) -> bool:
+    """Fichier sans colonne « type » mais avec des quantités ou des montants : un relevé de
+    positions plutôt qu'une liste d'opérations (D-165). Pas si une colonne Date porte plusieurs
+    jours ou si une quantité est négative : ce sont des opérations au type non reconnu."""
+    if mapping.get("type") is not None:
+        return False
+    if mapping.get("quantity") is None and mapping.get("amount") is None:
+        return False
+
+    def values(field: str) -> list[str]:
+        i = mapping.get(field)
+        return [r[i].strip() for r in rows if i is not None and i < len(r) and r[i].strip()]
+
+    if len(set(values("date"))) > 1:
+        return False
+    return not any(v.lstrip().startswith("-") for v in values("quantity"))
+
+
+# Mots d'un prix de revient, préférés à « cours » pour un relevé de positions (D-165).
+COST_WORDS = ("pru", "prix de revient", "prix moyen", "cout moyen", "prix d achat")
+
+
+def prefer_cost_column(header: list[str], mapping: dict[str, int | None]) -> None:
+    """Relevé de positions : une colonne de prix de revient l'emporte sur le cours du jour."""
+    taken = {i for f, i in mapping.items() if f != "unit_price" and i is not None}
+    for i, name in enumerate(_plain(h) for h in header):
+        if i in taken or "total" in name.split():
+            continue
+        if any(re.search(rf"\b{w}\b", name) for w in COST_WORDS):
+            mapping["unit_price"] = i
+            return

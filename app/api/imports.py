@@ -42,6 +42,8 @@ class _Import:
     account_ids: set[int]  # tous les comptes de l'app (destinations possibles, D-085)
     auto_assets: list[str]  # actifs déjà revendus créés sans demander (D-085)
     saved_name: str | None = None  # nom de la correspondance retenue reprise (D-162)
+    positions: bool = False  # relevé de positions à une date (D-165)
+    snapshot_date: date | None = None
 
 
 def _part_accounts(profile, parts: list[str], accounts: list[Account], body: ImportIn):
@@ -137,6 +139,7 @@ def _read_import(
     mapping = dict.fromkeys(csv_generique.FIELDS)
     profile = None
     saved_name = None
+    positions, snapshot_date = False, None
     if body.profile in PROFILES:
         profile = PROFILES[body.profile]
     elif body.profile is None and body.header:
@@ -186,7 +189,23 @@ def _read_import(
             for field, column in body.mapping.items():
                 if field in mapping and column is not None and 0 <= column < width:
                     mapping[field] = column
-        lines = [csv_generique.parse_line(first + i, r, mapping) for i, r in enumerate(data)]
+        positions = body.positions
+        if positions is None:
+            positions = csv_generique.looks_like_positions(mapping, data)
+        if positions:
+            if body.mapping is None and saved is None:
+                csv_generique.prefer_cost_column(header, mapping)
+            # Relevé de positions (D-165) : chaque ligne = titres déjà détenus à la date de sa
+            # colonne, sinon à la date choisie. Pas de type : la colonne est libérée, et la
+            # correspondance retenue sera reconnue comme celle d'un relevé de positions.
+            mapping["type"] = None
+            snapshot_date = body.snapshot_date or date.today()
+            lines = [
+                csv_generique.parse_position(first + i, r, mapping, snapshot_date)
+                for i, r in enumerate(data)
+            ]
+        else:
+            lines = [csv_generique.parse_line(first + i, r, mapping) for i, r in enumerate(data)]
         accounts, parts, plans = {None: account}, [], []
     assets = repository.list_assets(conn)
     fx = None
@@ -220,7 +239,18 @@ def _read_import(
     )
     account_ids = {a.id for a in all_accounts}
     return _Import(
-        header, mapping, profile, prepared, parts, plans, accounts, account_ids, auto, saved_name
+        header,
+        mapping,
+        profile,
+        prepared,
+        parts,
+        plans,
+        accounts,
+        account_ids,
+        auto,
+        saved_name,
+        positions,
+        snapshot_date,
     )
 
 
@@ -362,6 +392,8 @@ def _preview_data(body: ImportIn, client: httpx2.Client, progress: Progress = _n
         "plans": plans,
         "auto_assets": imp.auto_assets,
         "saved_mapping": imp.saved_name,
+        "positions": imp.positions,
+        "snapshot_date": imp.snapshot_date.isoformat() if imp.snapshot_date else None,
     }
 
 

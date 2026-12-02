@@ -791,7 +791,7 @@
             <button type="button" id="import-paste-open">Coller depuis un tableur</button>
           </div>
         </form>
-        <p class="muted small">Relevé Trade Republic ou Binance reconnu tout seul ; sinon, <a href="#" id="import-template">télécharge le modèle</a>. <button type="button" class="tip" data-tip="Relevé reconnu (Trade Republic, Binance « Historique des transactions ») : l'app trouve les comptes et plans qu'il contient et propose de créer ceux qui manquent ; première utilisation, commence par là. Modèle : une ligne par opération, à coller ici ou à importer en CSV. Le fichier ou le texte collé est lu sur ton ordinateur, puis oublié : seules les opérations validées sont enregistrées. Un même relevé importé deux fois ne crée pas de doublons." aria-label="Plus d'infos">?</button></p>
+        <p class="muted small">Relevé Trade Republic ou Binance reconnu tout seul ; sinon, modèle <a href="#" id="import-template">d'opérations</a> ou <a href="#" id="import-template-positions">de positions</a>. <button type="button" class="tip" data-tip="Relevé reconnu (Trade Republic, Binance « Historique des transactions ») : l'app trouve les comptes et plans qu'il contient et propose de créer ceux qui manquent ; première utilisation, commence par là. Modèle d'opérations : une ligne par opération. Modèle de positions : une ligne par titre détenu (quantité, PRU), pour démarrer sans l'historique. À coller ici ou à importer en CSV. Le fichier ou le texte collé est lu sur ton ordinateur, puis oublié : seules les opérations validées sont enregistrées. Un même relevé importé deux fois ne crée pas de doublons." aria-label="Plus d'infos">?</button></p>
       </div>
     </section>
     <section class="card" id="card-recurring" data-card="achats-programmes">
@@ -1111,7 +1111,15 @@
       </label>
     </div>
     <div id="import-generic">
-      <p class="muted small">Colonne de chaque information, proposée d'après les titres. Requis : date, type, actif, quantité, prix ou montant.</p>
+      <div class="import-kind">
+        <div class="segmented small-seg" id="import-kind" role="group" aria-label="Le fichier contient">
+          <button type="button" data-kind="operations">Opérations</button>
+          <button type="button" data-kind="positions">Positions à une date</button>
+        </div>
+        <label class="inline" id="import-snapshot" hidden>Date des positions <input type="date" id="import-snapshot-date" required></label>
+        <button type="button" class="tip" data-tip="Positions : une ligne par titre détenu (quantité et PRU, sinon prix de revient total ou valeur de la ligne), pour démarrer sans saisir l'historique. Chaque ligne devient « Titres déjà détenus » à la date des positions, ou à celle de sa colonne Date. La performance part de ce jour, au cours de clôture ; la plus-value d'avant reste visible dans Positions. Fonds euros : le montant suffit. Montants dans la devise du titre, sinon ajoute une colonne Devise. Une ligne déjà présente dans le compte n'est pas reprise : pour un relevé plus récent, « Vérifier un relevé ». PEA, assurance-vie, PER : pense au champ Versements du compte." aria-label="Plus d'infos">?</button>
+      </div>
+      <p class="muted small" id="import-generic-help">Colonne de chaque information, proposée d'après les titres. Requis : date, type, actif, quantité, prix ou montant.</p>
       <div id="import-mapping" class="import-mapping"></div>
       <p id="import-saved" class="small muted" hidden>Colonnes reprises de <span id="import-saved-name"></span> · <a href="#" id="import-forget">Oublier</a></p>
       <label class="check"><input type="checkbox" id="import-header" checked> La première ligne contient les noms des colonnes</label>
