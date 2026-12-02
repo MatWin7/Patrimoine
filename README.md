@@ -26,8 +26,10 @@ Le logiciel est fourni **sans aucune garantie** (articles 15 et 16 de la licence
 calcul ou une perte de données reste possible. Les versions 0.x sont jeunes. Gardez des
 sauvegardes ailleurs que sur le disque de l'ordinateur.
 
-Le code facultatif d'un profil protège de la curiosité dans l'app, **pas** de la lecture du fichier
-de la base, qui n'est pas chiffré pour l'instant.
+Un profil peut être **chiffré** (case cochée par défaut à la création, mot de passe de 12 caractères
+au moins, clé de secours à noter) : sans le mot de passe ni la clé, son fichier ne se lit pas et
+personne ne peut le récupérer. Un profil non chiffré n'a qu'un code facultatif, qui protège de la
+curiosité dans l'app, **pas** de la lecture du fichier de la base. Voir « Chiffrement » plus bas.
 
 ## Installer sous Windows
 
@@ -106,6 +108,24 @@ Une base par profil, et une sauvegarde automatique par jour dans `sauvegardes/` 
 revérifiée chaque heure ; gardées 14 jours, puis une par mois sur 12 mois, puis une par an). Ne placez pas ce dossier dans OneDrive ou un autre dossier synchronisé : une base
 SQLite copiée pendant l'écriture peut être abîmée. Choisir un autre dossier se fait pour l'instant
 depuis le code : `uv run python -m app.datadir --choisir DOSSIER` (copie vérifiée).
+
+## Chiffrement
+
+- **Le profil** : Réglages, carte Profils (« Chiffrer ce profil » à la création) ou carte Sécurité
+  (chiffrer un profil existant, changer le mot de passe, refaire la clé de secours, ne plus
+  chiffrer). La base est chiffrée avec SQLCipher (AES-256) ; ses sauvegardes et exports le sont aussi.
+- **La clé de secours** (8 groupes de 4 caractères) n'est montrée qu'une fois : imprimez-la ou notez-la
+  hors de l'ordinateur. Mot de passe oublié : « Mot de passe oublié ? » sur l'écran d'accueil.
+  Sans mot de passe ni clé de secours, les données sont perdues.
+- **Les anciennes copies** en clair (sauvegardes d'avant le chiffrement, corbeille, ancien dossier
+  `data/`) sont listées dans Réglages, carte Sécurité : rechiffrer ou supprimer, avec votre accord.
+  Sur Mac, vérifiez aussi que la sauvegarde Time Machine est chiffrée.
+- **Le disque** : chiffrer le profil ne couvre pas les fichiers supprimés, la mémoire d'échange, la
+  veille prolongée ni les relevés téléchargés. Activez le chiffrement du disque : FileVault sur Mac
+  (Réglages Système, Confidentialité et sécurité), « Chiffrement de l'appareil » ou BitLocker sous
+  Windows (Paramètres, Confidentialité et sécurité ; BitLocker demande Windows Pro), LUKS sous Linux.
+  Gardez la clé de récupération du disque hors de l'ordinateur. L'app lit l'état de FileVault sur
+  Mac ; sous Windows elle ne peut pas le lire (droits d'administrateur) : vérifiez-le vous-même.
 
 ## Ce qui sort de votre machine
 

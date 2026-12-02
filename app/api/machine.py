@@ -15,6 +15,7 @@ from app import (
     config,
     db,
     diagnostic,
+    disque,
     outbound,
     profiles,
     settings,
@@ -39,6 +40,12 @@ def health(request: Request) -> dict:
     with db.connection() as conn:
         version = db.schema_version(conn)
     return {**base, "schema_version": version}
+
+
+@router.get("/api/security")
+def security_status() -> dict:
+    """Chiffrement du disque (D-169) : FileVault lu sur Mac, « inconnu » ailleurs."""
+    return disque.status()
 
 
 # --- Avis de mise à jour (D-129) ---------------------------------------------------------------

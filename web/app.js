@@ -288,6 +288,7 @@ function sortRows(tableId, rows, numeric) {
 // Ordre par défaut des tableaux des onglets Revenus, Cible et Fiscalité (avant tout clic) ;
 // key null = l'ordre de l'API, ici celui des comptes choisi dans « Gérer » (D-070).
 const SORT_DEFAULTS = {
+  "security-copies-table": { key: "day", dir: "desc" },
   "income-lines-table": { key: "total", dir: "desc" },
   "income-years-table": { key: "year", dir: "desc" },
   "income-calendar-table": { key: "total", dir: "desc" },

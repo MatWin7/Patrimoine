@@ -91,29 +91,53 @@
       body(box, next) {
         if (!canCreateProfile()) return next("Commencer");
         const form = el("form", { id: "form-tutorial-profile", className: "tutorial-form" });
+        const encrypt = el("input", { name: "encrypt", type: "checkbox", checked: true });
+        const secretTip = tip("Le code évite les regards curieux dans l'app. Il ne chiffre pas les données : le fichier de la base reste lisible sur l'ordinateur. Code oublié : celui qui a installé l'app le retire dans le terminal.");
+        const secretLabel = el("span", { className: "lab" }, "Code (facultatif)", secretTip);
+        const secret = el("input", { name: "code", type: "password", minLength: 4, maxLength: 64, autocomplete: "new-password" });
+        const again = el("input", { name: "confirm", type: "password", minLength: 12, maxLength: 64, autocomplete: "new-password" });
+        const codeLabel = el("label", {}, secretLabel, secret);
+        const againLabel = el("label", {}, "Confirmer le mot de passe", again);
+        // Chiffré par défaut (D-169) : mot de passe de 12 caractères au moins, clé de secours à noter.
+        const sync = () => {
+          const on = encrypt.checked;
+          secretLabel.firstChild.textContent = on ? "Mot de passe (12 caractères au moins)" : "Code (facultatif)";
+          secret.minLength = on ? 12 : 4;
+          secret.required = on;
+          again.required = on;
+          againLabel.hidden = !on;
+          secretTip.hidden = on;
+        };
+        encrypt.addEventListener("change", sync);
         form.append(
           el("label", {}, "Ton prénom", el("input", { name: "name", required: true, maxLength: 40, autocomplete: "given-name" })),
-          el(
-            "label",
-            {},
-            el("span", { className: "lab" }, "Code (facultatif)", tip("Le code évite les regards curieux dans l'app. Il ne chiffre pas les données : le fichier de la base reste lisible sur l'ordinateur. Code oublié : celui qui a installé l'app le retire dans le terminal.")),
-            el("input", { name: "code", type: "password", minLength: 4, maxLength: 64, autocomplete: "new-password" }),
-          ),
+          el("label", { className: "check" }, encrypt, "Chiffrer mes données", tip("La base est chiffrée (AES-256) : sans le mot de passe, le fichier ne se lit pas, même copié ailleurs. Une clé de secours à noter te sera donnée ; sans mot de passe ni clé, les données sont perdues. Décoché, le fichier reste en clair, avec un code facultatif contre les regards curieux.")),
+          codeLabel,
+          againLabel,
         );
+        sync();
         const error = el("p", { className: "ko small", hidden: true, role: "alert" });
         form.append(error);
         form.addEventListener("submit", async (e) => {
           e.preventDefault();
+          if (encrypt.checked && secret.value !== again.value) {
+            error.textContent = "Les deux mots de passe sont différents.";
+            error.hidden = false;
+            again.select();
+            return;
+          }
           try {
             const created = await api("/api/profiles", {
               method: "POST",
-              body: JSON.stringify({ name: form.name.value, code: form.code.value || null, adopt_empty: !inDemo() }),
+              body: JSON.stringify({ name: form.name.value, code: secret.value || null, adopt_empty: !inDemo(), encrypt: encrypt.checked }),
             });
+            // Clé de secours : notée avant que la page ne se recharge (elle ne sera plus montrée).
+            if (created.recovery_key) await window.patrimoineProfils.showRecoveryKey(created.recovery_key, created.name);
             if (inDemo()) {
               // Depuis la démo, le nouveau profil est à côté : on l'ouvre (le code saisi sert ici).
               await api(`/api/profiles/${encodeURIComponent(created.id)}/open`, {
                 method: "POST",
-                body: JSON.stringify({ code: form.code.value || "" }),
+                body: JSON.stringify({ code: secret.value || "" }),
               });
             }
             store.set("sessionStorage", RESUME_KEY, "1");

@@ -195,6 +195,7 @@ a.icon-button.active { color: var(--on-inverse); background: var(--inverse); }
 .pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--text-3); }
 .pill.ok::before { background: var(--ok); }
 .pill.ko::before { background: var(--ko); }
+.pill.warn::before { background: var(--warn); }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* Cartes : blanches sur le fond gris, une ombre courte et nette, pas de filet (D-133). */
@@ -1139,3 +1140,34 @@ td { padding: var(--s-2) var(--s-3); font-size: var(--t-sm); }
 /* Choix « Opérations / Positions à une date » de l'import (D-165). */
 .import-kind { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); margin-bottom: var(--s-2); }
 .import-kind label.inline { white-space: nowrap; }
+
+/* Chiffrement (D-169) : création d'un profil chiffré, clé de secours, carte Sécurité */
+#form-profile-new > label:first-child { flex: 1 1 100%; }
+#form-profile-new button[type="submit"] { order: 5; margin-left: auto; }
+#form-profile-new [data-encrypt-field] { order: 3; }
+.profile-new label.profile-new-encrypt { flex: 1 1 100%; flex-direction: row; align-items: center; gap: var(--s-2); order: 2; }
+.profile-new label.profile-new-encrypt input { width: auto; }
+.profile-new:has(.profile-new-encrypt input:not(:checked)) [data-encrypt-field] { display: none; }
+.picker-code .link-plain, .profile-open .link-plain { align-self: flex-start; }
+.recovery-dialog { width: min(480px, calc(100vw - 32px)); }
+.recovery-dialog h2 { margin: 0 0 var(--s-3); }
+.recovery-key { margin: var(--s-4) 0; padding: var(--s-4); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); text-align: center; }
+.recovery-key code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: var(--t-xl); font-weight: 600; letter-spacing: 0.04em; overflow-wrap: anywhere; user-select: all; }
+.recovery-form { display: flex; flex-direction: column; gap: var(--s-3); }
+.recovery-form .picker-actions { justify-content: space-between; }
+.recovery-form .picker-actions .ic { margin-right: var(--s-2); }
+.security-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); margin: var(--s-2) 0 0; }
+.security-row .profile-row-actions { margin-left: auto; flex-wrap: wrap; }
+#security-profile h3, #security-disk h3, #security-copies h3 { margin: 0 0 var(--s-2); }
+#security-reminders:not(:empty) { display: grid; gap: var(--s-2); margin: var(--s-3) 0; }
+#security-copies-table td.check, #security-copies-table th:first-child { width: 1%; }
+#security-copies-table input { width: auto; }
+#form-security-copies { margin-top: var(--s-3); }
+#form-security-copies button.danger { background: var(--ko); border-color: var(--ko); color: var(--on-accent); box-shadow: none; outline: none; }
+#form-security-copies button.danger:focus-visible { outline: 2px solid var(--ko); outline-offset: 2px; }
+/* Impression de la clé de secours : seule la fenêtre sort, sans boutons. */
+@media print {
+  body:has(#dlg-recovery[open]) > *:not(#dlg-recovery) { display: none !important; }
+  #dlg-recovery { position: static; width: auto; max-height: none; margin: 0; padding: 0; box-shadow: none; color: var(--text); background: var(--bg); }
+  #dlg-recovery .tip, #dlg-recovery form { display: none; }
+}

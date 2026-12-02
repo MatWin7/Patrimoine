@@ -62,13 +62,56 @@
 
   // Cadenas d'un profil qui a un code : écran « Qui consulte ? », menu du profil, carte Profils
   // de Réglages (D-154). Placé par la feuille de style selon l'endroit.
-  function lockIcon() {
+  function lockIcon(profile) {
+    const text = profile?.encrypted ? "Chiffré, protégé par un mot de passe" : "Protégé par un code";
     const lock = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     lock.setAttribute("class", "ic picker-lock");
     lock.setAttribute("role", "img");
-    lock.setAttribute("aria-label", "Protégé par un code");
-    lock.innerHTML = '<title>Protégé par un code</title><use href="#i-lock"/>';
+    lock.setAttribute("aria-label", text);
+    const title = document.createElementNS("http://www.w3.org/2000/svg", "title");
+    title.textContent = text;
+    const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+    use.setAttribute("href", "#i-lock");
+    lock.append(title, use);
     return lock;
+  }
+
+  // Clé de secours (D-169) : montrée une seule fois, dans une fenêtre qu'on ne ferme pas sans
+  // l'avoir notée (la touche Échap est sans effet) ; pour le vérifier, on retape l'un de ses huit
+  // groupes. Rendue une fois la clé notée : la page peut alors se recharger. La clé n'est gardée
+  // nulle part par la page, et effacée de la fenêtre à sa fermeture.
+  function showRecoveryKey(key, profileName) {
+    return new Promise((resolve) => {
+      const dlg = $("dlg-recovery");
+      const form = $("form-recovery");
+      const groups = key.split("-");
+      const asked = Math.floor(Math.random() * groups.length);
+      $("recovery-profile").textContent = profileName;
+      $("recovery-code").textContent = key;
+      $("recovery-n").textContent = String(asked + 1);
+      form.reset();
+      showError($("recovery-error"), "");
+      dlg.oncancel = (e) => e.preventDefault();
+      $("recovery-print").onclick = () => window.print();
+      form.onsubmit = (e) => {
+        e.preventDefault();
+        const typed = form.check.value.replace(/[\s-]/g, "").toUpperCase().replace(/0/g, "O").replace(/1/g, "I");
+        if (typed !== groups[asked]) {
+          showError($("recovery-error"), `Ce n'est pas le groupe n° ${asked + 1}. Vérifie la clé notée.`);
+          form.check.select();
+          return;
+        }
+        dlg.oncancel = null;
+        dlg.close();
+      };
+      dlg.addEventListener("close", () => {
+        $("recovery-code").textContent = "";
+        form.reset();
+        resolve();
+      }, { once: true });
+      dlg.showModal();
+      form.check.focus();
+    });
   }
 
   // Message vert après une action sur les profils (D-154) : la page se recharge juste après,
@@ -121,6 +164,7 @@
     "app/dettes.js",
     "app/divisions.js",
     "app/sante.js",
+    "app/securite.js",
     "app/demarrage.js",
   ];
 
@@ -195,13 +239,15 @@
       name.textContent = p.name;
       button.append(avatar(p), name);
       if (p.has_code) {
-        button.title = "Protégé par un code";
-        button.append(lockIcon());
+        button.title = p.encrypted ? "Chiffré, protégé par un mot de passe" : "Protégé par un code";
+        button.append(lockIcon(p));
       }
       button.addEventListener("click", () => {
         if (!p.has_code) return open(p);
         chosen = p;
         $("picker-name").textContent = p.name;
+        $("picker-secret").textContent = p.encrypted ? "Mot de passe" : "Code";
+        $("picker-forgot").hidden = !p.encrypted;
         $("picker-list").hidden = true;
         form.hidden = false;
         form.reset();
@@ -219,6 +265,44 @@
       form.hidden = true;
       $("picker-list").hidden = false;
     });
+    // Mot de passe oublié (D-169) : la clé de secours rouvre le profil et en fixe un nouveau.
+    const recover = $("picker-recover");
+    $("picker-forgot").addEventListener("click", () => {
+      $("picker-recover-name").textContent = chosen.name;
+      form.hidden = true;
+      recover.hidden = false;
+      recover.reset();
+      showError($("picker-recover-error"), "");
+      recover.key.focus();
+    });
+    $("picker-recover-back").addEventListener("click", () => {
+      recover.hidden = true;
+      form.hidden = false;
+      form.code.focus();
+    });
+    recover.addEventListener("submit", (e) => {
+      e.preventDefault();
+      recoverProfile(chosen, recover, $("picker-recover-error"));
+    });
+  }
+
+  // Rouvre un profil chiffré avec sa clé de secours et un nouveau mot de passe : l'ancien ne sert
+  // plus. Le profil garde sa clé de secours ; le mot de passe oublié reste dans les anciennes
+  // copies de profils.json (nouvelle clé de secours dans Réglages > Sécurité pour les couper).
+  async function recoverProfile(profile, form, errorEl) {
+    const button = form.querySelector("button[type=submit]");
+    button.disabled = true;
+    button.setAttribute("aria-busy", "true");
+    try {
+      await call(`/api/profiles/${encodeURIComponent(profile.id)}/open`, { recovery_key: form.key.value, new_code: form.password.value });
+      reloadWith("Profil rouvert avec la clé de secours. Nouveau mot de passe enregistré.");
+    } catch (err) {
+      showError(errorEl, err.message);
+      form.key.select();
+    } finally {
+      button.disabled = false;
+      button.removeAttribute("aria-busy");
+    }
   }
 
   // --- Profil ouvert : nom en haut de la page, code ---------------------------------------
@@ -230,6 +314,8 @@
     const others = profiles.filter((p) => p.id !== profile.id);
     const box = $("profile-others");
     const form = $("form-profile-open");
+    const recover = $("form-profile-recover");
+    recover.hidden = true;
     box.hidden = !others.length;
     $("profile-others-title").hidden = !others.length;
     box.setAttribute("aria-labelledby", "profile-others-title");
@@ -253,13 +339,16 @@
       name.textContent = p.name;
       button.append(avatar(p), name);
       if (p.has_code) {
-        button.title = "Protégé par un code";
-        button.append(lockIcon());
+        button.title = p.encrypted ? "Chiffré, protégé par un mot de passe" : "Protégé par un code";
+        button.append(lockIcon(p));
       }
       button.addEventListener("click", () => {
         if (!p.has_code) return open(p);
         chosen = p;
         $("profile-open-name").textContent = p.name;
+        $("profile-open-secret").textContent = p.encrypted ? "Mot de passe" : "Code";
+        $("profile-open-forgot").hidden = !p.encrypted;
+        recover.hidden = true;
         form.hidden = false;
         form.reset();
         showError($("profile-open-error"), "");
@@ -273,7 +362,24 @@
     };
     $("profile-open-cancel").onclick = () => {
       form.hidden = true;
+      recover.hidden = true;
       chosen = null;
+    };
+    $("profile-open-forgot").onclick = () => {
+      $("profile-recover-name").textContent = chosen.name;
+      form.hidden = true;
+      recover.hidden = false;
+      recover.reset();
+      showError($("profile-recover-error"), "");
+      recover.key.focus();
+    };
+    $("profile-recover-cancel").onclick = () => {
+      recover.hidden = true;
+      form.hidden = false;
+    };
+    recover.onsubmit = (e) => {
+      e.preventDefault();
+      recoverProfile(chosen, recover, $("profile-recover-error"));
     };
   }
 
@@ -487,17 +593,20 @@
       form.append(field("Nom", name));
       let current = null;
       let fresh = null;
+      // Profil chiffré (D-169) : un mot de passe de 12 caractères au moins, jamais retiré ici
+      // (« Ne plus chiffrer » est dans la carte Sécurité).
+      const secret = p.encrypted ? "mot de passe" : "code";
       if (mine) {
         if (p.has_code) {
           current = input("current", { type: "password", autocomplete: "current-password" });
-          form.append(field("Code actuel", current));
+          form.append(field(p.encrypted ? "Mot de passe actuel" : "Code actuel", current));
         }
-        fresh = input("new", { type: "password", autocomplete: "new-password", minLength: 4, placeholder: p.has_code ? "Vide : inchangé" : "Facultatif" });
-        form.append(field(p.has_code ? "Nouveau code" : "Code", fresh));
+        fresh = input("new", { type: "password", autocomplete: "new-password", minLength: p.encrypted ? 12 : 4, placeholder: p.has_code ? "Vide : inchangé" : "Facultatif" });
+        form.append(field(p.has_code ? `Nouveau ${secret}` : "Code", fresh));
       } else {
         if (p.has_code) {
           current = input("code", { type: "password", autocomplete: "current-password", required: true });
-          form.append(field(`Code de ${p.name}`, current));
+          form.append(field(`${p.encrypted ? "Mot de passe" : "Code"} de ${p.name}`, current));
         }
         const note = document.createElement("p");
         note.className = "muted small";
@@ -505,7 +614,7 @@
         form.append(note);
       }
       const box = actions("Enregistrer");
-      if (mine && p.has_code) {
+      if (mine && p.has_code && !p.encrypted) {
         box.prepend(linkButton("Retirer le code", "link", () => {
           if (!current.value) {
             showError(error, "Tape ton code actuel pour le retirer.");
@@ -530,7 +639,7 @@
           return;
         }
         if (code !== undefined && p.has_code && !current.value) {
-          showError(error, "Tape ton code actuel pour le changer.");
+          showError(error, `Tape ton ${secret} actuel pour le changer.`);
           current.focus();
           return;
         }
@@ -543,7 +652,7 @@
             await send(`/api/profiles/${encodeURIComponent(p.id)}`, { method: "PATCH", body: { name: newName, code: mine ? "" : current?.value ?? "" } });
           }
           if (renamed) reloadWith(`Profil ${newName} enregistré.`);
-          else reloadWith(code ? "Code enregistré." : "Code retiré.");
+          else reloadWith(code ? (p.encrypted ? "Mot de passe enregistré." : "Code enregistré.") : "Code retiré.");
         } catch (err) {
           showError(error, err.message);
           current?.select();
@@ -564,7 +673,7 @@
       const confirm = input("confirm", { maxLength: 40, required: true, placeholder: p.name });
       form.append(warning, field(`Retape « ${p.name} » pour confirmer`, confirm));
       const code = input("code", { type: "password", autocomplete: "current-password" });
-      if (p.has_code) form.append(field(`Code de ${p.name}`, code));
+      if (p.has_code) form.append(field(`${p.encrypted ? "Mot de passe" : "Code"} de ${p.name}`, code));
       form.append(actions("Supprimer", "danger"));
       form.addEventListener("submit", async (e) => {
         e.preventDefault();
@@ -620,7 +729,7 @@
         tag.textContent = "(Actif)";
         name.append(tag);
       }
-      if (p.has_code) name.append(lockIcon());
+      if (p.has_code) name.append(lockIcon(p));
       const tools = document.createElement("span");
       tools.className = "profile-row-actions";
       if (p.demo) {
@@ -642,10 +751,25 @@
     $("profile-demo-add").addEventListener("click", () => addDemo());
 
     const form = $("form-profile-new");
+    // Chiffré par défaut (D-169) : mot de passe retapé ; décoché, le profil reste en clair.
+    const syncEncrypt = () => {
+      for (const el of form.querySelectorAll("[data-encrypt-field] input")) el.required = form.encrypt.checked;
+    };
+    form.encrypt.addEventListener("change", syncEncrypt);
+    syncEncrypt();
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
+      const encrypt = form.encrypt.checked;
+      if (encrypt && form.password.value !== form.confirm.value) {
+        showError($("profile-new-error"), "Les deux mots de passe sont différents.");
+        form.confirm.select();
+        return;
+      }
+      showError($("profile-new-error"), "");
       try {
-        const created = await call("/api/profiles", { name: form.name.value });
+        const body = encrypt ? { name: form.name.value, encrypt: true, code: form.password.value } : { name: form.name.value };
+        const created = await call("/api/profiles", body);
+        if (created.recovery_key) await showRecoveryKey(created.recovery_key, created.name);
         reloadWith(`Profil ${created.name} enregistré.`);
       } catch (err) {
         showError($("profile-new-error"), err.message);
@@ -679,16 +803,8 @@
         if (restore.secret.value) extra["X-Restore-Secret"] = encodeURIComponent(restore.secret.value);
         if (restore.new_password.value) extra["X-Restore-New-Password"] = encodeURIComponent(restore.new_password.value);
         const restored = await send(`/api/profiles/restore?name=${encodeURIComponent(restore.name.value)}`, { raw: await file.arrayBuffer(), extra });
-        if (restored.recovery_key) {
-          // Copie rechiffrée (D-168) : nouvelle clé de secours, montrée une seule fois, jamais
-          // gardée par la page ; le rechargement attend que la personne l'ait notée.
-          const box = $("profile-restore-key");
-          box.querySelector("code").textContent = restored.recovery_key;
-          box.hidden = false;
-          restore.hidden = true;
-          box.querySelector("button").addEventListener("click", () => reloadWith(`Profil ${restored.name} restauré.`), { once: true });
-          return;
-        }
+        // Copie rechiffrée (D-168) : nouvelle clé de secours, montrée une seule fois.
+        if (restored.recovery_key) await showRecoveryKey(restored.recovery_key, restored.name);
         reloadWith(`Profil ${restored.name} restauré.`);
       } catch (err) {
         if (err.need) showSecret(err.need);
@@ -699,6 +815,10 @@
       }
     });
   }
+
+  // Pour la carte Sécurité (web/app/securite.js), qui montre les mêmes formulaires et la même
+  // fenêtre de clé de secours.
+  window.patrimoineProfils = { send, call, showError, reloadWith, openInline, field, input, actions, linkButton, showRecoveryKey };
 
   (async () => {
     let state = { enabled: false, profiles: [], current: null };
