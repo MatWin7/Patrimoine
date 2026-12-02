@@ -48,7 +48,7 @@ const toneClass = (value) => (/^-?0([.,]0+)?$/.test(value) ? "" : value.startsWi
 const signClass = (value) => (value.startsWith("-") ? "num ko" : "num ok");
 
 // Le message s'efface en fondu : 15 s pour une erreur (le temps de la lire), 5 s sinon.
-const MESSAGE_DELAY = { error: 15000, ok: 5000 };
+const MESSAGE_DELAY = { error: 15000, info: 10000, ok: 5000 }; // info : un conseil à lire
 let messageTimer;
 
 // `isError` : true = rouge ; "info" = gris neutre (consigne, pas un succès) ; sinon vert.
@@ -60,7 +60,7 @@ function showMessage(text, isError = false) {
   el.hidden = false;
   syncToasts();
   clearTimeout(messageTimer);
-  messageTimer = setTimeout(() => hideToast(el), isError === true ? MESSAGE_DELAY.error : MESSAGE_DELAY.ok);
+  messageTimer = setTimeout(() => hideToast(el), isError === true ? MESSAGE_DELAY.error : isInfo ? MESSAGE_DELAY.info : MESSAGE_DELAY.ok);
 }
 
 // Champs « Depuis le / Jusqu'au » (Performance, Comparaison, D-148). `bounds` ({ min, max },
@@ -142,6 +142,12 @@ function profileHeaders() {
 }
 
 function checkProfile(res) {
+  // Accès refusé (D-167) : Patrimoine relancé depuis l'ouverture de la page ; recharger
+  // affiche la page qui dit de le rouvrir depuis son icône.
+  if (res.headers.get("X-Acces") === "required") {
+    location.reload();
+    throw new Error("Patrimoine a été relancé.");
+  }
   const flag = res.headers.get("X-Profile");
   if (flag !== "required" && flag !== "changed") return;
   location.reload();

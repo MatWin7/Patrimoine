@@ -133,7 +133,7 @@ def main(sortie: Path) -> None:
         import httpx2
         from fastapi.testclient import TestClient
 
-        from app import db, demo
+        from app import acces, db, demo
         from app import main as api
         from app.main import app, http_client
 
@@ -144,6 +144,7 @@ def main(sortie: Path) -> None:
             transport=httpx2.MockTransport(coupe)
         )
         api.ALLOWED_HOSTS = api.ALLOWED_HOSTS | {"testserver"}
+        acces.disable()  # jeton de lancement (D-167) : le TestClient n'a pas le cookie
 
         resultat = {"routes": _routes(app), "openapi": app.openapi(), "bases": {}}
         for base, remplir in BASES.items():

@@ -82,10 +82,18 @@ jobs:
             if (-not $port) { throw "Le serveur n'a pas répondu en 60 s" }
             $version = (uv run python -m app.version).Trim()
             if ($health.version -ne $version) { throw "Version $($health.version), attendue $version" }
-            $page = Invoke-WebRequest "http://127.0.0.1:$port/" -UseBasicParsing
+            # Jeton de lancement (D-167) : sans le secret du fichier du port, page et API refusées.
+            $secret = (Get-Content $portFile -Raw | ConvertFrom-Json).secret
+            if (-not $secret) { throw 'Secret de lancement absent du fichier du port' }
+            foreach ($path in '/', '/api/portfolio') {
+              $refus = Invoke-WebRequest "http://127.0.0.1:$port$path" -UseBasicParsing -SkipHttpErrorCheck
+              if ($refus.StatusCode -ne 403) { throw "$path sans le secret : $($refus.StatusCode)" }
+            }
+            $headers = @{ 'X-Patrimoine-Acces' = $secret }
+            $page = Invoke-WebRequest "http://127.0.0.1:$port/" -UseBasicParsing -Headers $headers
             if ($page.StatusCode -ne 200 -or $page.Content -notmatch '<title>') { throw 'Page absente' }
             foreach ($path in '/styles.css', '/app.js', '/vendor/chart.umd.js', '/api/portfolio') {
-              $res = Invoke-WebRequest "http://127.0.0.1:$port$path" -UseBasicParsing
+              $res = Invoke-WebRequest "http://127.0.0.1:$port$path" -UseBasicParsing -Headers $headers
               if ($res.StatusCode -ne 200) { throw "$path : $($res.StatusCode)" }
             }
             if (-not (Test-Path (Join-Path $data 'patrimoine.db'))) { throw 'Base non créée' }

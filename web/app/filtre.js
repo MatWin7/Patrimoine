@@ -194,7 +194,8 @@ syncPerfControls(null);
 
 // --- Alerte de variation du jour ------------------------------------------------------
 // Tout se passe dans le navigateur : seuil gardé en local, notification affichée par le
-// système (aucun service tiers). La notification ne contient que des pourcentages.
+// système (aucun service tiers). Le centre de notifications de Windows ou de macOS garde son
+// texte : il ne contient ni nom de ligne ni chiffre (D-167), le détail reste dans le bandeau.
 
 const ALERT_KEY = PREF + "alerte";
 const ALERT_SEEN_KEY = PREF + "alerte.vue";
@@ -235,7 +236,7 @@ function checkAlerts(portfolio) {
   if (!items.length) return;
   const text = items.map((i) => `${i.label} ${formatPct(i.pct)}`).join(", ");
   el.querySelector("[data-text]").textContent = `Variation du jour au-delà de ${formatDecimal(String(threshold))} % : ${text}.`;
-  notifyOnce(items, text);
+  notifyOnce(items);
 }
 
 $("alert").querySelector("[data-close-toast]").addEventListener("click", () => {
@@ -245,13 +246,15 @@ $("alert").querySelector("[data-close-toast]").addEventListener("click", () => {
 });
 
 // Une notification par jour au plus pour chaque ligne, même si la page se recharge.
-function notifyOnce(items, text) {
+const NOTIFY_TEXT = "Une ligne a fortement varié aujourd'hui. Le détail est dans l'app.";
+
+function notifyOnce(items) {
   if (!alertPref.notify || !("Notification" in window) || Notification.permission !== "granted") return;
   const today = new Date().toISOString().slice(0, 10);
   const seen = loadPref(ALERT_SEEN_KEY, { day: today, keys: [] });
   if (seen.day !== today) Object.assign(seen, { day: today, keys: [] });
   if (items.every((i) => seen.keys.includes(i.key))) return;
-  new Notification("Patrimoine : forte variation", { body: text, tag: "patrimoine-variation" });
+  new Notification("Patrimoine", { body: NOTIFY_TEXT, tag: "patrimoine-variation" });
   seen.keys = [...new Set([...seen.keys, ...items.map((i) => i.key)])];
   savePref(ALERT_SEEN_KEY, seen);
 }

@@ -175,10 +175,14 @@ def run(
     webview.settings["ALLOW_DOWNLOADS"] = True
     webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = True
 
+    from app import acces
+
     width, height, maximized = load_size(storage)
     window = webview.create_window(
         TITLE,
-        window_url(url),
+        # Entrée par un ticket à usage unique (D-167) : la fenêtre reçoit le cookie du secret de
+        # ce lancement, puis affiche l'app à l'adresse window_url(url), sans ticket.
+        acces.entry_url(url, window=True),
         width=width,
         height=height,
         min_size=MIN_SIZE,
@@ -310,11 +314,14 @@ def info() -> dict[str, bool]:
 
 
 def open_app_in_browser() -> bool:
-    """Ouvre l'app dans le navigateur habituel (sans le marqueur de la fenêtre)."""
+    """Ouvre l'app dans le navigateur habituel (sans le marqueur de la fenêtre), par l'entrée
+    avec un ticket neuf : le navigateur n'a pas le cookie de la fenêtre (D-167)."""
+    from app import acces
+
     actions = dict(_actions)  # copie : la fenêtre peut se fermer pendant la requête
     if _current is None or "url" not in actions:
         return False
-    return bool(actions["open_in_browser"](actions["url"]))
+    return bool(actions["open_in_browser"](acces.entry_url(actions["url"])))
 
 
 def open_data_folder() -> bool:

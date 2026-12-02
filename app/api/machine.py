@@ -1,14 +1,26 @@
 """Routes de la machine, communes à tous les profils : état de l'app, avis de mise à jour
 (D-129), carte Réglages (D-130), page de démarrage (D-134), « Ce qui sort » (D-131), diagnostic
-(D-132) et bouton « Fenêtre » (D-125, D-127)."""
+(D-132), bouton « Fenêtre » (D-125, D-127) et entrée par le jeton de lancement (D-167)."""
 
 from datetime import date
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi.responses import FileResponse, RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
-from app import backup, config, db, diagnostic, outbound, profiles, settings, startpage, updates
+from app import (
+    acces,
+    backup,
+    config,
+    db,
+    diagnostic,
+    outbound,
+    profiles,
+    settings,
+    startpage,
+    updates,
+)
 from app.api import deps
 from app.api.deps import HttpClient, body_up_to
 from app.schemas import SettingsIn, StartPageIn, UpdatesIn
@@ -171,6 +183,36 @@ def diagnostic_report(request: Request) -> dict:
     return {"text": text, "report_url": diagnostic.REPORT_URL}
 
 
+# --- Jeton de lancement (D-167) ---------------------------------------------------------------
+ACCESS_PAGE = Path(__file__).resolve().parent.parent.parent / "web" / "acces.html"
+
+
+@router.get("/entree")
+def enter(request: Request, ticket: str = "", fenetre: str | None = None) -> Response:
+    """Adresse ouverte par l'app : le ticket à usage unique est échangé contre le cookie du
+    secret de ce lancement, puis la page de l'app s'affiche (adresse sans ticket). Ticket déjà
+    servi ou périmé (retour arrière, ancien onglet) : la page passe si le cookie est déjà là,
+    sinon elle dit de rouvrir Patrimoine depuis son icône."""
+    target = "/?fenetre" if fenetre is not None else "/"  # deux adresses fixes, jamais reprises
+    name = acces.cookie_name(request.url.port)
+    if acces.granted(request.cookies.get(name), None):
+        return RedirectResponse(target, 303)
+    if not acces.use_ticket(ticket[:100]):
+        return FileResponse(ACCESS_PAGE, status_code=403, headers={"X-Acces": "required"})
+    response = RedirectResponse(target, 303)
+    # Cookie de session (effacé à la fermeture), inaccessible au JavaScript, jamais envoyé
+    # depuis un autre site. Pas « Secure » : l'app est servie en http sur 127.0.0.1.
+    response.set_cookie(name, acces.secret() or "", httponly=True, samesite="strict", path="/")
+    return response
+
+
+@router.post("/api/acces/ticket")
+def access_ticket() -> dict:
+    """Ticket pour ouvrir la page une fois : demandé par le lanceur suivant, qui prouve par
+    l'en-tête qu'il connaît le secret (contrôlé par launch_access, comme toute l'API)."""
+    return {"ticket": acces.new_ticket() if acces.enabled() else ""}
+
+
 @router.post("/api/window/focus")
 def window_focus() -> dict:
     """Second lancement de l'app (D-125) : ramène devant la fenêtre déjà ouverte. Ne lit ni
@@ -189,7 +231,8 @@ def window_info() -> dict:
     """La page s'affiche-t-elle dans la fenêtre de l'app, et peut-elle remettre le zoom à 100 %."""
     from app import window
 
-    return window.info()
+    # « page » : une requête est déjà venue avec le cookie de l'entrée (essai de la fenêtre en CI).
+    return {**window.info(), "page": acces.cookie_seen()}
 
 
 @router.post("/api/window/browser")

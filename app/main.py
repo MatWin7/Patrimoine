@@ -5,10 +5,10 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse, PlainTextResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
-from app import db, diagnostic, profiles
+from app import acces, db, diagnostic, profiles
 from app.api import (
     aave,
     accounts,
@@ -131,6 +131,42 @@ async def profile_scope(request: Request, call_next):
         return await call_next(request)
     finally:
         db.current_profile_db.reset(token)
+
+
+# Jeton de lancement (D-167) : 127.0.0.1 est commun à toutes les sessions de l'ordinateur. Seule
+# la page ouverte par l'app (cookie remis par /entree) ou le lanceur suivant (en-tête) passent.
+# Les fichiers JS, CSS et images de web/ restent libres : ils ne contiennent aucune donnée.
+# Déclaré après profile_scope : il passe avant lui, après les contrôles du site et de l'origine.
+APP_PAGES = {"/", "/index.html"}
+ACCESS_PAGE = WEB_DIR / "acces.html"
+
+
+def _needs_access(request: Request) -> bool:
+    path = request.url.path
+    if path.startswith("/api/"):  # /api/health : le lanceur reconnaît l'app sans le secret
+        return not (path == "/api/health" and request.method == "GET")
+    return path in APP_PAGES
+
+
+def access_refused(request: Request):
+    """Page « ouvre Patrimoine depuis son icône », ou refus en texte pour l'API."""
+    if request.url.path.startswith("/api/"):
+        return PlainTextResponse(
+            "Accès refusé : ouvre Patrimoine depuis son icône.",
+            403,
+            headers={"X-Acces": "required"},
+        )
+    return FileResponse(ACCESS_PAGE, status_code=403, headers={"X-Acces": "required"})
+
+
+@app.middleware("http")
+async def launch_access(request: Request, call_next):
+    if not _needs_access(request):
+        return await call_next(request)
+    cookie = request.cookies.get(acces.cookie_name(request.url.port))
+    if not acces.granted(cookie, request.headers.get(acces.HEADER)):
+        return access_refused(request)
+    return await call_next(request)
 
 
 # Noms de site acceptés dans l'en-tête Host. Tout autre nom est refusé : une page web piégée

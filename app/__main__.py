@@ -9,7 +9,6 @@ messages dans un journal, erreur de démarrage montrée dans une boîte de dialo
 
 import argparse
 import sys
-import traceback
 
 from app import console, datadir, launcher
 from app.datadir import DataDirError
@@ -52,10 +51,10 @@ def main(argv: list[str] | None = None) -> int:
         if not isinstance(err.code, str):
             raise
         code = launcher.fail(err.code)
-    except Exception:  # noqa: BLE001 : sans console, une erreur imprévue serait invisible
+    except Exception as err:  # noqa: BLE001 : sans console, une erreur imprévue serait invisible
         if log is None:
             raise
-        traceback.print_exc()
+        console.print_error(err, "lancement")  # type et lignes de app/ seulement (D-167)
         code = launcher.fail("Erreur imprévue (détail dans le journal).")
     if code and log is not None:
         console.alert(console.startup_error_text(launcher.startup_errors, log))

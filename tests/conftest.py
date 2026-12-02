@@ -1,7 +1,7 @@
 import httpx2
 import pytest
 
-from app import main, prices
+from app import acces, main, prices
 from app.main import app, http_client
 
 
@@ -46,6 +46,8 @@ def no_network(monkeypatch):
     monkeypatch.delenv("COINGECKO_API_KEY", raising=False)
     # Nom de site utilisé par le TestClient de FastAPI, refusé hors des tests (D-039).
     monkeypatch.setattr(main, "ALLOWED_HOSTS", main.ALLOWED_HOSTS | {"testserver"})
+    # Jeton de lancement (D-167) : accès ouvert aux TestClient ; tests/test_acces.py le referme.
+    acces.disable()
     app.dependency_overrides[http_client] = fake_client
     prices._previous_close.clear()  # mémoire du processus : repartir de zéro à chaque test
     prices._history_checked.clear()

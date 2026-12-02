@@ -125,7 +125,10 @@ Seulement des demandes publiques, sans montant ni quantité :
 Ces services voient votre adresse IP et le ticker demandé, comme pour toute visite de leur site.
 Dans l'app, Réglages (roue dentée) > Aide > « Ce qui sort de cet ordinateur » reprend cette liste
 avec le nombre de requêtes depuis le lancement ; toute autre adresse est bloquée par l'app.
-L'app n'écoute que sur `127.0.0.1` : elle n'est pas joignable depuis un autre appareil.
+L'app n'écoute que sur `127.0.0.1` : elle n'est pas joignable depuis un autre appareil. Sur cet
+ordinateur, seule la fenêtre (ou l'onglet) qu'elle ouvre elle-même peut lire vos données : une
+autre session ou un autre programme reçoit un refus. Un onglet resté ouvert après une relance
+affiche « Ouvre Patrimoine depuis son icône » : relancez Patrimoine.
 
 Hors de la portée de l'app, sans aucun montant : le moteur de la fenêtre (WebView2 sous Windows)
 envoie sa propre télémétrie selon le réglage « Diagnostics » de Windows, et Windows le met à jour.

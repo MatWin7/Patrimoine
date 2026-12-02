@@ -8,7 +8,7 @@ Tableau de bord **local** pour suivre un patrimoine financier (actions/ETF, cryp
 3. **Seules requêtes sortantes** : prix publics par ticker/id, taux de change et indices publics (inflation Eurostat, D-045), taux de dépôt et d'emprunt publics d'Aave par chaîne et jeton (au plus une fois par jour, D-095), numéro de la dernière version publiée sur GitHub (au plus une fois par jour, seulement si l'utilisateur l'a accepté, D-129), sans montant, quantité ni adresse de portefeuille.
 4. **Aucun secret dans le dépôt** : clés dans `.env` (ignoré par git), `.env.example` ne contient que les noms. Jamais d'identifiants bancaires.
 5. **Données fictives** dans les tests, exemples et fixtures. Débogage sur `data/demo.db`, jamais sur les vraies bases (dossier des données, D-119).
-6. Serveur lié à **`127.0.0.1`** uniquement, et qui ne répond qu'aux noms `localhost` et `127.0.0.1` (D-039) ; l'API refuse les requêtes venues d'un autre site, CSP stricte (D-080).
+6. Serveur lié à **`127.0.0.1`** uniquement, et qui ne répond qu'aux noms `localhost` et `127.0.0.1` (D-039) ; l'API refuse les requêtes venues d'un autre site, CSP stricte (D-080) ; page et API réservées à la page ouverte par l'app (jeton de lancement, D-167).
 7. **`Decimal`, jamais `float`** pour montants, prix, quantités et taux (stockés en TEXT dans SQLite).
 
 ## Stack
@@ -39,6 +39,7 @@ for f in web/*.js web/app/*.js; do node --check "$f"; done  # syntaxe du front (
 
 ## Architecture
 ```text
+app/acces.py       jeton de lancement (D-167) : secret par lancement, ticket à usage unique /entree → cookie HttpOnly par port, en-tête X-Patrimoine-Acces du lanceur suivant (secret dans le fichier du port) ; contrôle `launch_access` de main.py, tout refusé sauf GET /api/health et les fichiers de web/ ; tests : `acces.disable()`
 app/updates.py     avis de mise à jour (D-129) : dernière release GitHub une fois par jour si accepté, choix dans data/reglages.json, rien n'est téléchargé
 app/diagnostic.py  diagnostic à copier (D-132) : texte sans montant, nom, ticker ni chemin (tailles par tranche, erreurs réduites à type + lignes de app/), erreurs inattendues en mémoire ; GET /api/diagnostic (aussi sans profil), `python -m app.diagnostic`
 app/outbound.py    ce qui sort de la machine (D-131) : liste des services joints (fait foi), crochet du client HTTP qui refuse toute autre adresse, compteur en mémoire ; GET /api/about
@@ -49,7 +50,7 @@ app/main.py        FastAPI : application, contrôles de chaque requête (profil,
 app/api/           routes de l'API, une famille par fichier (D-139), jamais d'import de app.main : deps.py (client HTTP, cookie de session), common.py (mises en forme communes, état hors ligne `offline_state`, ordre, sauvegarde avant suppression), machine.py (état, mises à jour, réglages, page de démarrage, Ce qui sort, diagnostic, fenêtre), profiles.py, accounts.py (comptes, actifs, valeurs saisies, vérification d'un relevé), operations.py, recurring.py, income.py, crypto.py, debts.py, aave.py (dépôts et emprunts), splits.py (divisions d'actions), targets.py, tax.py, imports.py (import CSV), quotes.py (/api/quote, /api/tickers), portfolio.py (/api/portfolio, /api/history, filtre de lignes `Filter`, série de valeur `value_series`), performance.py (performance, comparaison, calendrier), benchmarks.py (liste de comparaison), geo.py (/api/geo : pays, modèles, répartition des actifs ; /api/geo/composition, D-158), watchlists.py, projection.py ; nouvelle route : dans le fichier de sa famille, nouvelle famille : un fichier + une ligne dans la liste de main.py
 app/__main__.py    point d'entrée (options) ; app/launcher.py : verrou d'instance, port libre, navigateur, arrêt propre, sauvegarde horaire (D-118)
 app/window.py      fenêtre d'application pywebview (Windows, macOS), repli sur le navigateur, taille gardée, actions du bouton « Fenêtre » (D-125, D-127)
-app/console.py     Patrimoine.exe / .app sans console : journal.txt dans le dossier de données par défaut, erreur de démarrage en boîte de dialogue (D-126, D-137)
+app/console.py     Patrimoine.exe / .app sans console : journal.txt dans le dossier de données par défaut, filtré comme le diagnostic (type d'erreur et lignes de app/, `~`, D-167), erreur de démarrage en boîte de dialogue (D-126, D-137)
 app/config.py      lecture de .env (sans écraser l'environnement ; à côté de Patrimoine.exe une fois empaqueté, APP_DIR) ; PRICE_TTL_MINUTES, clé CoinGecko... lus par app/settings.py (.env, puis carte Réglages)
 app/datadir.py     dossier des données hors du code (D-119) : défaut par système, dossier choisi, copie vérifiée de l'ancien data/
 app/db.py          connexion SQLite (PRAGMA foreign_keys=ON à chaque connexion ; `with db.connection() as conn` la ferme en sortant, jamais `with db.connect()`, D-141), seule porte vers une base : chiffrée par sqlcipher3 avec la clé du profil déverrouillé, sinon sqlite3 ; erreurs `db.Error`/`db.IntegrityError` (tuples des deux modules, jamais `sqlite3.IntegrityError` seul, D-166), base du profil de la requête (ContextVar), Decimal, migrations (user_version)

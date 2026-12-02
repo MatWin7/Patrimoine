@@ -264,10 +264,10 @@ def test_actions_de_la_page(faux_webview, tmp_path, monkeypatch):
         faux_webview.pendant = pendant
         ouvrir = lambda url: ouvertes.append(url) or True  # noqa: E731
         window.run("http://localhost:8000", tmp_path / "f", tmp_path, ouvrir)
-        assert ouvertes == ["http://localhost:8000"]  # sans « ?fenetre »
+        assert ouvertes == ["http://localhost:8000/"]  # sans « ?fenetre » (accès ouvert : D-167)
         assert dossiers == [tmp_path]
         # Fenêtre fermée, ou app dans le navigateur : rien n'est fait.
-        assert client.get("/api/window").json() == {"window": False, "zoom": False}
+        assert client.get("/api/window").json() == {"window": False, "zoom": False, "page": False}
         for action in ("browser", "folder", "zoom"):
             assert client.post(f"/api/window/{action}").json() == {"done": False}
 
@@ -362,7 +362,7 @@ def test_second_lancement_ramene_la_fenetre(tmp_path, monkeypatch):
     assert premier.acquire()
     premier.write_port(8123)
     monkeypatch.setattr(launcher, "wait_for_instance", lambda lock: 8123)
-    monkeypatch.setattr(launcher, "focus_instance", lambda port: port == 8123)
+    monkeypatch.setattr(launcher, "focus_instance", lambda port, secret=None: port == 8123)
     monkeypatch.setattr(launcher, "open_browser", lambda url: pytest.fail("navigateur ouvert"))
     try:
         assert launcher.run(display=launcher.WINDOW) == 0
@@ -470,6 +470,7 @@ def test_fenetre_ratee_ouvre_le_navigateur(tmp_path, monkeypatch):
 
     assert _lancer_avec_fenetre(tmp_path, monkeypatch, fenetre) == 0
     assert len(ouvertes) == 1 and ouvertes[0].startswith("http://localhost:")
+    assert "/entree?ticket=" in ouvertes[0]  # D-167 : le navigateur de repli peut entrer
 
 
 # --- Zoom affiché dans le titre ---------------------------------------------------------------
@@ -524,7 +525,7 @@ def test_zoom_remis_a_100_par_la_page(faux_webview, tmp_path, monkeypatch):
     with TestClient(app) as client:
 
         def pendant(fenetre):
-            assert client.get("/api/window").json() == {"window": True, "zoom": True}
+            assert client.get("/api/window").json() == {"window": True, "zoom": True, "page": False}
             assert client.post("/api/window/zoom").json() == {"done": True}
 
         faux_webview.pendant = pendant
@@ -539,7 +540,11 @@ def test_pas_de_zoom_hors_windows(faux_webview, tmp_path, monkeypatch):
     with TestClient(app) as client:
 
         def pendant(fenetre):
-            assert client.get("/api/window").json() == {"window": True, "zoom": False}
+            assert client.get("/api/window").json() == {
+                "window": True,
+                "zoom": False,
+                "page": False,
+            }
             assert client.post("/api/window/zoom").json() == {"done": False}
 
         faux_webview.pendant = pendant

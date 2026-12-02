@@ -21,7 +21,22 @@ try {
     if ($children) { $seen = $true } else { Start-Sleep -Milliseconds 500 }
   }
   if (-not $seen) { throw "Aucun moteur WebView2 lancé par Patrimoine.exe en 45 s ($Nom)" }
-  Write-Output "OK ($Nom) : fenêtre ouverte avec WebView2"
+  # Jeton de lancement (D-167) : la page de la fenêtre est passée par /entree et parle à l'API
+  # avec le cookie reçu (« page » vrai dans /api/window, demandé avec le secret du fichier).
+  $portFile = Join-Path $data 'lancement.lock.port'
+  $entered = $false
+  for ($i = 0; $i -lt 60 -and -not $entered; $i++) {
+    if (Test-Path $portFile) {
+      $info = Get-Content $portFile -Raw | ConvertFrom-Json
+      try {
+        $state = Invoke-RestMethod "http://127.0.0.1:$($info.port)/api/window" -TimeoutSec 2 -Headers @{ 'X-Patrimoine-Acces' = $info.secret }
+        $entered = $state.page -eq $true
+      } catch {}
+    }
+    if (-not $entered) { Start-Sleep -Milliseconds 500 }
+  }
+  if (-not $entered) { throw "La page de la fenêtre n'a pas reçu l'accès en 30 s ($Nom)" }
+  Write-Output "OK ($Nom) : fenêtre ouverte avec WebView2, page entrée par le jeton de lancement"
 } finally {
   Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
   Start-Sleep -Seconds 2 # le verrou et le moteur web se libèrent avant l'essai suivant

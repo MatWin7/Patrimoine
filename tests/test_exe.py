@@ -7,6 +7,7 @@ import re
 import struct
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 import pytest
@@ -33,6 +34,10 @@ def couper_console(monkeypatch, request):
     def couper():
         monkeypatch.setattr(sys, "stdout", None)
         monkeypatch.setattr(sys, "stderr", None)
+        # Posés par redirect_to_log (D-167) : rendus à la fin du test.
+        monkeypatch.setattr(sys, "excepthook", sys.excepthook)
+        monkeypatch.setattr(threading, "excepthook", threading.excepthook)
+        monkeypatch.setattr(console, "_journal", None)
 
     return couper
 
@@ -145,9 +150,11 @@ def test_erreur_imprevue_dans_le_journal(tmp_path, monkeypatch, couper_console):
     monkeypatch.setattr(launcher, "run", panne)
     assert entree.main([]) == 1
     sys.stdout.flush()
-    assert "ZeroDivisionError: panne simulée" in (tmp_path / console.LOG_NAME).read_text(
-        encoding="utf-8"
-    )
+    texte = (tmp_path / console.LOG_NAME).read_text(encoding="utf-8")
+    # Filtré comme le diagnostic (D-167) : le type et les lignes de app/, jamais le message.
+    assert "ZeroDivisionError" in texte
+    assert "app/__main__.py" in texte
+    assert "panne simulée" not in texte
     assert "Erreur imprévue" in montre[0]
 
 

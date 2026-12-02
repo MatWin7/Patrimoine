@@ -62,6 +62,21 @@ def load_dotenv(path: Path = APP_DIR / ".env") -> None:
         os.environ.setdefault(name, value)
 
 
+def protect_env_file(path: Path = APP_DIR / ".env") -> bool:
+    """Réserve .env à son propriétaire (droits 0600, D-167) : il peut porter la clé CoinGecko.
+    Vrai si les droits ont été resserrés. Sous Windows, rien : les droits passent par les
+    listes d'accès du dossier, et celui de l'utilisateur est déjà fermé aux autres comptes."""
+    if sys.platform == "win32" or not path.is_file():
+        return False
+    try:
+        if path.stat().st_mode & 0o077 == 0:
+            return False
+        path.chmod(0o600)
+    except OSError:  # fichier d'un autre compte : laissé tel quel, l'app démarre quand même
+        return False
+    return True
+
+
 def price_ttl() -> timedelta:
     """Durée pendant laquelle un prix en cache est réutilisé sans rappeler la source (D-007) :
     .env, sinon carte Réglages (D-130), sinon 5 min."""
