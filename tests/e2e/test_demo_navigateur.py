@@ -24,6 +24,7 @@ ONGLETS = [
     "positions",
     "gerer",
     "reglages",
+    "sante",
 ]
 
 

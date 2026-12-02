@@ -1319,3 +1319,13 @@ Base existante : mise à jour au prochain lancement, copie `avant-migration` d'a
 **Pas fait.** Ligne de division dans un relevé importé (Trade Republic) : à voir sur un vrai fichier. Achats programmés à quantité fixe : non ajustés (ils sont en montant). Pastille de l'onglet Gérer : seulement les achats programmés.
 
 Base existante : mise à jour au prochain lancement, copie `avant-migration` d'abord (D-120).
+
+## D-164 · 2026-12-02 · Page « Santé des données » : ce qui fausse ou fragilise un calcul
+
+**Décision.** Une page `#sante`, hors de la barre d'onglets : icône (cœur et pouls) à côté de la roue dentée, avec une pastille du nombre d'alertes. Un tableau triable (Gravité, Contrôle, Concerné, Détail, lien vers l'écran qui corrige) et un bandeau de synthèse (style D-157). `GET /api/sante`, sans réseau, sans écriture, sans migration ; calculs dans `app/sante.py` (fonctions pures), assemblage dans `app/api/sante.py`. Remise à jour à chaque `refresh()`.
+
+**Contrôles.** *Alertes* (un chiffre est probablement faux) : cours de plus de 3 jours ouvrés ou absent (lignes détenues, valeurs saisies exclues) ; devise sans aucun taux de change ; retrait ou transfert sortant sans compte d'arrivée ni destination (D-085) ; division probable (`splits.probable_splits`, D-163) ; échéance d'achat programmé en attente depuis plus de 7 jours (D-055). *À noter* : devise dont les opérations précèdent de plus de 7 jours le premier taux (converties à ce premier taux, D-081) ; lignes sans catégorie (une seule ligne de tableau pour toutes, D-061) ; compte à solde d'espèces saisi (livret, CTO, crypto, autre, D-075) jamais saisi ou pas recalé depuis 90 jours.
+
+**Limites assumées.** Les jours fériés comptent comme ouvrés (calendrier boursier non embarqué). « Compte jamais rapproché » ne porte que sur les comptes à solde saisi : la vérification d'un relevé (D-063) n'enregistre rien, et PEA, assurance-vie et PER déduisent leurs espèces, donc aucune date de rapprochement n'existe pour eux. Garder cette date demanderait une colonne (migration) : à décider si la page s'avère utile. Un point corrigé disparaît tout seul ; rien ne peut être « ignoré » pour l'instant.
+
+**Démo.** Elle montre de vrais points (retrait sans destination, échéances en attente qui vieillissent, lignes sans catégorie).

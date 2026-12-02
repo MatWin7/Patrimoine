@@ -308,6 +308,7 @@ const SORT_DEFAULTS = {
   "sector-table": { key: "pct", dir: "desc" },
   "splits-table": { key: "split_date", dir: "desc" },
   "splits-pending-table": { key: "split_date", dir: "desc" },
+  "sante-table": { key: "rank", dir: "asc" },
 };
 const sortNumeric = {};
 

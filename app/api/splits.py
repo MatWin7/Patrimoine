@@ -36,7 +36,7 @@ def _probable_out(p: splits.Probable) -> dict:
 
 def probable(conn) -> list[splits.Probable]:
     """Divisions que les prix saisis laissent deviner (sans réseau) : clôtures en cache et
-    taux enregistrés. Servira aussi à la page « Santé des données » (D-164)."""
+    taux enregistrés. Sert aussi à la page « Santé des données » (D-164)."""
     operations = repository.list_operations(conn, as_entered=True)
     held = {o.asset_id for o in operations if o.asset_id is not None and o.quantity}
     # Une valeur saisie (D-056) n'a pas d'actions ; une crypto n'a pas de division et son cours

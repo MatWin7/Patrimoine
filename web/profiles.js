@@ -114,6 +114,7 @@
     "app/fiscalite.js",
     "app/dettes.js",
     "app/divisions.js",
+    "app/sante.js",
     "app/demarrage.js",
   ];
 
