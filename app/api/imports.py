@@ -191,8 +191,10 @@ def _read_import(
                     mapping[field] = column
         positions = body.positions
         if positions is None:
-            positions = csv_generique.looks_like_positions(mapping)
+            positions = csv_generique.looks_like_positions(mapping, data)
         if positions:
+            if body.mapping is None and saved is None:
+                csv_generique.prefer_cost_column(header, mapping)
             # Relevé de positions (D-165) : chaque ligne = titres déjà détenus à la date de sa
             # colonne, sinon à la date choisie. Pas de type : la colonne est libérée, et la
             # correspondance retenue sera reconnue comme celle d'un relevé de positions.

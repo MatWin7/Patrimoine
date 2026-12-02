@@ -156,3 +156,53 @@ def test_valeur_saisie_en_montant(client):
     assert client.post("/api/import", json=body).json()["imported"] == 1
     [position] = client.get("/api/portfolio").json()["positions"]
     assert D(position["value"]) == D("5000")
+
+
+def test_operations_au_type_non_reconnu_pas_lues_comme_positions():
+    # Relecture des calculs : « Side » n'est pas un mot du type ; ventes en négatif, dates
+    # différentes : ce sont des opérations, pas un relevé.
+    header = ["Date", "Side", "Symbol", "Quantity", "Price"]
+    mapping = guess_mapping(header)
+    rows = [["03/01/2025", "Buy", "X", "5", "10"], ["10/01/2025", "Sell", "X", "-5", "12"]]
+    assert not looks_like_positions(mapping, rows)
+    assert not looks_like_positions(mapping, [["10/01/2025", "Sell", "X", "-5", "12"]])
+    assert looks_like_positions(mapping, [["10/01/2025", "", "X", "5", "12"]] * 2)
+    line = parse_position(2, ["X", "FR0000000001", "-5", "10", ""], MAPPING, JOUR)
+    assert line.error.startswith("Nombre négatif")
+
+
+def test_pru_arrondi_et_colonne_de_prix_de_revient():
+    line = parse_position(2, ["X", "FR0000000001", "3", "", "1000"], MAPPING, JOUR)
+    assert line.unit_price == D("333.33333333")  # 8 décimales, comme le formulaire (D-049)
+    header = ["Libellé", "Quantité", "Cours", "Prix moyen d'achat", "Valorisation"]
+    mapping = guess_mapping(header)
+    assert mapping["unit_price"] == 2  # « Cours » d'abord...
+    from app.importers.csv_generique import prefer_cost_column
+
+    prefer_cost_column(header, mapping)
+    assert mapping["unit_price"] == 3  # ... le prix de revient l'emporte pour un relevé
+
+
+def test_especes_et_total_reconnus_sans_piege():
+    assert parse_position(2, ["Espèces EUR", "", "", "", "10"], MAPPING, JOUR).skip
+    # Une action nommée « Total » avec une quantité reste une ligne.
+    line = parse_position(3, ["Total", "FR0000000003", "4", "50", ""], MAPPING, JOUR)
+    assert (line.skip, line.error, line.quantity) == (None, None, D("4"))
+
+
+def test_ligne_soldee_depuis_et_ligne_en_double(client, pea):
+    etf = client.get("/api/assets").json()[0]["id"]
+    for day, kind in (("2024-01-10", "achat"), ("2025-03-10", "vente")):
+        client.post(
+            "/api/operations",
+            json={"account_id": pea, "asset_id": etf, "op_date": day, "op_type": kind,
+                  "quantity": "4", "unit_price": "40"},
+        )  # fmt: skip
+    text = "ISIN;Quantité;PRU\nFR0000000001;4;40\nFR0000000002;10;50\nFR0000000002;10;50\n"
+    body = {"account_id": pea, "text": text, "snapshot_date": "2024-06-30"}
+    rows = client.post("/api/import/preview", json=body).json()["rows"]
+    assert [(r["status"], r["message"]) for r in rows] == [
+        ("deja_detenue", "Ce compte a déjà des opérations sur cet actif"),
+        ("ok", None),
+        ("deja_detenue", "Même actif plus haut dans le relevé"),
+    ]

@@ -590,7 +590,7 @@ dialog.import-dialog input[type="checkbox"] { width: auto; }
 #import-paste { width: 100%; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: var(--t-sm); resize: vertical; }
 #import-paste-zone label { display: flex; flex-direction: column; gap: var(--s-2); font-size: var(--t-sm); margin-bottom: var(--s-3); }
 #import-unknown { margin-bottom: var(--s-2); align-items: center; }
-#import-template { color: var(--accent); }
+#import-template, #import-template-positions { color: var(--accent); }
 
 /* Achats programmés (D-055) : échéances à valider, pastille du nombre sur l'onglet « Gérer » */
 .tab-badge {
@@ -1138,3 +1138,4 @@ td { padding: var(--s-2) var(--s-3); font-size: var(--t-sm); }
 @media (max-width: 480px) { .sector-bar-col { width: 25%; } #sector-table th, #sector-table td { padding-left: var(--s-1); padding-right: var(--s-1); } }
 /* Choix « Opérations / Positions à une date » de l'import (D-165). */
 .import-kind { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); margin-bottom: var(--s-2); }
+.import-kind label.inline { white-space: nowrap; }

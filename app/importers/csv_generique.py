@@ -12,9 +12,9 @@ import re
 import unicodedata
 from dataclasses import dataclass
 from datetime import date, datetime
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
-from app.schemas import MAX_DECIMALS, MAX_NUMBER, MIN_DATE
+from app.schemas import MAX_DECIMALS, MAX_NUMBER, MIN_DATE, PRU_PLACES
 
 # Champs d'une opération qu'une colonne peut remplir.
 FIELDS = (
@@ -326,8 +326,8 @@ def parse_line(number: int, row: list[str], mapping: dict[str, int | None]) -> C
 
 
 # Ligne d'espèces ou de total d'un relevé de positions (D-165) : pas un actif.
-_CASH = re.compile(r"^(especes|liquidites|cash|solde especes|solde)$")
-_TOTAL = re.compile(r"^(total|sous total|total general)\b")
+_CASH = re.compile(r"^(especes|liquidites|cash|solde especes|solde)\b")
+_TOTAL = re.compile(r"^(total|sous total|total general)$")
 
 
 def parse_position(
@@ -347,9 +347,9 @@ def parse_position(
 
     asset = cell("asset") or cell("asset_name") or None
     plain = _plain(asset or "")
-    if _CASH.match(plain):
+    if _CASH.match(plain) and not cell("quantity"):
         return CsvLine(number, skip="Espèces : à saisir dans le compte, pas comme une ligne")
-    if _TOTAL.match(plain):
+    if _TOTAL.match(plain) and not cell("quantity"):
         return CsvLine(number, skip="Ligne de total")
     try:
         op_date = parse_date(cell("date")) if cell("date") else day
@@ -358,10 +358,10 @@ def parse_position(
         if asset is None:
             raise ValueError("Actif manquant")
         numbers = {f: parse_decimal(cell(f)) for f in ("quantity", "unit_price", "amount")}
-        quantity, unit_price, amount = (
-            abs(numbers[f]) if numbers[f] is not None else None
-            for f in ("quantity", "unit_price", "amount")
-        )
+        if any(v is not None and v < 0 for v in numbers.values()):
+            # Une position n'est jamais négative : c'est une vente, donc un fichier d'opérations.
+            raise ValueError("Nombre négatif : lis plutôt ce fichier comme des opérations")
+        quantity, unit_price, amount = (numbers[f] for f in ("quantity", "unit_price", "amount"))
         if quantity == 0:
             raise ValueError("Quantité à zéro")
         if quantity is None:
@@ -370,7 +370,8 @@ def parse_position(
             unit_price = None  # valeur saisie : des parts au dernier prix connu (préparation)
         else:
             if unit_price is None and amount:
-                unit_price = amount / quantity
+                # Arrondi comme le formulaire (D-049) : l'écart reste bien sous le centime.
+                unit_price = (amount / quantity).quantize(PRU_PLACES, ROUND_HALF_UP)
             if unit_price is None:
                 raise ValueError("Prix de revient manquant (PRU ou montant)")
             amount = None
@@ -395,9 +396,34 @@ def parse_position(
         return CsvLine(number, error=str(err))
 
 
-def looks_like_positions(mapping: dict[str, int | None]) -> bool:
+def looks_like_positions(mapping: dict[str, int | None], rows: list[list[str]] = ()) -> bool:
     """Fichier sans colonne « type » mais avec des quantités ou des montants : un relevé de
-    positions plutôt qu'une liste d'opérations (D-165)."""
-    return mapping.get("type") is None and (
-        mapping.get("quantity") is not None or mapping.get("amount") is not None
-    )
+    positions plutôt qu'une liste d'opérations (D-165). Pas si une colonne Date porte plusieurs
+    jours ou si une quantité est négative : ce sont des opérations au type non reconnu."""
+    if mapping.get("type") is not None:
+        return False
+    if mapping.get("quantity") is None and mapping.get("amount") is None:
+        return False
+
+    def values(field: str) -> list[str]:
+        i = mapping.get(field)
+        return [r[i].strip() for r in rows if i is not None and i < len(r) and r[i].strip()]
+
+    if len(set(values("date"))) > 1:
+        return False
+    return not any(v.lstrip().startswith("-") for v in values("quantity"))
+
+
+# Mots d'un prix de revient, préférés à « cours » pour un relevé de positions (D-165).
+COST_WORDS = ("pru", "prix de revient", "prix moyen", "cout moyen", "prix d achat")
+
+
+def prefer_cost_column(header: list[str], mapping: dict[str, int | None]) -> None:
+    """Relevé de positions : une colonne de prix de revient l'emporte sur le cours du jour."""
+    taken = {i for f, i in mapping.items() if f != "unit_price" and i is not None}
+    for i, name in enumerate(_plain(h) for h in header):
+        if i in taken or "total" in name.split():
+            continue
+        if any(re.search(rf"\b{w}\b", name) for w in COST_WORDS):
+            mapping["unit_price"] = i
+            return

@@ -92,7 +92,7 @@ $("import-paste-open").addEventListener("click", () => {
   $("import-header").checked = true;
   $("import-paste").value = "";
   $("import-paste-zone").hidden = false;
-  $("dlg-import-title").textContent = `Coller des opérations dans ${form.account_id.selectedOptions[0]?.text ?? "le compte"}`;
+  $("dlg-import-title").textContent = `Coller des lignes dans ${form.account_id.selectedOptions[0]?.text ?? "le compte"}`;
   renderImport({ profile: null, columns: [], mapping: {}, parts: [], rows: [], ignored: [], counts: {}, plans: [] });
   $("import-summary").textContent = "Colle tes lignes ci-dessus : l'aperçu s'affiche aussitôt.";
   $("dlg-import").showModal();

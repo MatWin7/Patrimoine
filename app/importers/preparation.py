@@ -114,8 +114,9 @@ def prepare(
     }
     manual_ids = {r[0] for r in conn.execute("SELECT id FROM operation WHERE source = 'manuel'")}
     manual = [op for op in operations if op.id in manual_ids]
-    held = _held(adjusted if adjusted is not None else operations)
+    held, traded = _held(adjusted if adjusted is not None else operations)
     seen: dict[tuple, int] = {}
+    snapshot_seen: set[tuple[int, int]] = set()
     out = []
     for line in lines:
         if line.error:
@@ -163,6 +164,10 @@ def prepare(
                 out.append(Prepared(line, "erreur", "Quantité manquante", asset, account=account))
                 continue
             unit = valuations.unit_on(conn, asset.id, line.op_date)
+            if unit <= 0:
+                message = "Valeur de la part inconnue : saisis d'abord une valeur de cet actif"
+                out.append(Prepared(line, "erreur", message, asset, account=account))
+                continue
             quantity = (line.amount / unit).quantize(Decimal("0.00000001"))
             line = replace(line, quantity=quantity, unit_price=unit, amount=None)
         if line.key:
@@ -176,28 +181,39 @@ def prepare(
         prepared = Prepared(line, "ok", None, asset, currency, key, account)
         if key in imported:
             prepared = replace(prepared, status="deja_importee", message="Déjà importée")
-        elif line.snapshot and held.get((account.id, asset.id)):
-            message = (
-                f"Déjà dans ce compte ({_text(held[account.id, asset.id])} parts) : pour recaler,"
-                " « Vérifier un relevé »"
-            )
+        elif line.snapshot and (account.id, asset.id) in traded:
+            # Toute opération sur cette ligne, même soldée depuis : un relevé d'une date passée
+            # la doublerait (titres fantômes aujourd'hui). Deuxième ligne du même actif dans le
+            # fichier : copier-coller en double plus probable que deux lots.
+            if quantity := held.get((account.id, asset.id)):
+                message = f"Déjà dans ce compte ({_text(quantity)} parts)"
+            elif (account.id, asset.id) in snapshot_seen:
+                message = "Même actif plus haut dans le relevé"
+            else:
+                message = "Ce compte a déjà des opérations sur cet actif"
             prepared = replace(prepared, status="deja_detenue", message=message)
         elif any(_same_manual(op, line, account.id, asset.id if asset else None) for op in manual):
             message = "Une opération identique existe déjà (saisie à la main)"
             prepared = replace(prepared, status="deja_saisie", message=message)
+        if line.snapshot and prepared.status == "ok":
+            traded.add((account.id, asset.id))
+            snapshot_seen.add((account.id, asset.id))
         out.append(prepared)
     # Positions d'une fusion : en actions d'aujourd'hui (D-163), comme tous les calculs ;
     # `operations` (telles que saisies) sert aux doublons, comparées aux lignes du relevé.
     return _price_mergers(out, operations if adjusted is None else adjusted)
 
 
-def _held(operations: list[Operation]) -> dict[tuple[int, int], Decimal]:
-    """Quantité détenue aujourd'hui par (compte, actif), lignes soldées exclues."""
+def _held(
+    operations: list[Operation],
+) -> tuple[dict[tuple[int, int], Decimal], set[tuple[int, int]]]:
+    """Quantité détenue aujourd'hui par (compte, actif), et lignes qui ont une opération."""
+    traded = {(o.account_id, o.asset_id) for o in operations if o.asset_id is not None}
     try:
         positions = compute_positions(operations)
     except PositionError:
-        return {}
-    return {(p.account_id, p.asset_id): p.quantity for p in positions if p.quantity > 0}
+        return {}, traded
+    return {(p.account_id, p.asset_id): p.quantity for p in positions if p.quantity > 0}, traded
 
 
 AMOUNTS = ("unit_price", "amount", "fees", "offered", "tax_withheld")
