@@ -283,3 +283,70 @@ def test_migration_v25_ajoute_la_table(db_file):
     assert db.migrate() == (24, db.SCHEMA_VERSION)
     with db.connection() as conn:
         assert conn.execute("SELECT count(*) FROM split").fetchone()[0] == 0
+
+
+def test_regroupement_inexact_sans_poussiere():
+    """1 pour 3 : 7/3 + 5/3 + 3/3 ne refait pas 15/3 en Decimal ; la vente de toute la ligne
+    passe, et il ne reste pas de ligne fantôme."""
+    ops = [
+        op(1, ACHAT, "achat", "7", "10"),
+        op(2, ACHAT, "achat", "5", "10"),
+        op(3, ACHAT, "achat", "3", "10"),
+        op(4, date(2024, 5, 2), "vente", "15", "12"),
+        op(5, date(2024, 5, 3), "achat", "16", "10", asset=2),
+        op(6, date(2024, 8, 1), "vente", "16", "70", asset=2),  # tout vendu
+    ]
+    regroupements = [split(to="1", frm="3"), split(day=date(2024, 9, 1), to="1", frm="7", asset=2)]
+    assert compute_positions(splits.adjust(ops, regroupements)) == []
+
+
+def test_nice_ratio_proches_de_un():
+    assert splits.nice_ratio(D("1.333")) == (D(4), D(3))
+    assert splits.nice_ratio(D("2.5")) == (D(5), D(2))
+    assert splits.nice_ratio(D("1.18")) is None  # simple écart de cours
+
+
+def test_solde_initial_ignore_par_la_detection():
+    """Le prix d'un solde initial est un prix de revient moyen, pas le cours du jour."""
+    ops = [op(1, ACHAT, "solde_initial", "10", "50"), op(2, date(2024, 5, 2), "achat", "1", "101")]
+    history = closes((ACHAT, "100"), (date(2024, 5, 2), "100"))
+    assert splits.probable_splits(ops, history, [], eur) == []
+
+
+def test_division_depuis_le_dernier_jour_stocke_redemande_tout(conn):
+    """Division 5 pour 4 (25 %) survenue depuis le dernier passage : l'historique est redemandé
+    en entier même si l'écart ne dépasse pas le seuil."""
+    stock = repository.create_asset(conn, "Action fictive", "action", None, "FAKE", None, "USD")
+    conn.execute(
+        "INSERT INTO price_history (asset_id, price_date, close, currency, source)"
+        " VALUES (?, '2024-06-07', '125', 'USD', 'yahoo')",
+        (stock.id,),
+    )
+    server = FakeYahoo({date(2024, 6, 7): 100.0, DIVISION: 101.0}, yahoo_split(DIVISION, 5, 4))
+    prices.update_history(
+        conn, [(stock, date(2024, 6, 7))], fake_client(server), today=date(2024, 6, 11)
+    )
+    assert len(server.requests) == 2
+    assert prices.load_history(conn, stock.id)[0][1] == D("100.0")
+
+
+def test_appliquer_une_division_efface_le_cache_des_cours(conn):
+    """Un cache rempli avant la division mêle clôtures brutes et ajustées : il est redemandé."""
+    account = repository.create_account(conn, "CTO fictif", "cto", None, "EUR")
+    stock = repository.create_asset(conn, "Action fictive", "action", None, "FAKE", None, "EUR")
+    repository.create_operation(
+        conn, account.id, stock.id, ACHAT, "achat", D("10"), D("1000"), None, D("0"), "EUR", None
+    )
+    conn.execute(
+        "INSERT INTO price_history (asset_id, price_date, close, currency, source)"
+        " VALUES (?, '2024-03-01', '1000', 'EUR', 'yahoo')",
+        (stock.id,),
+    )
+    repository.save_split(conn, stock.id, DIVISION, D(10), D(1))
+    assert prices.load_history(conn, stock.id) == []
+
+
+def test_api_refuse_une_division_sur_une_valeur_saisie(client):
+    res = client.post("/api/assets", json={"name": "Fonds euros fictif", "asset_class": "fonds"})
+    body = {"asset_id": res.json()["id"], "split_date": "2024-06-10", "to_shares": "2"}
+    assert client.post("/api/splits", json={**body, "from_shares": "1"}).status_code == 422

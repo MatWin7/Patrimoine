@@ -98,6 +98,7 @@ def prepare(
     assets: list[Asset],
     operations: list[Operation],
     fx: RateHistory | None = None,
+    adjusted: list[Operation] | None = None,
 ) -> list[Prepared]:
     """`accounts` : compte de chaque partie du relevé (clé None pour l'import générique).
     `fx` : taux pour convertir une ligne `convertible` dans la devise de son actif (D-085)."""
@@ -166,7 +167,9 @@ def prepare(
             message = "Une opération identique existe déjà (saisie à la main)"
             prepared = replace(prepared, status="deja_saisie", message=message)
         out.append(prepared)
-    return _price_mergers(out, operations)
+    # Positions d'une fusion : en actions d'aujourd'hui (D-163), comme tous les calculs ;
+    # `operations` (telles que saisies) sert aux doublons, comparées aux lignes du relevé.
+    return _price_mergers(out, operations if adjusted is None else adjusted)
 
 
 AMOUNTS = ("unit_price", "amount", "fees", "offered", "tax_withheld")

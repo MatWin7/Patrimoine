@@ -20,6 +20,7 @@ from app.models import Operation
 STATUSES = ("appliquee", "proposee", "ignoree")
 # Types d'opération qui portent une quantité de titres (dividendes et frais : un montant seul).
 WITH_SHARES = frozenset({"solde_initial", "achat", "vente", "transfert_sortant"})
+PRICED = frozenset({"achat", "vente"})  # au cours du jour, comparables à la clôture
 
 
 @dataclass(frozen=True)
@@ -72,14 +73,19 @@ def adjust(operations: Iterable[Operation], splits: Iterable[Split]) -> list[Ope
 
 # --- Division probable (D-163, réutilisée par la page « Santé des données », D-164) ---------
 
-# Rapports qu'on rencontre en bourse : 2 pour 1, 3 pour 2, 10 pour 1... et leurs inverses
-# (regroupements). 3 pour 2 (1,5) reste loin de l'écart d'une journée ordinaire (± 12 %).
-NICE_RATIOS = (
-    Decimal("1.5"), Decimal(2), Decimal(3), Decimal(4), Decimal(5), Decimal(6), Decimal(8),
-    Decimal(10), Decimal(15), Decimal(20), Decimal(25), Decimal(30), Decimal(40), Decimal(50),
-    Decimal(100),
+# Rapports qu'on rencontre en bourse, (nouvelles, anciennes) : 2 pour 1, 3 pour 2, 10 pour 1...
+# Leurs inverses sont les regroupements (1 pour 10).
+NICE_PAIRS = tuple(
+    (Decimal(t), Decimal(f))
+    for t, f in (
+        (4, 3), (3, 2), (2, 1), (5, 2), (3, 1), (4, 1), (5, 1), (6, 1), (8, 1), (10, 1),
+        (15, 1), (20, 1), (25, 1), (30, 1), (40, 1), (50, 1), (100, 1),
+    )
 )  # fmt: skip
-TOLERANCE = Decimal("0.12")  # écart admis entre le prix d'un achat et la clôture du jour
+TOLERANCE = Decimal("0.12")  # écart admis entre le prix d'une opération et la clôture du jour
+# Rapports proches de 1 (4 pour 3, 3 pour 2) : tolérance resserrée, sinon un cours agité ou un
+# rapport voisin passerait pour une division.
+CLOSE_TOLERANCE = Decimal("0.05")
 
 
 @dataclass(frozen=True)
@@ -101,18 +107,18 @@ class Probable:
 
 def nice_ratio(k: Decimal) -> tuple[Decimal, Decimal] | None:
     """(to, from) si `k` (prix saisi ÷ clôture ajustée) est proche d'un rapport de division,
-    sinon None. k ≈ 10 : 10 pour 1 ; k ≈ 0,1 : regroupement 1 pour 10 ; k ≈ 1,5 : 3 pour 2."""
+    sinon None. k ≈ 10 : 10 pour 1 ; k ≈ 0,1 : regroupement 1 pour 10 ; k ≈ 1,5 : 3 pour 2.
+    Le rapport le plus proche l'emporte ; sous 2 (et au-dessus de 1/2), 5 % d'écart au plus."""
     if k <= 0:
         return None
-    for r in NICE_RATIOS:
-        for value, pair in ((r, _pair(r)), (1 / r, _pair(r)[::-1])):
-            if abs(k / value - 1) <= TOLERANCE:
-                return pair
-    return None
-
-
-def _pair(r: Decimal) -> tuple[Decimal, Decimal]:
-    return (Decimal(3), Decimal(2)) if r == Decimal("1.5") else (r, Decimal(1))
+    best = None
+    for t, f in NICE_PAIRS:
+        for pair in ((t, f), (f, t)):
+            gap = abs(k / (pair[0] / pair[1]) - 1)
+            tol = CLOSE_TOLERANCE if t / f < 2 else TOLERANCE
+            if gap <= tol and (best is None or gap < best[0]):
+                best = (gap, pair)
+    return best[1] if best else None
 
 
 def _close_on(series: list[tuple[date, Decimal, str]], day: date):
@@ -152,7 +158,8 @@ def probable_splits(
     out = []
     by_asset: dict[int, list[tuple[date, tuple[Decimal, Decimal] | None]]] = {}
     for op in sorted(ops, key=lambda o: (o.op_date, o.id)):
-        if op.op_type not in WITH_SHARES or op.asset_id is None or not op.unit_price:
+        # Un solde initial porte un prix de revient moyen, pas le cours du jour (D-049).
+        if op.op_type not in PRICED or op.asset_id is None or not op.unit_price:
             continue
         found = _close_on(closes.get(op.asset_id, []), op.op_date)
         if not found:

@@ -362,7 +362,10 @@ def update_history(
         begin = history_begin(start) if whole else last - OVERLAP
         try:
             currency, closes, splits = yahoo.get_history_and_splits(client, ticker, begin, today)
-            if not whole and _stale(conn, asset.id, closes):
+            # Division survenue depuis le dernier jour stocké (D-163) : les clôtures d'avant,
+            # en cache, ne sont pas ajustées ; ou historique lu en pence avant D-138.
+            fresh = any(d > last for d, _, _ in splits) if not whole else False
+            if not whole and (fresh or _stale(conn, asset.id, closes)):
                 currency, closes, splits = yahoo.get_history_and_splits(
                     client, ticker, history_begin(start), today
                 )
@@ -384,6 +387,15 @@ def update_history(
         )
         _history_checked[key] = today
     return errors
+
+
+def forget_history(conn: sqlite3.Connection, asset_id: int) -> None:
+    """Efface les clôtures Yahoo d'un actif : elles seront redemandées en entier au prochain
+    historique. Après une division appliquée ou retirée (D-163) : un cache rempli avant la
+    division mêle des clôtures d'avant, non ajustées, et d'après, ajustées. Des cours publics
+    seulement, aucune donnée personnelle n'est perdue."""
+    conn.execute("DELETE FROM price_history WHERE asset_id = ? AND source = 'yahoo'", (asset_id,))
+    _history_checked.pop((conn_key(conn), asset_id), None)
 
 
 # --- Indices de comparaison -------------------------------------------------------

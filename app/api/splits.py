@@ -39,8 +39,10 @@ def probable(conn) -> list[splits.Probable]:
     taux enregistrés. Servira aussi à la page « Santé des données » (D-164)."""
     operations = repository.list_operations(conn, as_entered=True)
     held = {o.asset_id for o in operations if o.asset_id is not None and o.quantity}
-    # Une valeur saisie (D-056) n'a pas d'actions : ses « clôtures » sont les valeurs saisies.
+    # Une valeur saisie (D-056) n'a pas d'actions ; une crypto n'a pas de division et son cours
+    # bouge trop dans la journée pour qu'un écart de prix dise quelque chose.
     quoted = {a.id for a in repository.list_assets(conn) if not a.manual}
+    quoted -= {a.id for a in repository.list_assets(conn) if a.asset_class == "crypto"}
     closes = {i: prices.load_history(conn, i) for i in held & quoted}
     currencies = {o.currency for o in operations}
     currencies |= {c for series in closes.values() for _, _, c in series}
@@ -77,8 +79,14 @@ def list_splits() -> dict:
 def create_split(body: StockSplitIn) -> dict:
     try:
         with db.connection() as conn:
-            if repository.get_asset(conn, body.asset_id) is None:
+            asset = repository.get_asset(conn, body.asset_id)
+            if asset is None:
                 raise HTTPException(status_code=404, detail="Actif introuvable. Recharge la page.")
+            if asset.manual:
+                raise HTTPException(
+                    status_code=422,
+                    detail="Une valeur saisie n'a pas d'actions : rien à diviser.",
+                )
             split = repository.save_split(
                 conn, body.asset_id, body.split_date, body.to_shares, body.from_shares, body.status
             )

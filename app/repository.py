@@ -552,6 +552,8 @@ def save_split(
         (asset_id, split_date.isoformat(), to_db(to_shares), to_db(from_shares), status),
     )
     compute_positions(list_operations(conn))  # lève PositionError si incohérent
+    if status == "appliquee":
+        prices.forget_history(conn, asset_id)
     row = conn.execute(
         "SELECT * FROM split WHERE asset_id = ? AND split_date = ?",
         (asset_id, split_date.isoformat()),
@@ -562,10 +564,13 @@ def save_split(
 def set_split_status(conn: sqlite3.Connection, split_id: int, status: str) -> Split | None:
     """Applique ou ignore une division (ou la remet « appliquée »). Positions revérifiées : une
     division appliquée à tort peut rendre une vente impossible."""
-    cur = conn.execute("UPDATE split SET status = ? WHERE id = ?", (status, split_id))
-    if cur.rowcount == 0:
+    before = get_split(conn, split_id)
+    if before is None:
         return None
+    conn.execute("UPDATE split SET status = ? WHERE id = ?", (status, split_id))
     compute_positions(list_operations(conn))
+    if "appliquee" in (status, before.status) and status != before.status:
+        prices.forget_history(conn, before.asset_id)
     return get_split(conn, split_id)
 
 
@@ -580,6 +585,8 @@ def delete_split(conn: sqlite3.Connection, split_id: int) -> bool:
     else:
         conn.execute("DELETE FROM split WHERE id = ?", (split_id,))
     compute_positions(list_operations(conn))
+    if split.status == "appliquee":
+        prices.forget_history(conn, split.asset_id)
     return True
 
 
