@@ -409,7 +409,7 @@ def test_ancien_dossier_data_supprime_sauf_la_demo(client, data_dir, tmp_path_fa
     assert item["kind"] == "ancien-dossier" and item["files"] == 3 and item["kept"] == 2
     assert item["name"] == "data"
     ranger(client, ["ancien-dossier"], "supprimer", code=MOT_DE_PASSE)
-    restants = sorted(str(p.relative_to(ancien)) for p in ancien.rglob("*") if p.is_file())
+    restants = sorted(p.relative_to(ancien).as_posix() for p in ancien.rglob("*") if p.is_file())
     assert restants == [
         "demo.db",
         "notes.txt",
