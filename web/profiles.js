@@ -6,6 +6,9 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const JSON_HEADERS = { "Content-Type": "application/json" };
+  // Accès refusé (D-167) : l'app a été relancée depuis l'ouverture de la page, dont le cookie
+  // ne vaut plus rien. Recharger affiche la page « Ouvre Patrimoine depuis son icône ».
+  const accessLost = (res) => res.headers.get("X-Acces") === "required" && (location.reload(), true);
 
   // Requête vers l'API des profils ; annonce le profil affiché (X-Profile-Id), comme app.js.
   async function send(path, { method = "POST", body, raw, json = true, extra = {} } = {}) {
@@ -18,6 +21,7 @@
       throw new Error(SERVER_DOWN);
     }
     if (res.ok) return res.status === 204 || !json ? res : res.json();
+    if (accessLost(res)) throw new Error("Patrimoine a été relancé.");
     let detail = "Action impossible pour l'instant. Réessaie dans un moment.";
     try {
       const data = await res.json();
@@ -700,6 +704,7 @@
     let state = { enabled: false, profiles: [], current: null };
     try {
       const res = await fetch("/api/profiles");
+      if (accessLost(res)) return;
       if (res.ok) state = await res.json();
     } catch {
       // serveur injoignable : app.js affichera son propre message

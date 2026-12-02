@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import signal
 import socket
@@ -30,6 +31,7 @@ PORT_RANGE = range(8000, 8020)  # ports essayés dans l'ordre, après le dernier
 APP_ID = "patrimoine"  # renvoyé par /api/health : reconnaître notre app, pas un autre service
 # Durées en millisecondes entières (le code n'a aucun float, règle 7 vérifiée par un test).
 POLL_MS = 100
+TICKET_FORM = re.compile(r"[A-Za-z0-9_-]{16,100}")  # ticket renvoyé par l'instance (D-167)
 
 
 # --- Verrou : une seule instance par jeu de données -------------------------------------------
@@ -68,16 +70,34 @@ class InstanceLock:
             self._handle.close()
             self._handle = None
 
-    def write_port(self, port: int) -> None:
-        self.port_file.write_text(json.dumps({"port": port, "pid": os.getpid()}), encoding="utf-8")
+    def write_port(self, port: int, secret: str | None = None) -> None:
+        """Port et secret du lancement (D-167), pour le lanceur suivant du même utilisateur.
+        Fichier créé lisible par lui seul (0600 hors Windows ; sous Windows, le dossier des
+        données de l'utilisateur est déjà fermé aux autres comptes)."""
+        data = {"port": port, "pid": os.getpid()}
+        if secret:
+            data["secret"] = secret
+        self.port_file.touch(mode=0o600)  # créé réservé à l'utilisateur, avant d'y écrire
+        if sys.platform != "win32":
+            self.port_file.chmod(0o600)  # fichier resté d'un ancien lancement
+        self.port_file.write_text(json.dumps(data), encoding="utf-8")
+
+    def _read(self) -> dict:
+        try:
+            data = json.loads(self.port_file.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+        return data if isinstance(data, dict) else {}
 
     def read_port(self) -> int | None:
         """Port de l'instance en cours (ou du dernier lancement si le fichier est resté)."""
-        try:
-            port = json.loads(self.port_file.read_text(encoding="utf-8"))["port"]
-        except (OSError, ValueError, KeyError, TypeError):
-            return None
+        port = self._read().get("port")
         return port if isinstance(port, int) and 0 < port < 65536 else None
+
+    def read_secret(self) -> str | None:
+        """Secret de l'instance en cours (D-167) ; None pour une version d'avant D-167."""
+        secret = self._read().get("secret")
+        return secret if isinstance(secret, str) and 0 < len(secret) <= 200 else None
 
 
 if sys.platform == "win32":
@@ -240,14 +260,36 @@ def choose_display(wanted: str) -> str:
     return BROWSER
 
 
-def focus_instance(port: int, timeout_ms: int = 2000) -> bool:
-    """Demande à l'instance déjà lancée de ramener sa fenêtre devant (requête locale)."""
-    request = urllib.request.Request(f"http://{HOST}:{port}/api/window/focus", method="POST")
+def _post_local(port: int, path: str, secret: str | None, timeout_ms: int) -> dict:
+    """POST vers l'instance déjà lancée (requête locale), avec le secret de son lancement."""
+    from app import acces
+
+    headers = {acces.HEADER: secret} if secret else {}
+    request = urllib.request.Request(f"http://{HOST}:{port}{path}", method="POST", headers=headers)
     try:
         with urllib.request.urlopen(request, timeout=timeout_ms / 1000) as res:
-            return json.loads(res.read().decode("utf-8")).get("focused") is True
+            data = json.loads(res.read().decode("utf-8"))
     except (OSError, ValueError, AttributeError):
-        return False
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def focus_instance(port: int, secret: str | None = None, timeout_ms: int = 2000) -> bool:
+    """Demande à l'instance déjà lancée de ramener sa fenêtre devant (requête locale)."""
+    return _post_local(port, "/api/window/focus", secret, timeout_ms).get("focused") is True
+
+
+def instance_entry_url(port: int, secret: str | None, timeout_ms: int = 2000) -> str:
+    """Adresse d'entrée dans l'instance déjà lancée : un ticket neuf demandé avec le secret
+    (D-167). Instance d'avant D-167 (pas de secret) : l'adresse simple, qu'elle accepte."""
+    from app import acces
+
+    if not secret:
+        return url_for(port)
+    ticket = _post_local(port, "/api/acces/ticket", secret, timeout_ms).get("ticket")
+    if not isinstance(ticket, str) or not TICKET_FORM.fullmatch(ticket):
+        return url_for(port)
+    return f"{url_for(port)}{acces.ENTRY_PATH}?ticket={ticket}"
 
 
 # --- Lancement --------------------------------------------------------------------------------
@@ -268,12 +310,14 @@ def run(display: str = WINDOW) -> int:
     """Lancement complet. Renvoie le code de sortie du programme."""
     import uvicorn
 
-    from app import backup, datadir, migrate, profiles, window
-    from app.config import FROZEN, load_dotenv
+    from app import acces, backup, console, datadir, migrate, profiles, window
+    from app.config import FROZEN, load_dotenv, protect_env_file
     from app.db import describe
     from app.version import __version__
 
     load_dotenv()  # avant tout : PATRIMOINE_DB, PRICE_TTL_MINUTES... peuvent venir de .env
+    if protect_env_file():  # clé CoinGecko éventuelle : lisible par le seul utilisateur (D-167)
+        print("Fichier .env réservé à ton compte (droits 0600).")
     forced = os.environ.get("PATRIMOINE_DB")
     if not forced:
         datadir.ensure(profiles.DATA_DIR, profiles.DATA_ORIGIN)  # DataDirError : rien créé
@@ -282,11 +326,12 @@ def run(display: str = WINDOW) -> int:
         port = wait_for_instance(lock)
         if port is None:
             return fail("Patrimoine est déjà lancé mais ne répond pas : fermer l'autre fenêtre.")
-        if display != NOTHING and focus_instance(port):
+        secret = lock.read_secret()
+        if display != NOTHING and focus_instance(port, secret):
             print("Patrimoine est déjà ouvert : sa fenêtre est ramenée devant.")
             return 0
         print(f"Patrimoine tourne déjà : {url_for(port)}")
-        show(url_for(port), display != NOTHING)
+        show(instance_entry_url(port, secret), display != NOTHING)
         return 0
 
     backups = BackupWorker(lambda: backup.daily(profiles.databases()))
@@ -321,10 +366,19 @@ def run(display: str = WINDOW) -> int:
 
         sock = first_free_socket(candidate_ports(lock.read_port()))
         port = sock.getsockname()[1]
-        lock.write_port(port)
+        # Secret de ce lancement (D-167) : donné à la fenêtre ou au navigateur ouvert ici, et au
+        # lanceur suivant par le fichier du port. Toute autre requête locale est refusée.
+        lock.write_port(port, acces.start())
         url = url_for(port)
         # Patrimoine.exe : pas une ligne par requête dans le journal, que personne ne lit (D-126).
-        config = uvicorn.Config("app.main:app", host=HOST, port=port, access_log=not FROZEN)
+        # Sans console, les erreurs du serveur y sont réduites au type et aux lignes de app/.
+        config = uvicorn.Config(
+            "app.main:app",
+            host=HOST,
+            port=port,
+            access_log=not FROZEN,
+            log_config=console.uvicorn_log_config(),
+        )
         server = uvicorn.Server(config)
         display = choose_display(display)
         _exit_cleanly_on_sigterm()
@@ -357,8 +411,20 @@ def _exit_cleanly_on_sigterm() -> None:
 
 
 def _open_when_ready(server, url: str, browser: bool) -> None:
-    if _wait_started(server):
-        show(url, browser)
+    """Une fois le serveur prêt : navigateur ouvert sur l'entrée, avec un ticket neuf (D-167).
+    Sans navigateur (--sans-navigateur), l'adresse d'entrée est affichée."""
+    from app import acces
+
+    if not _wait_started(server):
+        return
+    entry = acces.entry_url(url)
+    if browser:
+        show(entry, True)
+    else:
+        print(
+            f"Pour ouvrir la page : {entry} (une seule fois, dans les "
+            f"{acces.TICKET_SECONDS // 60} minutes ; relancer Patrimoine en donne une autre)"
+        )
 
 
 def _wait_started(server, alive: Callable[[], bool] = lambda: True) -> bool:
@@ -402,14 +468,17 @@ def _serve_with_window(
                 url, storage, data_dir, open_in_browser=open_browser, on_quit=on_quit
             )
         except Exception as err:  # noqa: BLE001 : moteur web en panne, l'app reste utilisable
-            print(f"Fenêtre impossible : {err}")
-            from app import diagnostic
+            from app import console, diagnostic
+
+            console.print_error(err, "Fenêtre impossible")
 
             diagnostic.record(err, "ouverture de la fenêtre")
             shown = False
         if not shown:
+            from app import acces
+
             print("Ouverture dans le navigateur (Ctrl+C pour arrêter).")
-            show(url, True)
+            show(acces.entry_url(url), True)  # ticket neuf : le navigateur n'a pas le cookie
             while thread.is_alive():
                 thread.join(POLL_MS / 1000)
         return 0

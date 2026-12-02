@@ -13,6 +13,7 @@ plus profils.json ; puis, si BACKUP_COPY_DIR est réglé, les copies sont recopi
 import argparse
 import re
 import shutil
+import sys
 import threading
 from collections.abc import Iterable
 from contextlib import closing
@@ -215,9 +216,13 @@ def registry_backup(
 
 
 def _copy_file(source: Path, target: Path) -> None:
-    """Copie sous un nom provisoire puis renomme : jamais de copie à moitié écrite."""
+    """Copie sous un nom provisoire puis renomme : jamais de copie à moitié écrite. La copie
+    est lisible par le seul utilisateur (0600, D-167) : copyfile la créerait sinon avec les
+    droits par défaut du dossier, souvent lisibles par les autres comptes."""
     partial = target.with_name(target.name + ".partiel")
     shutil.copyfile(source, partial)
+    if sys.platform != "win32":
+        partial.chmod(0o600)
     partial.replace(target)
 
 

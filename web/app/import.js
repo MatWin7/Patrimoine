@@ -48,6 +48,7 @@ $("form-import-start").addEventListener("submit", async (event) => {
     return;
   }
   Object.assign(importState, {
+    fromFile: true, // rappel de supprimer le fichier d'origine après l'import (D-167)
     text: decodeFile(await file.arrayBuffer()),
     accountId: form.account_id.value ? Number(form.account_id.value) : null,
     mapping: null,
@@ -88,7 +89,7 @@ $("import-paste-open").addEventListener("click", () => {
     showMessage("Crée d'abord un compte.", true);
     return;
   }
-  Object.assign(importState, { text: null, title: null, accountId: Number(form.account_id.value), mapping: null, profile: "generique", positions: null, snapshotDate: null, accounts: {}, splits: {}, destinationTexts: {}, outside: {}, validated: new Set(), plans: new Set(), seenPlans: new Set() });
+  Object.assign(importState, { fromFile: false, text: null, title: null, accountId: Number(form.account_id.value), mapping: null, profile: "generique", positions: null, snapshotDate: null, accounts: {}, splits: {}, destinationTexts: {}, outside: {}, validated: new Set(), plans: new Set(), seenPlans: new Set() });
   $("import-header").checked = true;
   $("import-paste").value = "";
   $("import-paste-zone").hidden = false;
@@ -705,7 +706,10 @@ $("import-go").addEventListener("click", async () => {
     refreshImportMaps().catch(() => {});
     const plans = result.plans ? ` et ${result.plans} achat${result.plans > 1 ? "s" : ""} programmé${result.plans > 1 ? "s" : ""} créé${result.plans > 1 ? "s" : ""}` : "";
     const auto = result.auto_assets?.length ? ` ; ${result.auto_assets.length} actif${result.auto_assets.length > 1 ? "s" : ""} déjà revendu${result.auto_assets.length > 1 ? "s" : ""} créé${result.auto_assets.length > 1 ? "s" : ""} (dans Gérer > Actifs soldés)` : "";
-    showMessage(`${result.imported} ${importNoun(result.imported)} importée${result.imported > 1 ? "s" : ""}${plans}${auto}.`);
+    // Le relevé reste en clair là où il a été téléchargé : l'app ne connaît pas son emplacement
+    // et ne peut pas l'effacer elle-même (D-167).
+    const reminder = importState.fromFile && result.imported ? " Pense à supprimer le fichier d'origine (souvent dans Téléchargements) : il reste lisible en clair." : "";
+    showMessage(`${result.imported} ${importNoun(result.imported)} importée${result.imported > 1 ? "s" : ""}${plans}${auto}.${reminder}`, reminder ? "info" : false);
     await refresh();
     if (result.plans) await refreshRecurring();
   } catch (err) {

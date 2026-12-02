@@ -10,6 +10,8 @@ import httpx2
 import pytest
 from playwright.sync_api import expect
 
+from tests.e2e.conftest import entete_acces
+
 pytestmark = pytest.mark.e2e
 
 CSV = Path(__file__).resolve().parents[1] / "fixtures" / "import_fictif.csv"
@@ -29,7 +31,7 @@ ONGLETS = [
 
 
 def operations(page) -> int:
-    return len(httpx2.get(f"{page.adresse}/api/operations").json())
+    return len(httpx2.get(f"{page.adresse}/api/operations", headers=entete_acces()).json())
 
 
 @pytest.mark.parametrize("onglet", ONGLETS)
@@ -91,7 +93,9 @@ def test_import_d_un_releve_de_positions(page):
     """Relevé de positions collé (D-165) : reconnu sans colonne Type, date choisie, importé en
     « titres déjà détenus » dans un compte vide."""
     compte = httpx2.post(
-        f"{page.adresse}/api/accounts", json={"name": "CTO positions", "kind": "cto"}
+        f"{page.adresse}/api/accounts",
+        json={"name": "CTO positions", "kind": "cto"},
+        headers=entete_acces(),
     )
     assert compte.status_code == 201, compte.text
     avant = operations(page)
@@ -111,3 +115,23 @@ def test_import_d_un_releve_de_positions(page):
     expect(page.get_by_text("1 position importée.")).to_be_visible()
     assert operations(page) == avant + 1
     assert page.problemes == []
+
+
+def test_entree_par_le_jeton_de_lancement(navigateur, serveur):
+    """D-167 : sans le cookie, la page dit de rouvrir l'app ; un ticket ouvre l'app une fois."""
+    ctx = navigateur.new_context(locale="fr-FR")
+    try:
+        pg = ctx.new_page()
+        pg.goto(serveur)
+        expect(pg.locator("h1")).to_have_text("Ouvre Patrimoine depuis son icône")
+        assert httpx2.get(f"{serveur}/api/operations").status_code == 403
+        ticket = httpx2.post(f"{serveur}/api/acces/ticket", headers=entete_acces()).json()["ticket"]
+        pg.goto(f"{serveur}/entree?ticket={ticket}")
+        assert pg.url == f"{serveur}/"  # ticket retiré de l'adresse
+        expect(pg.locator('[data-page="apercu"]')).to_contain_text("€")
+        autre = navigateur.new_context(locale="fr-FR").new_page()
+        autre.goto(f"{serveur}/entree?ticket={ticket}")  # ticket déjà servi
+        expect(autre.locator("h1")).to_have_text("Ouvre Patrimoine depuis son icône")
+        autre.context.close()
+    finally:
+        ctx.close()

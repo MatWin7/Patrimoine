@@ -14,7 +14,8 @@ from pathlib import Path
 import httpx2
 import pytest
 
-from app import db, demo
+from app import acces, db, demo
+from tests.e2e.serveur import SECRET_FILE
 
 sync_api = pytest.importorskip("playwright.sync_api")
 
@@ -25,6 +26,14 @@ def _port_libre() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         return s.getsockname()[1]
+
+
+ETAT: dict = {}  # secret du lancement (D-167) et port du serveur d'essai
+
+
+def entete_acces() -> dict[str, str]:
+    """En-tête qui ouvre l'API du serveur d'essai, comme le lanceur suivant (D-167)."""
+    return {acces.HEADER: ETAT["secret"]}
 
 
 @pytest.fixture(scope="session")
@@ -55,6 +64,7 @@ def serveur(tmp_path_factory):
                 time.sleep(0.2)
         else:
             raise RuntimeError("le serveur d'essai ne répond pas")
+        ETAT.update(secret=(dossier / SECRET_FILE).read_text(encoding="utf-8"), port=port)
         yield url
     finally:
         proc.terminate()
@@ -76,6 +86,9 @@ def navigateur():
 def page(navigateur, serveur):
     """Page neuve ; `page.problemes` liste ce que la console, la page et le serveur signalent."""
     ctx = navigateur.new_context(viewport={"width": 1440, "height": 900}, locale="fr-FR")
+    # Cookie du jeton de lancement (D-167), comme après l'entrée par /entree.
+    cookie = {"name": acces.cookie_name(ETAT["port"]), "value": ETAT["secret"], "url": serveur}
+    ctx.add_cookies([cookie])
     pg = ctx.new_page()
     pg.problemes = []
     # 502 = source de prix injoignable : réseau coupé exprès côté serveur, réponse prévue par l'API

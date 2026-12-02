@@ -994,12 +994,12 @@
     </section>
     <section class="card half" data-card="alertes-et-mises-a-jour">
       <div class="card-head"><h2>Alertes et mises à jour</h2></div>
-      <h3 class="card-part">Alerte de variation <button type="button" class="tip" data-tip="Message quand le total ou une position varie d'au moins ce seuil sur la dernière séance. La notification n'indique que des pourcentages, une fois par jour, et seulement si la page est ouverte. Réglage gardé dans ce navigateur." aria-label="Plus d'infos">?</button></h3>
+      <h3 class="card-part">Alerte de variation <button type="button" class="tip" data-tip="Message quand le total ou une position varie d'au moins ce seuil sur la dernière séance. La notification du système dit seulement qu'une ligne a fortement varié, sans nom ni chiffre (le système la garde dans son historique) ; le détail est dans le bandeau de l'app. Une fois par jour, et seulement si la page est ouverte. Réglage gardé dans ce navigateur." aria-label="Plus d'infos">?</button></h3>
       <form id="form-alert" class="alert-form">
         <label>Seuil de variation du jour, en %
           <input name="threshold" inputmode="decimal" placeholder="vide = pas d'alerte">
         </label>
-        <label class="check"><input name="notify" type="checkbox"> Notification Windows aussi</label>
+        <label class="check"><input name="notify" type="checkbox"> Notification du système aussi</label>
       </form>
       <h3 class="card-part">Mises à jour <button type="button" class="tip" data-tip="L'app demande à GitHub, une fois par jour au plus, le numéro de la dernière version publiée, sans rien envoyer d'autre. Elle prévient seulement : télécharger et dézipper la nouvelle version reste ton geste, les données restent dans leur dossier. Réglage commun à tous les profils de cet ordinateur." aria-label="Plus d'infos">?</button></h3>
       <label class="check"><input id="updates-enabled" type="checkbox"> Prévenir quand une nouvelle version sort</label>

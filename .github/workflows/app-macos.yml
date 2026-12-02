@@ -105,9 +105,14 @@ jobs:
           # Réponse lue en entier avant d'être cherchée : avec pipefail, `curl | grep -q` échoue
           # dès que grep a trouvé et ferme le tuyau (curl : erreur 23).
           [[ "$(curl -fsS "http://127.0.0.1:$port/api/health")" == *"\"$version\""* ]]
-          [[ "$(curl -fsS "http://127.0.0.1:$port/")" == *'<title>'* ]]
+          # Jeton de lancement (D-167) : sans le secret du fichier du port, page et API refusées.
+          secret="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["secret"])' "$data/lancement.lock.port")"
+          for chemin in / /api/portfolio; do
+            test "$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port$chemin")" = 403
+          done
+          [[ "$(curl -fsS -H "X-Patrimoine-Acces: $secret" "http://127.0.0.1:$port/")" == *'<title>'* ]]
           for chemin in /styles.css /app.js /vendor/chart.umd.js /api/portfolio; do
-            curl -fsS -o /dev/null "http://127.0.0.1:$port$chemin"
+            curl -fsS -o /dev/null -H "X-Patrimoine-Acces: $secret" "http://127.0.0.1:$port$chemin"
           done
           test -f "$data/patrimoine.db" || { echo "Base non créée" >&2; exit 1; }
           echo "OK : Patrimoine $version répond sur le port $port"
@@ -138,10 +143,18 @@ jobs:
             sleep 0.5
           done
           test -n "$port" || { echo "L'app n'a pas répondu en 60 s" >&2; cat "$data/journal.txt" || true; exit 1; }
-          sleep 10 # le temps que la page se charge dans la fenêtre
-          fenetre="$(curl -fsS "http://127.0.0.1:$port/api/window")"
+          # Jeton de lancement (D-167) : la page de la fenêtre WebKit est passée par /entree et
+          # parle à l'API avec le cookie reçu (« page » vrai), au plus 30 s après l'ouverture.
+          secret="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["secret"])' "$data/lancement.lock.port")"
+          fenetre=""
+          for _ in $(seq 60); do
+            fenetre="$(curl -fsS -H "X-Patrimoine-Acces: $secret" "http://127.0.0.1:$port/api/window" || true)"
+            [[ "$fenetre" == *'"page":true'* ]] && break
+            sleep 0.5
+          done
           echo "$fenetre"
           [[ "$fenetre" == *'"window":true'* ]]
+          [[ "$fenetre" == *'"page":true'* ]] || { echo "La page de la fenêtre n'a pas reçu l'accès" >&2; exit 1; }
           apres="$(moteurs)"
           echo "Processus WebKit : $avant avant, $apres après"
           test "$apres" -gt "$avant" || { echo "Aucun moteur WebKit lancé" >&2; exit 1; }

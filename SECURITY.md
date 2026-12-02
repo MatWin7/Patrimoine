@@ -24,7 +24,9 @@ garanti.
 - L'app ne se met jamais à jour toute seule : elle prévient qu'une version existe, vous la
   téléchargez et vérifiez son empreinte vous-même.
 - Serveur lié à `127.0.0.1`, qui ne répond qu'aux noms `localhost` et `127.0.0.1` ; l'API refuse
-  les requêtes venues d'un autre site ; politique de sécurité du contenu (CSP) stricte.
+  les requêtes venues d'un autre site ; politique de sécurité du contenu (CSP) stricte ; seule
+  la page ouverte par l'app (jeton tiré à chaque lancement) lit les données, pas une autre
+  session ni un autre programme de l'ordinateur.
 
 Tout écart à ces règles est une faille, à signaler comme ci-dessus.
 

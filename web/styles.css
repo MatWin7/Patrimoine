@@ -1041,7 +1041,7 @@ dialog.outbound .table-scroll { max-height: none; }
    La gouttière garde la largeur de la barre de défilement pour que rien ne saute. */
 html { scrollbar-gutter: stable; }
 html:has(dialog:modal) { overflow: hidden; }
-html:has(#profile-picker:not([hidden])) { scrollbar-gutter: auto; overflow: hidden; } /* page de démarrage : plein écran, sans gouttière */
+html:has(.profile-picker:not([hidden])) { scrollbar-gutter: auto; overflow: hidden; } /* page de démarrage : plein écran, sans gouttière */
 
 
 /* ------------------------------------------------------------------------------------------
