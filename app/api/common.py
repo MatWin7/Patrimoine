@@ -128,7 +128,7 @@ def backup_before_delete() -> None:
     folder = path.parent.parent if path.parent.name == profiles.PROFILES_SUBDIR else path.parent
     try:
         backup.backup(path, folder / "sauvegardes", label="avant-suppression")
-    except (OSError, sqlite3.Error) as err:
+    except (OSError, *db.Error) as err:
         raise HTTPException(
             status_code=500, detail=f"La sauvegarde a échoué, donc rien n'a été supprimé : {err}"
         ) from err

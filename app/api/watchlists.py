@@ -40,7 +40,7 @@ def create_watchlist(body: WatchlistIn) -> dict:
     try:
         with db.connection() as conn:
             return repository.create_watchlist(conn, body.name)
-    except sqlite3.IntegrityError as err:
+    except db.IntegrityError as err:
         raise HTTPException(status_code=409, detail="Une liste porte déjà ce nom.") from err
 
 
@@ -50,7 +50,7 @@ def rename_watchlist(watchlist_id: int, body: WatchlistIn) -> dict:
         with db.connection() as conn:
             _watchlist_or_404(conn, watchlist_id)
             return repository.rename_watchlist(conn, watchlist_id, body.name)
-    except sqlite3.IntegrityError as err:
+    except db.IntegrityError as err:
         raise HTTPException(status_code=409, detail="Une liste porte déjà ce nom.") from err
 
 
@@ -79,7 +79,7 @@ def add_watchlist_item(watchlist_id: int, body: WatchlistItemIn) -> dict:
                         " Yahoo (ex. BTC-EUR, visible sur finance.yahoo.com).",
                     )
             return repository.add_watchlist_item(conn, watchlist_id, body.label, ticker)
-    except sqlite3.IntegrityError as err:
+    except db.IntegrityError as err:
         raise HTTPException(status_code=409, detail="Ce ticker est déjà dans la liste.") from err
 
 

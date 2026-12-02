@@ -26,6 +26,13 @@ VENDOR_LICENCES = [
     ("Icônes Lucide", VENDOR / "lucide-LICENSE"),
     ("Fond de carte et noms des pays", VENDOR / "monde-LICENSE"),
 ]
+# Bibliothèques compilées à l'intérieur d'un paquet Python, dont le paquet ne livre pas la
+# licence (D-166) : sqlcipher3 contient SQLCipher (BSD) et OpenSSL (Apache 2.0).
+EMBARQUEES = ROOT / "packaging" / "licences"
+EMBEDDED_LICENCES = [
+    ("SQLCipher (dans sqlcipher3)", EMBARQUEES / "sqlcipher-LICENSE.md"),
+    ("OpenSSL (dans sqlcipher3)", EMBARQUEES / "openssl-LICENSE.txt"),
+]
 NOTE_EXE = (
     "Patrimoine.exe est construit avec PyInstaller, dont le chargeur est sous GPL 2 avec une\n"
     "exception qui permet de le livrer avec un programme sous n'importe quelle licence.\n"
@@ -124,7 +131,9 @@ def texte() -> str:
         + "\n\nBibliothèques Python :\n"
         + "\n".join(f"- {d.metadata['Name']} {d.version} : {_licence_declaree(d)}" for d in paquets)
         + f"\n- Python {sys.version.split()[0]} : PSF-2.0\n"
-        + "\nFichiers de la page (web/vendor/) :\n"
+        + "\nBibliothèques compilées dans un paquet Python :\n"
+        + "\n".join(f"- {nom}" for nom, _ in EMBEDDED_LICENCES)
+        + "\n\nFichiers de la page (web/vendor/) :\n"
         + "\n".join(f"- {nom}" for nom, _ in VENDOR_LICENCES)
         + "\n"
     ]
@@ -132,7 +141,7 @@ def texte() -> str:
         textes = _fichiers_licence(dist) or [f"Licence déclarée : {_licence_declaree(dist)}"]
         blocs.append(_bloc(f"{dist.metadata['Name']} {dist.version}", "\n\n".join(textes)))
     blocs.append(_bloc(f"Python {sys.version.split()[0]}", _licence_python()))
-    for nom, chemin in VENDOR_LICENCES:
+    for nom, chemin in [*EMBEDDED_LICENCES, *VENDOR_LICENCES]:
         blocs.append(_bloc(nom, chemin.read_text(encoding="utf-8")))
     return "\n\n".join(blocs)
 

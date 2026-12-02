@@ -2,7 +2,6 @@
 (D-129), carte Réglages (D-130), page de démarrage (D-134), « Ce qui sort » (D-131), diagnostic
 (D-132) et bouton « Fenêtre » (D-125, D-127)."""
 
-import sqlite3
 from datetime import date
 from pathlib import Path
 
@@ -76,7 +75,7 @@ def settings_update(body: SettingsIn) -> dict:
             # avant d'être retenu, et l'utilisateur voit que la copie marche sans attendre.
             try:
                 copied = backup.copy_out(Path(dest))
-            except (OSError, sqlite3.Error, RuntimeError) as err:
+            except (OSError, *db.Error, RuntimeError) as err:
                 raise HTTPException(status_code=400, detail=f"Copie impossible : {err}") from err
             message = f"{len(copied)} sauvegarde(s) recopiée(s)." if copied else "Dossier prêt."
         settings.save(section)
