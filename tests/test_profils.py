@@ -437,7 +437,7 @@ def test_restauration_d_une_ancienne_version_mise_a_jour(data_dir, tmp_path):
             f"PRAGMA user_version = {db.SCHEMA_VERSION - 1};"
         )
     conn.close()
-    profile = profiles.restore("Ancienne", path.read_bytes())
+    profile, _ = profiles.restore("Ancienne", path.read_bytes())
     with sqlite3.connect(profiles.db_file(profile)) as conn:
         assert db.schema_version(conn) == db.SCHEMA_VERSION
     conn.close()

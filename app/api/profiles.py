@@ -3,13 +3,15 @@ restauration, suppression, chiffrement (D-166). La logique est dans `app/profile
 
 import os
 from datetime import date
+from urllib.parse import unquote
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from starlette.concurrency import run_in_threadpool
 
-from app import profiles
+from app import menage, profiles
 from app.api.deps import SESSION_COOKIE, body_up_to
 from app.schemas import (
+    CopiesIn,
     ProfileCodeIn,
     ProfileDeleteIn,
     ProfileEncryptIn,
@@ -21,6 +23,7 @@ from app.schemas import (
 )
 
 router = APIRouter()
+SECRET_MAX = 200  # mot de passe (64 au plus) ou clé de secours, encodés
 
 
 def _set_session(response: Response, token: str) -> None:
@@ -193,6 +196,34 @@ def renew_recovery_key(profile_id: str, body: ProfilePasswordIn, request: Reques
     return {"recovery_key": recovery}
 
 
+@router.get("/api/profiles/{profile_id}/copies")
+def list_copies(profile_id: str, request: Request) -> dict:
+    """Anciennes copies à ranger (D-168) : celles du profil ouvert, plus celles de l'ordinateur
+    (corbeille, ancien dossier data/). Rien n'est fait ici."""
+    _profile_or_403(request, profile_id, "voir ses anciennes copies")
+    current = _current(request)
+    return {
+        "items": [item.public() for item in menage.inventory(current)],
+        "reminders": menage.reminders(),
+    }
+
+
+@router.post("/api/profiles/{profile_id}/copies")
+def tidy_copies(profile_id: str, body: CopiesIn, request: Request) -> dict:
+    """Rechiffre ou supprime les copies choisies dans la liste, avec l'accord de la personne :
+    la page le demande avant d'envoyer. Seuls des éléments de la liste refaite ici sont touchés."""
+    _profile_or_403(request, profile_id, "ranger ses anciennes copies")
+    current = _current(request)
+    try:
+        result = menage.apply(current, body.ids, body.action, body.code)
+    except menage.MenageError as err:
+        raise HTTPException(400, str(err)) from err
+    except profiles.ProfileError as err:
+        raise _profile_error(err) from err
+    result["items"] = [item.public() for item in menage.inventory(current)]
+    return result
+
+
 def _profile_or_403(request: Request, profile_id: str, action: str) -> None:
     current = _current(request)
     if current is None or current.id != profile_id:
@@ -205,10 +236,12 @@ def export_profile(profile_id: str, request: Request) -> Response:
     machine tant que la personne ne la déplace pas. Jamais celle d'un autre profil."""
     _profile_or_403(request, profile_id, "exporter ses données")
     try:
-        data = profiles.export(profile_id)
+        data, encrypted = profiles.export(profile_id)
     except profiles.ProfileError as err:
         raise _profile_error(err) from err
-    name = f"patrimoine-{profile_id}-{date.today().isoformat()}.db"
+    # Profil chiffré (D-168) : base chiffrée et ses enveloppes, un fichier qui n'est plus un .db.
+    suffix = profiles.EXPORT_SUFFIX if encrypted else ".db"
+    name = f"patrimoine-{profile_id}-{date.today().isoformat()}{suffix}"
     return Response(
         data,
         media_type="application/octet-stream",
@@ -222,19 +255,46 @@ def export_profile(profile_id: str, request: Request) -> Response:
 @router.post("/api/profiles/restore", status_code=201)
 async def restore_profile(request: Request, response: Response, name: str = Query(max_length=40)):
     """Nouveau profil à partir d'une base exportée (corps de la requête = le fichier .db),
-    vérifiée avant d'être acceptée (D-098). Jamais par-dessus un profil existant."""
+    vérifiée avant d'être acceptée (D-098). Jamais par-dessus un profil existant.
+
+    Fichier chiffré (D-168) : mot de passe ou clé de secours dans l'en-tête X-Restore-Secret,
+    nouveau mot de passe dans X-Restore-New-Password, encodés comme une adresse
+    (encodeURIComponent). Des en-têtes, pas l'adresse : celle-ci peut finir dans un journal.
+    Réponse 400 avec l'en-tête X-Restore (« secret », « new-password ») : ce qui manque."""
     if os.environ.get("PATRIMOINE_DB"):
         raise HTTPException(409, "Les profils sont désactivés sur cette installation.")
     too_big = "Fichier trop gros pour une base de l'app."
     data = await body_up_to(request, profiles.RESTORE_MAX_BYTES, too_big)
+    secret = _secret_header(request, "x-restore-secret")
+    new_password = _secret_header(request, "x-restore-new-password")
     first = not profiles.enabled()
     try:
-        profile = await run_in_threadpool(profiles.restore, name, data)
+        profile, recovery = await run_in_threadpool(
+            profiles.restore, name, data, secret, new_password
+        )
+    except profiles.SecretRequired as err:
+        raise HTTPException(400, str(err), headers={"X-Restore": err.need}) from err
     except profiles.ProfileError as err:
         raise _profile_error(err) from err
     if first:
         _set_session(response, profiles.open_session(profiles.load()[0].id))
-    return profile.public()
+    out = profile.public()
+    if recovery is not None:  # copie rechiffrée (D-168) : clé de secours montrée ici seulement
+        out["recovery_key"] = recovery
+    return out
+
+
+def _secret_header(request: Request, name: str) -> str:
+    raw = request.headers.get(name, "")
+    try:
+        value = unquote(raw, errors="strict")
+    except UnicodeDecodeError as err:
+        raise HTTPException(400, "Mot de passe ou clé de secours mal transmis.") from err
+    if len(raw) > 12 * SECRET_MAX:  # un caractère encodé : 4 octets au plus, %XX chacun
+        raise HTTPException(400, "Mot de passe ou clé de secours trop long.")
+    if len(value) > SECRET_MAX:
+        raise HTTPException(400, "Mot de passe ou clé de secours trop long.")
+    return value
 
 
 @router.delete("/api/profiles/{profile_id}", status_code=204)

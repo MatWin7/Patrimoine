@@ -675,6 +675,16 @@ class ProfilePasswordIn(Entree):
     password: ProfileCode
 
 
+class CopiesIn(Entree):
+    """Ménage des anciennes copies (D-168) : identifiants tirés de la liste du serveur."""
+
+    action: Literal["supprimer", "rechiffrer"]
+    code: ProfileCode = ""  # corbeille, ancien dossier : code du profil ouvert, redemandé
+    ids: list[Annotated[str, Field(min_length=1, max_length=300)]] = Field(
+        min_length=1, max_length=1000
+    )
+
+
 class ProfilePatchIn(Entree):
     """Renommer un profil, ou « tutoriel vu ». `code` : celui du profil renommé quand ce n'est
     pas le profil ouvert et qu'il en a un (D-154)."""

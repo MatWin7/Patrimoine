@@ -1,0 +1,380 @@
+"""Ménage des anciennes copies (D-168) : `uv run python -m app.menage` pour la liste.
+
+Chiffrer un profil (D-166) ne touche pas les copies déjà faites. Ce module les retrouve et
+propose, sans jamais rien faire seul :
+- copies en clair d'un profil maintenant chiffré (sauvegardes/, dossier de copie
+  BACKUP_COPY_DIR) : les rechiffrer avec la clé du profil (l'historique des sauvegardes reste),
+  ou les supprimer ;
+- copies chiffrées avec une ancienne clé, après une nouvelle clé de secours : un secret qui a
+  fuité les ouvre encore ; les supprimer ;
+- profils supprimés restés en clair dans la corbeille, quand des profils sont chiffrés ;
+- anciennes versions mises de côté pendant un chiffrement (`.avant-conversion-*.db`), que
+  Windows n'a pas laissé effacer ;
+- l'ancien dossier data/ du code (D-119) : copie complète en clair, plus utilisée.
+
+Une copie d'un profil n'est montrée qu'à ce profil ouvert : personne ne range les copies d'un
+autre. Les éléments de l'ordinateur (corbeille, ancien dossier, versions mises de côté) sont
+montrés à tout profil ouvert. Une demande donne des identifiants, jamais des chemins : la liste
+est refaite à chaque fois et seuls ses éléments sont touchés.
+
+Un fichier supprimé n'est pas effacé du disque pour autant (SSD, corbeille du système non
+concernée : l'app supprime directement). Seul le chiffrement du disque couvre ces restes.
+Aucun montant lu, aucune requête réseau.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import secrets
+import sys
+from collections.abc import Iterable
+from contextlib import closing
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+
+from app import backup, datadir, db, profiles
+
+# Fin du nom d'une copie, après « <base>- » : [auto-|avant-…-]AAAA-MM-JJ-HHMMSS.db
+COPY_REST = re.compile(
+    r"(?:(?:auto|avant-suppression|avant-migration)-)?(?P<day>\d{4}-\d{2}-\d{2})-\d{6}\.db"
+)
+TRASH_REST = re.compile(r"(?P<day>\d{4}-\d{2}-\d{2})-\d{6}\.db")
+# Version mise de côté pendant un chiffrement (D-166), id du profil dans le nom depuis D-168.
+ASIDE_NAME = re.compile(r"\.avant-conversion-(?P<id>.+)-[0-9a-f]{16}\.db")
+ASIDE_MIN_AGE = 600  # secondes : une conversion en cours n'est jamais proposée
+LEGACY_TOPS = (datadir.LIVE_BASE, datadir.REGISTRY, datadir.PROFILES_SUBDIR, "sauvegardes",
+               "corbeille")  # fmt: skip
+DELETE, REENCRYPT = "supprimer", "rechiffrer"
+MACHINE_KINDS = {"corbeille", "ancien-dossier"}  # à l'ordinateur, pas à un profil
+
+
+class MenageError(RuntimeError):
+    """Demande refusée : message montré tel quel."""
+
+
+@dataclass(frozen=True)
+class Item:
+    """Une copie à ranger. `kind` : en-clair, ancienne-cle, corbeille, mise-de-cote,
+    ancien-dossier ; `place` : sauvegardes, autre-disque, corbeille, profils, donnees,
+    ancien-dossier."""
+
+    id: str
+    kind: str
+    place: str
+    path: Path
+    size: int
+    day: str | None
+    actions: tuple[str, ...]
+    files: tuple[Path, ...] = ()  # ancien dossier : fichiers prouvés recopiés, supprimés un à un
+    kept: int = 0  # ancien dossier : fichiers sans copie identique ici, jamais supprimés
+
+    def public(self) -> dict:
+        """Ce que l'API montre : nom du fichier, jamais le chemin complet."""
+        return {
+            "id": self.id,
+            "kind": self.kind,
+            "place": self.place,
+            "name": self.path.name,
+            "size": self.size,
+            "day": self.day,
+            "files": len(self.files) or 1,
+            "kept": self.kept,
+            "actions": list(self.actions),
+        }
+
+
+def _day_of(path: Path, match: re.Match | None) -> str | None:
+    if match:
+        return match["day"]
+    try:
+        return datetime.fromtimestamp(path.stat().st_mtime).strftime("%Y-%m-%d")
+    except OSError:
+        return None
+
+
+def _plain_file(path: Path) -> bool:
+    """Fichier ordinaire : un lien symbolique n'est jamais suivi ni rangé (il mènerait ailleurs
+    que dans les dossiers de l'app)."""
+    return path.is_file() and not path.is_symlink()
+
+
+def _owner(name: str, stems: Iterable[str], rest: re.Pattern) -> tuple[str, re.Match] | None:
+    """Base à qui appartient une copie : le plus long nom de base connu suivi d'une fin de nom
+    valable. « marie-auto-2026-…db » est une copie de « marie-auto » si ce profil existe, pas
+    une copie automatique de « marie »."""
+    for stem in sorted(stems, key=len, reverse=True):
+        if name.startswith(f"{stem}-") and (match := rest.fullmatch(name[len(stem) + 1 :])):
+            return stem, match
+    return None
+
+
+def _backup_folders() -> list[tuple[str, Path]]:
+    folders = [("sauvegardes", backup.backup_dir())]
+    try:
+        copy = backup.backup_copy_dir()
+    except RuntimeError:  # dossier de copie refusé : signalé ailleurs (Réglages, diagnostic)
+        copy = None
+    if copy is not None and copy.is_dir():
+        folders.append(("autre-disque", copy))
+    return folders
+
+
+def _opens_with(path: Path, key: str) -> bool:
+    try:
+        with closing(db.connect(path, readonly=True, key=key)) as conn:
+            conn.execute("SELECT count(*) FROM sqlite_master").fetchone()
+        return True
+    except (*db.DatabaseError, ValueError):
+        return False
+
+
+def _copies(
+    registry: list[profiles.Profile], current: profiles.Profile | None, everyone: bool
+) -> Iterable[Item]:
+    """Copies des profils chiffrés dans les dossiers de sauvegarde."""
+    stems = {profiles.db_file(p).stem: p for p in registry}
+    mine = profiles.db_file(current).stem if current is not None else None
+    key = db.key_for(profiles.db_file(current)) if current is not None else None
+    for place, folder in _backup_folders():
+        if not folder.is_dir():
+            continue
+        for path in sorted(folder.iterdir()):
+            found = _owner(path.name, stems, COPY_REST) if path.suffix == ".db" else None
+            if found is None or not _plain_file(path) or not stems[found[0]].encrypted:
+                continue
+            stem, match = found
+            if not everyone and stem != mine:
+                continue  # copie d'un autre profil : jamais montrée ni touchée d'ici
+            ident = f"{place}/{path.name}"
+            size, day = path.stat().st_size, _day_of(path, match)
+            if not db.is_encrypted(path):
+                actions = (REENCRYPT, DELETE) if stem == mine and key else (DELETE,)
+                yield Item(ident, "en-clair", place, path, size, day, actions)
+            elif stem == mine and key and not _opens_with(path, key):
+                yield Item(ident, "ancienne-cle", place, path, size, day, (DELETE,))
+
+
+def _trash(registry: list[profiles.Profile]) -> Iterable[Item]:
+    folder = profiles.DATA_DIR / profiles.TRASH_SUBDIR
+    if not any(p.encrypted for p in registry) or not folder.is_dir():
+        return
+    for path in sorted(folder.glob("*.db")):
+        if _plain_file(path) and not db.is_encrypted(path):
+            match = re.search(r"-(\d{4}-\d{2}-\d{2}-\d{6}\.db)$", path.name)
+            day = _day_of(path, TRASH_REST.fullmatch(match[1]) if match else None)
+            yield Item(
+                f"corbeille/{path.name}", "corbeille", "corbeille", path, path.stat().st_size,
+                day, (DELETE,),
+            )  # fmt: skip
+
+
+def _base_in_service(profile: profiles.Profile, check_key: bool) -> bool:
+    """La base du profil est là, dans l'état que dit la liste, et s'ouvre avec la clé en
+    mémoire : la version mise de côté n'est alors qu'une ancienne version. Sinon (opération
+    coupée en route), elle peut être la seule bonne et n'est jamais proposée."""
+    path = profiles.db_file(profile)
+    if not path.is_file() or db.is_encrypted(path) != profile.encrypted:
+        return False
+    if profile.encrypted and check_key:
+        key = db.key_for(path)
+        return key is not None and _opens_with(path, key)
+    return True
+
+
+def _asides(
+    registry: list[profiles.Profile], current: profiles.Profile | None, now: float
+) -> Iterable[Item]:
+    """Anciennes versions d'une base mises de côté pendant un chiffrement : montrées à leur
+    seul profil, ouvert, sa base en service prouvée bonne ; jamais pendant une conversion."""
+    by_id = {p.id: p for p in registry}
+    for place, folder in (
+        ("donnees", profiles.DATA_DIR),
+        ("profils", profiles.DATA_DIR / profiles.PROFILES_SUBDIR),
+    ):
+        if not folder.is_dir():
+            continue
+        for path in sorted(folder.iterdir()):
+            match = ASIDE_NAME.fullmatch(path.name)
+            owner = by_id.get(match["id"]) if match else None
+            if owner is None or not _plain_file(path):
+                continue
+            if current is not None and owner.id != current.id:
+                continue
+            if now - path.stat().st_mtime < ASIDE_MIN_AGE:
+                continue
+            if not _base_in_service(owner, check_key=current is not None):
+                continue
+            yield Item(
+                f"{place}/{path.name}", "mise-de-cote", place, path, path.stat().st_size,
+                _day_of(path, None), (DELETE,),
+            )  # fmt: skip
+
+
+def _same_copy(old: Path, new: Path, live: bool) -> bool:
+    """La copie de `old` est bien dans le dossier actuel : même empreinte pour une sauvegarde
+    ou un fichier de la corbeille ; pour une base en service ou la liste des profils (qui ont
+    changé depuis), présente et plus récente que l'ancienne."""
+    if not _plain_file(new):
+        return False
+    if live:
+        return old.stat().st_mtime <= new.stat().st_mtime
+    return old.stat().st_size == new.stat().st_size and datadir.sha256(old) == datadir.sha256(new)
+
+
+def _legacy() -> Iterable[Item]:
+    """Ancien data/ du code (D-119) : seulement ses fichiers de données (base, liste et bases
+    des profils, sauvegardes, corbeille) dont la copie est prouvée dans le dossier actuel. Ni
+    bases de démo, ni fichiers du développeur ; les autres sont comptés et gardés."""
+    legacy = datadir.LEGACY_DIR
+    if (
+        os.environ.get("PATRIMOINE_DB")
+        or not legacy.is_dir()
+        or legacy.resolve() == profiles.DATA_DIR.resolve()
+        or not datadir.has_data(legacy)
+        or not datadir.has_data(profiles.DATA_DIR)
+    ):
+        return
+    proven, kept = [], 0
+    for rel in datadir.data_files(legacy):
+        if rel.parts[0] not in LEGACY_TOPS or not _plain_file(old := legacy / rel):
+            continue
+        live = rel.parts[0] in (datadir.LIVE_BASE, datadir.REGISTRY, datadir.PROFILES_SUBDIR)
+        if _same_copy(old, profiles.DATA_DIR / rel, live):
+            proven.append(old)
+        else:
+            kept += 1
+    if proven:
+        size = sum(f.stat().st_size for f in proven)
+        yield Item(
+            "ancien-dossier", "ancien-dossier", "ancien-dossier", legacy, size, None, (DELETE,),
+            tuple(proven), kept,
+        )  # fmt: skip
+
+
+def _machine_allowed(registry: list[profiles.Profile], current: profiles.Profile | None) -> bool:
+    """Corbeille et ancien dossier appartiennent à tout l'ordinateur : rangés seulement depuis
+    un profil protégé (code ou mot de passe, redemandé au moment d'agir), ou depuis le seul
+    profil quand il n'y en a pas d'autre. Jamais depuis la démo."""
+    if current is None:
+        return True
+    if current.demo:
+        return False
+    return current.has_code or len([p for p in registry if not p.demo]) <= 1
+
+
+def inventory(current: profiles.Profile | None) -> list[Item]:
+    """Copies à ranger. `current` : profil ouvert (ses copies seulement, plus celles de
+    l'ordinateur s'il peut les ranger) ; None : tout, pour compter (diagnostic) ou lister
+    (terminal), sans action qui demande une clé."""
+    if os.environ.get("PATRIMOINE_DB"):
+        return []
+    registry = profiles.load() if profiles.enabled() else []
+    items = [*_copies(registry, current, everyone=current is None)]
+    items += _asides(registry, current, datetime.now().timestamp())
+    if _machine_allowed(registry, current):
+        items += [*_trash(registry), *_legacy()]
+    return items
+
+
+def reminders(platform: str | None = None) -> list[dict]:
+    """Copies hors de portée de l'app, à faire soi-même : Time Machine (Mac) garde des copies
+    du dossier des données, en clair si elles datent d'avant le chiffrement."""
+    platform = platform or sys.platform
+    registry = profiles.load() if profiles.enabled() else []
+    if platform == "darwin" and any(p.encrypted for p in registry):
+        return [
+            {
+                "id": "time-machine",
+                "text": (
+                    "Time Machine garde des copies du dossier des données ; celles d'avant le "
+                    "chiffrement sont en clair. Vérifie que ta sauvegarde Time Machine est "
+                    "chiffrée (Réglages Système > Général > Time Machine)."
+                ),
+            }
+        ]
+    return []
+
+
+def _reencrypt(item: Item, key: str) -> None:
+    """Remplace une copie en clair par la même, chiffrée avec la clé du profil : copie relue
+    (lignes, version, signature de chaque page) avant de prendre la place de l'ancienne."""
+    tmp = item.path.with_name(f".rechiffrement-{secrets.token_hex(8)}.db")
+    try:
+        db.convert(item.path, tmp, source_key=None, target_key=key)
+        backup.verify(tmp, key=key)
+        tmp.chmod(0o600)
+        os.replace(tmp, item.path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def _delete(item: Item) -> None:
+    if item.kind != "ancien-dossier":
+        item.path.unlink()
+        return
+    for path in item.files:
+        path.unlink(missing_ok=True)
+    # Dossiers vidés par la suppression (profils/, sauvegardes/…), du plus profond au moins
+    # profond ; le dossier data/ lui-même reste (les bases de démo y vivent).
+    for folder in sorted({p.parent for p in item.files}, key=lambda p: len(p.parts), reverse=True):
+        while folder != item.path and folder.is_relative_to(item.path):
+            try:
+                folder.rmdir()
+            except OSError:
+                break  # pas vide : il contient autre chose, gardé
+            folder = folder.parent
+
+
+def apply(current: profiles.Profile, ids: list[str], action: str, code: str = "") -> dict:
+    """Range les copies choisies (`ids` de `inventory(current)`) : DELETE ou REENCRYPT.
+    Corbeille ou ancien dossier : `code`, le code ou mot de passe du profil ouvert s'il en a un.
+    Renvoie {"done": [ids], "errors": [{"id", "error"}]} ; une erreur n'arrête pas le reste."""
+    if action not in (DELETE, REENCRYPT):
+        raise MenageError("Action inconnue.")
+    items = {item.id: item for item in inventory(current)}
+    if any(items[i].kind in MACHINE_KINDS for i in ids if i in items):
+        profiles.check_code(current.id, code)  # ProfileError si faux, essais ratés comptés
+    key = db.key_for(profiles.db_file(current))
+    done, errors = [], []
+    for ident in dict.fromkeys(ids):  # sans doublon, dans l'ordre reçu
+        item = items.get(ident)
+        if item is None:
+            errors.append({"id": ident, "error": "Copie introuvable ou déjà rangée."})
+            continue
+        if action not in item.actions:
+            errors.append({"id": ident, "error": "Action impossible pour cette copie."})
+            continue
+        try:
+            if action == REENCRYPT:
+                _reencrypt(item, key)
+            else:
+                _delete(item)
+        except (OSError, ValueError, RuntimeError, backup.BackupError, *db.Error) as err:
+            # Type d'erreur seul : le message d'une erreur de fichier cite son chemin complet.
+            errors.append({"id": ident, "error": f"Impossible ({type(err).__name__})."})
+            continue
+        done.append(ident)
+    return {"done": done, "errors": errors}
+
+
+def main() -> None:
+    """Liste seulement : rien n'est supprimé d'ici. Le ménage se fait dans l'app, profil
+    ouvert, après avoir vu la liste."""
+    try:
+        for message in datadir.prepare(profiles.DATA_DIR, profiles.DATA_ORIGIN):
+            print(message)
+    except datadir.DataDirError as err:
+        raise SystemExit(str(err)) from err
+    items = inventory(None)
+    if not items:
+        print("Aucune ancienne copie à ranger.")
+    for item in items:
+        print(f"{item.kind:<15} {item.day or '':<11} {item.size // 1024:>8} Ko  {item.path}")
+    for reminder in reminders():
+        print(f"À faire : {reminder['text']}")
+
+
+if __name__ == "__main__":
+    main()

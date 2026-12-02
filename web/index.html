@@ -891,15 +891,26 @@
       <div class="card-part profile-restore-box">
         <h3>Restaurer un profil exporté</h3>
         <form id="form-profile-restore" class="profile-new">
-          <label>Fichier .db
-            <input name="file" type="file" accept=".db,application/octet-stream" required>
+          <label>Fichier .db ou .patrimoine
+            <input name="file" type="file" accept=".db,.patrimoine,application/octet-stream" required>
           </label>
           <label>Nom du profil
             <input name="name" required maxlength="40" autocomplete="off">
           </label>
+          <label data-restore="secret" hidden>Mot de passe ou clé de secours
+            <input name="secret" type="password" maxlength="64" autocomplete="off">
+          </label>
+          <label data-restore="new-password" hidden>Nouveau mot de passe
+            <input name="new_password" type="password" minlength="12" maxlength="64" autocomplete="new-password">
+          </label>
           <button type="submit">Restaurer</button>
         </form>
         <p class="muted small">Il devient un nouveau profil, sans rien remplacer. <button type="button" class="tip" data-tip="Le fichier vient de « Exporter » sur un autre ordinateur ou une ancienne copie. L'app vérifie qu'il s'agit bien d'une de ses bases avant de l'accepter, puis la met à jour si elle est ancienne." aria-label="Plus d'infos">?</button></p>
+        <div id="profile-restore-key" hidden>
+          <p class="small">Profil restauré avec une nouvelle clé de secours : note-la, elle ne sera plus montrée. L'ancienne n'ouvre pas ce profil.</p>
+          <p><code></code></p>
+          <button type="button">J'ai noté la clé</button>
+        </div>
         <p id="profile-restore-error" class="ko small" role="alert" hidden></p>
       </div>
     </section>

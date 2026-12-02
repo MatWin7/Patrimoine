@@ -59,7 +59,19 @@ SKIPPED_NAMES = {
     "journal.txt",
     "journal-precedent.txt",
 }
-SKIPPED_PREFIXES = (LOCK_NAME, ".restauration-", ".export-", ".demo-")
+# Fichiers provisoires de l'app ; « .avant-conversion- » : ancienne version d'une base mise de
+# côté pendant un chiffrement (D-166), jamais recopiée (souvent en clair), rangée par le ménage
+# des copies (D-168). L'ancien dossier, lui, n'est jamais modifié.
+SKIPPED_PREFIXES = (
+    LOCK_NAME,
+    ".restauration-",
+    ".export-",
+    ".demo-",
+    ".conversion-",
+    ".avant-conversion-",
+    ".rechiffrement-",
+)
+SQLITE_HEADER = b"SQLite format 3\x00"
 SKIPPED_SUFFIXES = (
     ".lancement",
     ".lancement.port",
@@ -171,6 +183,12 @@ def _files(source: Path) -> Iterator[Path]:
             yield rel
 
 
+def data_files(source: Path) -> list[Path]:
+    """Fichiers de données d'un dossier (chemins relatifs), ceux qu'une copie reprend : ni
+    bases de démo, ni verrous, ni fichiers provisoires. Ménage de l'ancien data/ (D-168)."""
+    return list(_files(source))
+
+
 def _is_live_base(rel: Path) -> bool:
     """Base en service (base unique, base d'un profil) : copiée par l'API de sauvegarde de
     SQLite, cohérente même si un journal traîne à côté. Les sauvegardes et la corbeille sont
@@ -178,7 +196,7 @@ def _is_live_base(rel: Path) -> bool:
     return rel == Path(LIVE_BASE) or (rel.parent == Path(PROFILES_SUBDIR) and rel.suffix == ".db")
 
 
-def _sha256(path: Path) -> str:
+def sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with open(path, "rb") as handle:
         for block in iter(lambda: handle.read(1 << 20), b""):
@@ -200,7 +218,35 @@ def _content(path: Path) -> tuple[int, dict[str, int]]:
     return version, counts
 
 
+def _encrypted(path: Path) -> bool:
+    """Base chiffrée par SQLCipher (D-166) : pas d'en-tête SQLite en clair. Même règle que
+    app.db.is_encrypted, sans importer app.db (qui importe ce module par app.profiles)."""
+    with open(path, "rb") as handle:
+        head = handle.read(16)
+    return bool(head) and head != SQLITE_HEADER
+
+
+def _copy_encrypted(source: Path, target: Path) -> None:
+    """Base chiffrée d'un profil (D-168) : illisible sans la clé, qui n'est jamais en mémoire
+    ici (l'app est fermée). Personne n'y écrit sans la clé : le fichier est cohérent, sauf
+    s'il reste un journal d'une écriture coupée, qu'il faudrait rejouer avec la clé. Copie à
+    l'octet près, vérifiée par son empreinte ; son contenu est relu au prochain déverrouillage."""
+    for suffix in ("-journal", "-wal"):
+        journal = source.with_name(source.name + suffix)
+        if journal.is_file() and journal.stat().st_size:
+            raise DataDirError(
+                f"Profil chiffré {source.stem} : une écriture a été coupée. L'ouvrir une fois "
+                "dans Patrimoine (mot de passe), le fermer, puis recommencer."
+            )
+    shutil.copy2(source, target)
+    if sha256(source) != sha256(target):
+        raise DataDirError(f"Copie différente de l'original : {target.name}")
+
+
 def _copy_base(source: Path, target: Path) -> None:
+    if _encrypted(source):
+        _copy_encrypted(source, target)
+        return
     src = sqlite3.connect(f"{source.resolve().as_uri()}?mode=ro", uri=True)
     dst = sqlite3.connect(target)
     try:
@@ -267,7 +313,7 @@ def copy_data(source: Path, target: Path) -> int:
                 _copy_base(source / rel, dest)
             else:
                 shutil.copy2(source / rel, dest)
-                if _sha256(source / rel) != _sha256(dest):
+                if sha256(source / rel) != sha256(dest):
                     raise DataDirError(f"Copie différente de l'original : {rel}")
         marker.write_text(json.dumps(tops), encoding="utf-8")
         last = (REGISTRY, LIVE_BASE)
