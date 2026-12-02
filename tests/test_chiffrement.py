@@ -102,6 +102,7 @@ def test_cle_de_secours_lisible_et_tolerante():
 
 def test_reglage_scrypt_du_mot_de_passe_suit_l_owasp():
     assert profiles.PASSWORD_SCRYPT == {"n": 2**17, "r": 8, "p": 1}
+    assert profiles.RECOVERY_SCRYPT == {"n": 2**14, "r": 8, "p": 1}
     assert profiles.PASSWORD_MIN == 12
 
 

@@ -26,7 +26,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 25 # Windows : ~13 min le 2026-12-02, main coupé à 15 min
     defaults:
       run:
         shell: bash # même syntaxe partout (Git Bash sous Windows)
