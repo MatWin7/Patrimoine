@@ -328,4 +328,21 @@ CREATE TABLE IF NOT EXISTS asset_sector (
     PRIMARY KEY (asset_id, sector)
 );
 
-PRAGMA user_version = 24;
+-- Divisions et regroupements d'actions (D-163) : à partir de `split_date` (premier jour coté
+-- après l'opération), `from_shares` anciennes actions deviennent `to_shares` nouvelles (10 pour
+-- 1 : to 10, from 1 ; regroupement 1 pour 10 : to 1, from 10). Les opérations restent telles
+-- que saisies : celles d'avant la date sont lues ajustées (quantité × to/from, prix ÷) quand la
+-- division est appliquée. Une division trouvée chez Yahoo arrive « proposee » ; rien ne change
+-- avant que l'utilisateur l'applique.
+CREATE TABLE IF NOT EXISTS split (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    asset_id    INTEGER NOT NULL REFERENCES asset(id) ON DELETE CASCADE,
+    split_date  TEXT    NOT NULL,           -- YYYY-MM-DD
+    to_shares   TEXT    NOT NULL,           -- Decimal > 0
+    from_shares TEXT    NOT NULL,           -- Decimal > 0
+    status      TEXT    NOT NULL CHECK (status IN ('appliquee', 'proposee', 'ignoree')),
+    source      TEXT    NOT NULL DEFAULT 'manuel' CHECK (source IN ('manuel', 'yahoo')),
+    UNIQUE (asset_id, split_date)
+);
+
+PRAGMA user_version = 25;

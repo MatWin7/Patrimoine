@@ -114,13 +114,27 @@ def get_history(
     Le jour en cours a une « clôture » provisoire (dernier cours) : elle est corrigée au
     prochain appel, qui redemande les derniers jours.
     """
+    currency, closes, _ = _chart_history(client, ticker, start, end, with_splits=False)
+    return currency, closes
+
+
+def get_history_and_splits(
+    client: httpx2.Client, ticker: str, start: date, end: date
+) -> tuple[str, list[tuple[date, Decimal]], list[tuple[date, Decimal, Decimal]]]:
+    """Comme get_history, plus les divisions de la période (D-163) : [(jour, to, from)], « 10
+    pour 1 » donnant (jour, 10, 1). Même requête, avec `events=split` : rien de plus ne part
+    que le ticker et deux dates (règle 3). Les clôtures de Yahoo sont déjà ajustées de ces
+    divisions."""
+    return _chart_history(client, ticker, start, end, with_splits=True)
+
+
+def _chart_history(client, ticker: str, start: date, end: date, *, with_splits: bool):
     period1 = int(datetime.combine(start, time(), UTC).timestamp())
     period2 = int(datetime.combine(end + timedelta(days=1), time(), UTC).timestamp())
-    data = get_json(
-        client,
-        URL.format(ticker=quote(ticker, safe="")),
-        params={"period1": period1, "period2": period2, "interval": "1d"},
-    )
+    params = {"period1": period1, "period2": period2, "interval": "1d"}
+    if with_splits:
+        params["events"] = "split"
+    data = get_json(client, URL.format(ticker=quote(ticker, safe="")), params=params)
     try:
         result = data["chart"]["result"][0]
         meta = result["meta"]
@@ -136,7 +150,26 @@ def get_history(
         if isinstance(close, Decimal) and close.is_finite() and close > 0:
             day = datetime.fromtimestamp(int(stamp) + offset, UTC).date()
             history[day] = close / unit
-    return currency, sorted(history.items())
+    return currency, sorted(history.items()), _splits(result, offset) if with_splits else []
+
+
+def _splits(result: dict, offset: int) -> list[tuple[date, Decimal, Decimal]]:
+    """Divisions lues dans `events.splits` ({horodatage: {date, numerator, denominator}}).
+    Une entrée illisible ou un rapport nul est laissé de côté, sans faire échouer les cours."""
+    events = result.get("events")
+    found = events.get("splits") if isinstance(events, dict) else None
+    out = {}
+    for item in found.values() if isinstance(found, dict) else ():
+        try:
+            day = datetime.fromtimestamp(int(item["date"]) + offset, UTC).date()
+            to_shares = Decimal(str(item["numerator"]))
+            from_shares = Decimal(str(item["denominator"]))
+        except (KeyError, TypeError, ValueError, ArithmeticError, OverflowError, OSError):
+            continue
+        if to_shares.is_finite() and from_shares.is_finite() and to_shares > 0 < from_shares:
+            if to_shares != from_shares:
+                out[day] = (to_shares, from_shares)
+    return [(d, t, f) for d, (t, f) in sorted(out.items())]
 
 
 def search(client: httpx2.Client, query: str) -> list[dict]:

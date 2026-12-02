@@ -304,16 +304,25 @@ def history_ticker(asset: Asset) -> str | None:
     return crypto_tickers.yahoo_ticker(asset.ticker, asset.coingecko_id)
 
 
-def _stored_in_hundredths(conn: sqlite3.Connection, asset_id: int, day: date, close: Decimal):
-    """La clôture en base de ce jour vaut-elle cent fois celle que Yahoo donne maintenant ?
-    C'est la trace d'un historique lu en pence avant D-138 (place de Londres) : il est alors
-    redemandé en entier."""
-    row = conn.execute(
-        "SELECT close FROM price_history WHERE asset_id = ? AND price_date = ?"
-        " AND source = 'yahoo'",
-        (asset_id, day.isoformat()),
-    ).fetchone()
-    return row is not None and from_db(row["close"]) == close * 100
+# Écart au-delà duquel une clôture stockée n'est plus celle de Yahoo. Une division de 3 pour 2,
+# la plus petite courante, fait 33 % ; une clôture provisoire corrigée, quelques % au plus.
+STALE = Decimal("0.25")
+
+
+def _stale(conn: sqlite3.Connection, asset_id: int, closes) -> bool:
+    """La première clôture stockée parmi `closes` ne vaut plus celle que Yahoo donne maintenant
+    pour le même jour : l'historique en cache est à redemander en entier. C'est la trace d'une
+    division survenue depuis (Yahoo ajuste toutes les clôtures d'avant, D-163), ou d'un
+    historique lu en pence avant D-138 (place de Londres)."""
+    for day, close in closes:
+        row = conn.execute(
+            "SELECT close FROM price_history WHERE asset_id = ? AND price_date = ?"
+            " AND source = 'yahoo'",
+            (asset_id, day.isoformat()),
+        ).fetchone()
+        if row is not None:
+            return abs(from_db(row["close"]) / close - 1) > STALE
+    return False
 
 
 def update_history(
@@ -352,9 +361,11 @@ def update_history(
         whole = first is None or first > start
         begin = history_begin(start) if whole else last - OVERLAP
         try:
-            currency, closes = yahoo.get_history(client, ticker, begin, today)
-            if closes and not whole and _stored_in_hundredths(conn, asset.id, *closes[0]):
-                currency, closes = yahoo.get_history(client, ticker, history_begin(start), today)
+            currency, closes, splits = yahoo.get_history_and_splits(client, ticker, begin, today)
+            if not whole and _stale(conn, asset.id, closes):
+                currency, closes, splits = yahoo.get_history_and_splits(
+                    client, ticker, history_begin(start), today
+                )
         except ProviderError as err:
             errors[asset.id] = str(err)
             if isinstance(err, Unreachable):
@@ -364,6 +375,12 @@ def update_history(
             "INSERT OR REPLACE INTO price_history (asset_id, price_date, close, currency, source)"
             " VALUES (?, ?, ?, ?, 'yahoo')",
             [(asset.id, day.isoformat(), to_db(close), currency) for day, close in closes],
+        )
+        # Divisions de la période (D-163) : proposées, jamais appliquées seules.
+        conn.executemany(
+            "INSERT OR IGNORE INTO split (asset_id, split_date, to_shares, from_shares, status,"
+            " source) VALUES (?, ?, ?, ?, 'proposee', 'yahoo')",
+            [(asset.id, d.isoformat(), to_db(t), to_db(f)) for d, t, f in splits],
         )
         _history_checked[key] = today
     return errors

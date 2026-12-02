@@ -17,6 +17,7 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import ROUND_DOWN, Decimal
 
 from app import defi_sync, prices, repository, valuations
+from app.db import to_db
 from app.models import Account, Asset
 from app.portfolio import compute_positions, convert
 from app.providers import Price
@@ -210,6 +211,24 @@ class Builder:
         return self.op(account, line.asset, day, "vente", quantity=D(qty),
                        unit_price=self.close(name, day), fees=D(fees), **kw)  # fmt: skip
 
+    def split(self, name: str, day: date, ratio: int) -> None:
+        """Division de `ratio` pour 1 le jour `day` (D-163). Les cours générés sont déjà
+        « ajustés », comme ceux de Yahoo : les opérations d'avant sont réécrites telles qu'un
+        relevé d'alors les montrait (quantité ÷ ratio, prix × ratio), puis la division est
+        appliquée. Les calculs restent ceux d'avant la réécriture."""
+        asset_id = self.lines[name].asset.id
+        rows = self.conn.execute(
+            "SELECT id, quantity, unit_price FROM operation WHERE asset_id = ? AND op_date < ?"
+            " AND quantity IS NOT NULL",
+            (asset_id, day.isoformat()),
+        ).fetchall()
+        for op_id, quantity, price in rows:
+            self.conn.execute(
+                "UPDATE operation SET quantity = ?, unit_price = ? WHERE id = ?",
+                (to_db(D(quantity) / ratio), to_db(D(price) * ratio), op_id),
+            )
+        repository.save_split(self.conn, asset_id, day, D(ratio), D(1))
+
     def held(self, name: str, day: date) -> Decimal:
         """Quantité détenue le soir de `day`, tous comptes confondus."""
         return valuations.quantity_on(self.conn, self.lines[name].asset.id, day)
@@ -336,7 +355,7 @@ def cto(b: Builder) -> None:
     b.cash(acc, date(2020, 3, 2), "4000")
     b.buy(acc, "ETF S&P 500 fictif", date(2020, 3, 24), eur="5000")
     b.buy(acc, "Foncière Omicron", date(2020, 6, 15), eur="1500")
-    b.buy(acc, "Logiciel Lambda", date(2021, 2, 8), eur="2500")
+    b.buy(acc, "Logiciel Lambda", date(2021, 2, 8), qty="16")
     b.buy(acc, "Puces Mu", date(2021, 11, 22), eur="1800")
     for year in range(2021, b.today.year + 1):
         b.cash(acc, date(year, 1, 10), "1500")
@@ -367,6 +386,7 @@ def cto(b: Builder) -> None:
         ((b.today - timedelta(days=21)).isoformat(), acc.id),
     )
     b.sell(acc, "Logiciel Lambda", b.today - timedelta(days=12), "4")
+    b.split("Logiciel Lambda", date(2023, 7, 3), 4)  # 4 pour 1 : relevé d'avant en 4 actions
     repository.save_recurring(
         b.conn, None, acc.id, b.lines["ETF S&P 500 fictif"].asset.id, D("100"), "bimensuel", 1,
         b.today - timedelta(days=45), "achat programmé fictif",

@@ -185,3 +185,13 @@ def test_exposition_geographique(client):
     assert {"amerique-nord", "asie"} <= set(continents)
     parts = [c["pct"] for c in expo["countries"] if c["code"] != "ZZ"]
     assert abs(sum(float(x) for x in parts) - 100) < 0.1  # Autres hors des %
+
+
+def test_division_d_actions(client):
+    """D-163 : une division appliquée, opérations d'avant lues en actions d'aujourd'hui."""
+    [s] = client.get("/api/splits").json()["splits"]
+    assert (s["status"], s["to_shares"], s["from_shares"]) == ("appliquee", "4", "1")
+    lambda_ops = [o for o in client.get("/api/operations").json() if o["asset_id"] == s["asset_id"]]
+    first = lambda_ops[0]
+    assert (first["quantity"], first["split_quantity"]) == ("4", "16")
+    assert client.get("/api/splits").json()["probable"] == []  # prix cohérents après division

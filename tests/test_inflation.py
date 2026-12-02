@@ -184,7 +184,7 @@ def test_api_historique_avec_inflation(db_file):
     }
     # Règle 3 : ni quantité ni montant, seulement des noms de série, un ticker et des dates.
     allowed = {"format", "geo", "unit", "coicop", "coicop18"}
-    allowed |= {"period1", "period2", "interval", "range"}
+    allowed |= {"period1", "period2", "interval", "range", "events"}
     for req in server.requests:
         assert req.content == b"" and set(req.url.params) <= allowed
 

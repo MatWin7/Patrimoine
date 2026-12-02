@@ -113,6 +113,7 @@
     "app/cibles.js",
     "app/fiscalite.js",
     "app/dettes.js",
+    "app/divisions.js",
     "app/demarrage.js",
   ];
 
