@@ -280,6 +280,10 @@ label:not(.check, .inline, .crop-zoom) > :is(input:not([type="checkbox"], [type=
 label:not(.check, .inline, .crop-zoom) > :is(select, input:not([type="checkbox"], [type="radio"], [type="color"], [type="range"], [type="file"])) {
   box-sizing: border-box; height: var(--field-h);
 }
+/* Un champ de fichier a une largeur naturelle fixe : sans limite, il sort de sa carte sur mobile. Son
+   libellé doit aussi pouvoir rétrécir, sinon il prend la largeur du champ. */
+label:has(> input[type="file"]) { min-width: 0; }
+input[type="file"] { box-sizing: border-box; max-width: 100%; }
 /* Même hauteur partout (D-153), sur tous les systèmes : toute liste hors tableau, les champs en ligne des
    barres d'outils et les sélecteurs à segments (Jour/Semaine..., périodes) valent un champ de saisie.
    Une hauteur fixée, pas un minimum : sur Mac, une liste ignore sinon le remplissage. */
@@ -571,6 +575,7 @@ td.actions button.icon { padding: 0 var(--s-2); font-size: var(--t-md); margin-l
 
 /* Import CSV (D-053) */
 .import-start { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s-3) var(--s-4); margin-bottom: var(--s-2); }
+@media (max-width: 480px) { .import-start > label { flex: 1 1 100%; } }
 dialog.import-dialog { width: min(1500px, calc(100vw - 32px)); }
 .import-mapping { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--s-2) var(--s-3); margin: var(--s-2) 0 var(--s-3); }
 .import-mapping label { font-size: var(--t-sm); }

@@ -206,14 +206,18 @@ function alertThreshold() {
   return value > 0 ? value : null; // vide, 0 ou invalide : alerte coupée
 }
 
-// Variations du jour (total et positions) dont la valeur absolue atteint le seuil.
+// Variations du jour (total et actifs) dont la valeur absolue atteint le seuil. Un actif détenu
+// sur plusieurs comptes a la même variation partout : il n'est cité qu'une fois.
 function alertItems(portfolio, threshold) {
   const items = [];
   for (const [cur, t] of Object.entries(portfolio.totals)) {
     if (t.day_change_pct) items.push({ key: `total-${cur}`, label: "Total", pct: t.day_change_pct });
   }
+  const seen = new Set();
   for (const p of portfolio.positions) {
-    if (p.day_change_pct) items.push({ key: `${p.account}-${p.asset}`, label: p.asset, pct: p.day_change_pct });
+    if (!p.day_change_pct || seen.has(p.asset_id)) continue;
+    seen.add(p.asset_id);
+    items.push({ key: `actif-${p.asset_id}`, label: p.asset, pct: p.day_change_pct });
   }
   // Number() ne sert qu'à comparer au seuil : aucun montant n'est recalculé ici.
   return items.filter((i) => Math.abs(Number(i.pct)) >= threshold);
