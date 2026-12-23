@@ -24,6 +24,7 @@ Aucun montant lu, aucune requête réseau.
 
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 import secrets
@@ -34,7 +35,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from app import backup, datadir, db, profiles
+from app import backup, datadir, db, profiles, settings
 
 # Fin du nom d'une copie, après « <base>- » : [auto-|avant-…-]AAAA-MM-JJ-HHMMSS.db
 COPY_REST = re.compile(
@@ -121,7 +122,7 @@ def stems_with_copies(copy_folder: bool = True) -> set[str]:
     """Noms de base qui ont encore une copie dans les dossiers de sauvegarde, la corbeille ou les
     versions mises de côté : un nouveau profil n'en reprend aucun (D-181). `copy_folder` faux :
     sans le dossier de copie, qui peut être un disque lent."""
-    folders = [folder for _, folder in _backup_folders()] if copy_folder else [backup.backup_dir()]
+    folders = [f.path for f in _backup_folders()[0]] if copy_folder else [backup.backup_dir()]
     folders += [
         profiles.DATA_DIR / profiles.TRASH_SUBDIR,
         profiles.DATA_DIR,
@@ -143,15 +144,48 @@ def stems_with_copies(copy_folder: bool = True) -> set[str]:
     return stems
 
 
-def _backup_folders() -> list[tuple[str, Path]]:
-    folders = [("sauvegardes", backup.backup_dir())]
+@dataclass(frozen=True)
+class Folder:
+    """Dossier de sauvegardes. `prefix` : début des identifiants de ses copies, propre à lui."""
+
+    place: str
+    prefix: str
+    path: Path
+
+
+def _folder_tag(path: str) -> str:
+    return hashlib.sha256(path.encode("utf-8")).hexdigest()[:12]
+
+
+def _backup_folders() -> tuple[list[Folder], dict[str, bool]]:
+    """(dossiers lus, dossiers de copie non lus). Un ancien dossier de copie compte comme
+    l'actuel (D-183). Non lu : absent (disque débranché), refusé par les règles, ou en erreur ;
+    vrai s'il s'agit d'un ancien, que l'on peut oublier."""
+    folders = [Folder("sauvegardes", "sauvegardes", backup.backup_dir())]
+    unread: dict[str, bool] = {}
+    current: str | None = None
     try:
-        copy = backup.backup_copy_dir()
-        if copy is not None and copy.is_dir():
-            folders.append(("autre-disque", copy))
-    except (RuntimeError, OSError):  # refusé ou en erreur : signalé ailleurs (Réglages, diagnostic)
-        pass
-    return folders
+        if (copy := backup.backup_copy_dir()) is not None:
+            current = str(copy)
+            if copy.is_dir():
+                folders.append(Folder("autre-disque", "autre-disque", copy))
+            else:
+                unread[current] = False
+    except (RuntimeError, OSError):  # la raison est dite dans Réglages et le diagnostic
+        if current := current or settings.copy_dir_value():
+            unread[current] = False
+    for known in settings.known_copy_dirs():
+        if known == current:
+            continue
+        try:
+            path = settings.check_copy_dir(known, strict=True, must_exist=False)
+            if path.is_dir():
+                folders.append(Folder("autre-disque", f"autre-disque-{_folder_tag(known)}", path))
+                continue
+        except (RuntimeError, OSError):
+            pass
+        unread[known] = True
+    return folders, unread
 
 
 def _opens_with(path: Path, key: str) -> bool:
@@ -170,17 +204,20 @@ def _copies(
     stems = {profiles.db_file(p).stem: p for p in registry}
     mine = profiles.db_file(current).stem if current is not None else None
     key = db.key_for(profiles.db_file(current)) if current is not None else None
-    for place, folder in _backup_folders():
-        if not folder.is_dir():
+    for source in _backup_folders()[0]:
+        place = source.place
+        try:
+            paths = sorted(source.path.iterdir()) if source.path.is_dir() else []
+        except OSError:  # disque débranché en route
             continue
-        for path in sorted(folder.iterdir()):
+        for path in paths:
             found = _owner(path.name, stems, COPY_REST) if path.suffix == ".db" else None
             if found is None or not _plain_file(path) or not stems[found[0]].encrypted:
                 continue
             stem, match = found
             if not everyone and stem != mine:
                 continue  # copie d'un autre profil : jamais montrée ni touchée d'ici
-            ident = f"{place}/{path.name}"
+            ident = f"{source.prefix}/{path.name}"
             size, day = path.stat().st_size, _day_of(path, match)
             if not db.is_encrypted(path):
                 actions = (REENCRYPT, DELETE) if stem == mine and key else (DELETE,)
@@ -316,13 +353,27 @@ def inventory(current: profiles.Profile | None) -> list[Item]:
     return items
 
 
-def reminders(platform: str | None = None) -> list[dict]:
-    """Copies hors de portée de l'app, à faire soi-même : Time Machine (Mac) garde des copies
-    du dossier des données, en clair si elles datent d'avant le chiffrement."""
+def reminders(platform: str | None = None, current: profiles.Profile | None = None) -> list[dict]:
+    """Copies hors de portée de l'app, à faire soi-même : dossier de copie qu'elle n'a pas pu
+    lire (D-183) ; Time Machine (Mac), qui garde des copies du dossier des données, en clair si
+    elles datent d'avant le chiffrement. `current` : profil ouvert, None pour tous."""
     platform = platform or sys.platform
     registry = profiles.load() if profiles.enabled() else []
+    found = []
+    if any(p.encrypted for p in registry if current is None or p.id == current.id):
+        found += [
+            {
+                "id": f"dossier-{_folder_tag(folder)}",
+                "text": (
+                    f"Dossier de copie non vérifié : {folder}. S'il est sur un disque débranché, "
+                    "branche-le puis rouvre cette page : il peut contenir des copies en clair."
+                ),
+                "forget": former,
+            }
+            for folder, former in _backup_folders()[1].items()
+        ]
     if platform == "darwin" and any(p.encrypted for p in registry):
-        return [
+        found += [
             {
                 "id": "time-machine",
                 "text": (
@@ -332,7 +383,17 @@ def reminders(platform: str | None = None) -> list[dict]:
                 ),
             }
         ]
-    return []
+    return found
+
+
+def forget_folder(ident: str) -> None:
+    """« Ne plus vérifier » : oublie un ancien dossier de copie (disque perdu ou effacé). Rien
+    n'y est touché. Le dossier de copie actuel, lui, se retire dans la carte Réglages."""
+    for folder, former in _backup_folders()[1].items():
+        if former and ident == f"dossier-{_folder_tag(folder)}":
+            settings.forget_copy_dir(folder)
+            return
+    raise MenageError("Dossier de copie introuvable ou de nouveau lisible.")
 
 
 def _reencrypt(item: Item, key: str) -> None:

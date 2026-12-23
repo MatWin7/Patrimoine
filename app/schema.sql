@@ -369,4 +369,11 @@ CREATE TABLE IF NOT EXISTS dividend_check (
     since       TEXT    NOT NULL
 );
 
-PRAGMA user_version = 26;
+-- Réglages de la page (disposition, filtre, projection, repères fiscaux) et colonnes d'import
+-- retenues (D-183) : dans la base, donc chiffrés avec elle. `value` : objet JSON.
+CREATE TABLE IF NOT EXISTS preference (
+    key         TEXT PRIMARY KEY,
+    value       TEXT NOT NULL
+);
+
+PRAGMA user_version = 27;

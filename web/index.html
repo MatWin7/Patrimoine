@@ -40,7 +40,7 @@
       <h2 class="picker-ask">Qui consulte ?</h2>
       <p id="picker-locked" class="picker-locked" role="status" hidden></p>
       <div id="picker-list" class="picker-list"></div>
-      <form id="picker-code" class="picker-code" hidden>
+      <form id="picker-code" class="picker-code" hidden autocomplete="off">
         <label><span><span id="picker-secret">Code</span> de <span id="picker-name"></span></span>
           <input name="code" type="password" autocomplete="current-password" required maxlength="64">
         </label>
@@ -51,7 +51,7 @@
           <button type="submit" class="primary">Ouvrir</button>
         </div>
       </form>
-      <form id="picker-recover" class="picker-code" hidden>
+      <form id="picker-recover" class="picker-code" hidden autocomplete="off">
         <p class="small">Clé de secours de <span id="picker-recover-name"></span> : elle rouvre le profil et te laisse choisir un nouveau mot de passe.</p>
         <label>Clé de secours
           <input name="key" autocomplete="off" required maxlength="64" spellcheck="false" placeholder="XXXX-XXXX-…">
@@ -128,7 +128,7 @@
     <p id="profile-photo-error" class="ko small" role="alert" hidden></p>
     <h3 id="profile-others-title" class="profile-others-title" hidden>Changer de compte</h3>
     <div id="profile-others" class="profile-others" hidden></div>
-    <form id="form-profile-open" class="profile-open" hidden>
+    <form id="form-profile-open" class="profile-open" hidden autocomplete="off">
       <label><span><span id="profile-open-secret">Code</span> de <span id="profile-open-name"></span></span>
         <input name="code" type="password" autocomplete="current-password" maxlength="64" required>
       </label>
@@ -139,7 +139,7 @@
         <button type="submit" class="primary">Ouvrir</button>
       </div>
     </form>
-    <form id="form-profile-recover" class="profile-open" hidden>
+    <form id="form-profile-recover" class="profile-open" hidden autocomplete="off">
       <p class="small">Clé de secours de <span id="profile-recover-name"></span> : elle rouvre le profil et te laisse choisir un nouveau mot de passe.</p>
       <label>Clé de secours
         <input name="key" autocomplete="off" required maxlength="64" spellcheck="false" placeholder="XXXX-XXXX-…">
@@ -211,7 +211,7 @@
       </div>
       <div class="chart wide-chart"><canvas id="chart-history" aria-label="Évolution de la valeur des titres et de l'argent net placé"></canvas></div>
       <p id="history-status" class="muted small"></p>
-      <label class="inline muted small">Inflation après les données Eurostat <input id="inflation-rate" type="number" step="0.1" min="-10" max="30" inputmode="decimal" class="narrow"> % par an <button type="button" class="tip" data-tip="Sert après le dernier mois publié par Eurostat, ou partout s'il ne répond pas." aria-label="Plus d'infos">?</button></label>
+      <label class="inline muted small">Inflation après les données Eurostat <input id="inflation-rate" autocomplete="off" type="number" step="0.1" min="-10" max="30" inputmode="decimal" class="narrow"> % par an <button type="button" class="tip" data-tip="Sert après le dernier mois publié par Eurostat, ou partout s'il ne répond pas." aria-label="Plus d'infos">?</button></label>
     </section>
     <section class="card half" data-card="repartition">
       <div class="card-head">
@@ -297,8 +297,8 @@
       </div>
       <div class="perf-controls">
         <label class="inline">Comparer à <select id="bench-select"></select></label>
-        <label class="inline" id="bench-custom-label" hidden>Ticker Yahoo <input id="bench-custom" placeholder="ex. ^N225" maxlength="20"></label>
-        <label class="inline" id="bench-rate-label" hidden>Taux du livret (%/an) <input id="bench-rate" inputmode="decimal" placeholder="ex. 1,7" maxlength="6"></label>
+        <label class="inline" id="bench-custom-label" hidden>Ticker Yahoo <input id="bench-custom" autocomplete="off" placeholder="ex. ^N225" maxlength="20"></label>
+        <label class="inline" id="bench-rate-label" hidden>Taux du livret (%/an) <input id="bench-rate" autocomplete="off" inputmode="decimal" placeholder="ex. 1,7" maxlength="6"></label>
         <button type="button" id="bench-save" hidden>Ajouter à la liste</button>
         <button type="button" data-edit-list>Modifier la liste</button>
         <label class="inline">Depuis le <input id="bench-start" type="date"></label>
@@ -388,7 +388,7 @@
         <button type="button" class="chip" id="watch-rename" hidden>Renommer</button>
         <button type="button" class="chip" id="watch-delete" hidden>Supprimer la liste</button>
       </div>
-      <form id="form-watch-item" class="perf-controls" hidden>
+      <form id="form-watch-item" class="perf-controls" hidden autocomplete="off">
         <label class="inline">Nom <input name="label" required maxlength="100" placeholder="ex. Air Liquide"></label>
         <label class="inline">Type <select name="kind"><option value="bourse">Bourse</option><option value="crypto">Crypto</option></select></label>
         <label class="inline"><span id="watch-ticker-label">Ticker Yahoo</span> <input name="ticker" required maxlength="30" placeholder="ex. AI.PA, ^FCHI"></label>
@@ -421,7 +421,7 @@
         <span class="muted small">Simulation à rendement constant, pas une prévision</span>
       </div>
       <!-- Bandeau du filtre dans la carte : l'allocation cible, elle, compte tout le patrimoine. -->
-      <form id="form-projection" class="projection-form">
+      <form id="form-projection" class="projection-form" autocomplete="off">
         <label>Versement mensuel (€) <input name="monthly" inputmode="decimal" value="100"></label>
         <label>Horizon
           <select name="years">
@@ -451,7 +451,7 @@
         <button type="button" data-level="ligne">Par ligne</button>
         <button type="button" data-level="categorie">Par catégorie</button>
       </div>
-      <form id="form-target" class="target-form">
+      <form id="form-target" class="target-form" autocomplete="off">
         <label>Prochain versement (€) <input name="contribution" inputmode="decimal" placeholder="ex. 500"></label>
         <p class="muted small" id="target-help"></p>
       </form>
@@ -541,7 +541,7 @@
   <div class="page" data-page="fiscalite" hidden>
     <p class="filter-banner tax-banner">Estimation selon les règles fiscales françaises connues de l'app (<span id="tax-rules"></span>), pas un conseil fiscal.
       <button type="button" class="tip" data-tip="Un repère pour anticiper. Les lois de finances changent ces règles chaque année." aria-label="Plus d'infos">?</button></p>
-    <form id="form-tax" class="tax-form">
+    <form id="form-tax" class="tax-form" autocomplete="off">
       <label>Année <select name="year"></select></label>
       <label>Taux du prélèvement forfaitaire (%) <input name="pfu" inputmode="decimal"></label>
     </form>
@@ -568,7 +568,7 @@
     </section>
     <section class="card" data-card="assurance-vie">
       <div class="card-head"><h2>Assurance-vie <button type="button" class="tip" data-tip="Seule la part de gains d'un rachat est imposée. Avant 8 ans : 12,8 % d'impôt. Après 8 ans : abattement de 4 600 € par an (9 200 € en couple), puis 7,5 %. Prélèvements sociaux de 17,2 % en plus, sauf sur le fonds euros (déjà prélevés chaque année)." aria-label="Plus d'infos">?</button></h2><span class="muted small">Gains imposés au rachat, allégés après 8 ans</span></div>
-      <form id="form-av" class="tax-form">
+      <form id="form-av" class="tax-form" autocomplete="off">
         <label>Foyer fiscal <select name="couple">
           <option value="">Personne seule (4 600 €)</option>
           <option value="1">Couple, imposition commune (9 200 €)</option>
@@ -606,7 +606,7 @@
     </section>
     <section class="card" data-card="per">
       <div class="card-head"><h2>PER</h2><span class="muted small">Versements déduits du revenu, bloqués jusqu'à la retraite</span></div>
-      <form id="form-per" class="tax-form">
+      <form id="form-per" class="tax-form" autocomplete="off">
         <label>Plafond épargne retraite (€) <input name="ceiling" inputmode="decimal" placeholder="sur ton avis d'impôt"></label>
         <label>Tranche marginale d'imposition <select name="tmi">
           <option value="0">0 %</option><option value="11">11 %</option><option value="30">30 %</option>
@@ -718,7 +718,7 @@
         <h2>Mes placements <button type="button" class="tip" data-tip="Un placement : un jeton sur un compte qui rapporte des jetons (Aave, Earn, staking). Taux du jour : taux public Aave. Rendement 12 mois : jetons reçus ÷ jetons détenus en moyenne, ramené à un an, sans effet du cours. Revenu estimé : capital × taux du jour, sinon × rendement 12 mois. Aave : seuls la chaîne, le marché et le jeton partent vers Aave, une fois par jour ; « Vérifier » recale l'estimation sur le solde lu dans Aave." aria-label="Plus d'infos">?</button></h2>
         <button type="button" id="aave-new">Suivre un placement</button>
       </div>
-      <form id="form-aave-line" class="perf-controls" hidden>
+      <form id="form-aave-line" class="perf-controls" hidden autocomplete="off">
         <label class="inline">Chaîne <select name="chain_id" required></select></label>
         <label class="inline">Marché <select name="reserve" required></select></label>
         <label class="inline">Compte <select name="account" required></select></label>
@@ -729,7 +729,7 @@
         <button type="submit">Suivre</button>
         <button type="button" class="chip" data-cancel>Annuler</button>
       </form>
-      <form id="form-aave-move" class="perf-controls" hidden>
+      <form id="form-aave-move" class="perf-controls" hidden autocomplete="off">
         <span id="aave-move-label"></span>
         <label class="inline"><span data-move-word>Dépôt</span> <input name="quantity" inputmode="decimal" required placeholder="ex. 500"></label>
         <label class="inline">le <input type="date" name="op_date" required></label>
@@ -737,7 +737,7 @@
         <button type="submit">Enregistrer</button>
         <button type="button" class="chip" data-cancel>Annuler</button>
       </form>
-      <form id="form-aave-check" class="perf-controls" hidden>
+      <form id="form-aave-check" class="perf-controls" hidden autocomplete="off">
         <span id="aave-check-label"></span>
         <label class="inline">Solde lu dans Aave <input name="quantity" inputmode="decimal" required placeholder="ex. 1012.48"></label>
         <label class="inline">le <input type="date" name="check_date" required></label>
@@ -756,7 +756,7 @@
         <button type="button" id="borrow-new">Suivre un emprunt</button>
       </div>
       <p class="warn small" id="borrow-warning" hidden></p>
-      <form id="form-borrow" class="perf-controls" hidden>
+      <form id="form-borrow" class="perf-controls" hidden autocomplete="off">
         <label class="inline">Chaîne <select name="chain_id" required></select></label>
         <label class="inline">Marché <select name="reserve" required></select></label>
         <label class="inline">Jeton <select name="asset_id" required></select></label>
@@ -765,14 +765,14 @@
         <button type="submit">Suivre</button>
         <button type="button" class="chip" data-cancel>Annuler</button>
       </form>
-      <form id="form-borrow-move" class="perf-controls" hidden>
+      <form id="form-borrow-move" class="perf-controls" hidden autocomplete="off">
         <span id="borrow-move-label"></span>
         <label class="inline"><span data-move-word>Emprunt</span> <input name="quantity" inputmode="decimal" required placeholder="ex. 100"></label>
         <label class="inline">le <input type="date" name="op_date" required></label>
         <button type="submit">Enregistrer</button>
         <button type="button" class="chip" data-cancel>Annuler</button>
       </form>
-      <form id="form-borrow-check" class="perf-controls" hidden>
+      <form id="form-borrow-check" class="perf-controls" hidden autocomplete="off">
         <span id="borrow-check-label"></span>
         <label class="inline">Dette lue dans Aave <input name="quantity" inputmode="decimal" required placeholder="ex. 503.21"></label>
         <label class="inline">le <input type="date" name="check_date" required></label>
@@ -816,7 +816,7 @@
   <div class="page" data-page="positions" hidden>
     <!-- Un bloc par compte (D-073), dans l'ordre choisi dans Gérer : ses positions, puis ses opérations. -->
     <div class="table-tools positions-tools">
-      <input type="search" id="positions-search" placeholder="Rechercher une ligne, un ticker…" aria-label="Rechercher une position ou une opération">
+      <input type="search" id="positions-search" autocomplete="off" placeholder="Rechercher une ligne, un ticker…" aria-label="Rechercher une position ou une opération">
       <select id="positions-account" aria-label="Afficher un seul compte"><option value="">Tous les comptes</option></select>
       <span id="positions-count" class="muted small"></span>
       <a class="button" href="#gerer" data-operation-open="saisie">Nouvelle opération</a>
@@ -838,7 +838,7 @@
         <h3>Importer un relevé <button type="button" class="tip" data-tip="Le relevé de ton courtier ou des lignes copiées depuis un tableur, pour beaucoup d'opérations d'un coup." aria-label="Plus d'infos">?</button></h3>
       </div>
       <div id="card-import">
-        <form id="form-import-start" class="import-start">
+        <form id="form-import-start" class="import-start" autocomplete="off">
           <label>Compte <select name="account_id"></select></label>
           <label>Fichier CSV <input type="file" name="file" accept=".csv,.txt,text/csv"></label>
           <div class="form-actions">
@@ -935,7 +935,7 @@
         <h2>Profils <button type="button" class="tip" data-tip="Une base par personne sur cet ordinateur, rien ne sort de la machine. Le premier ajout range la base actuelle dans le profil « Principal ». « Modifier » change le nom et le code : le code actuel est redemandé, et le code d'un profil se change seulement depuis ce profil. Exporter : une copie de ses propres données, à garder ou à emporter sur un autre ordinateur." aria-label="Plus d'infos">?</button></h2>
       </div>
       <ul id="profiles-list" class="profiles-list"></ul>
-      <form id="form-profile-new" class="profile-new">
+      <form id="form-profile-new" class="profile-new" autocomplete="off">
         <label>Nouveau profil
           <input name="name" required maxlength="40" placeholder="Prénom" autocomplete="off">
         </label>
@@ -952,7 +952,7 @@
       <button type="button" id="profile-demo-add" class="link edit">+ Profil Démo, avec des données fictives</button>
       <div class="card-part profile-restore-box">
         <h3>Restaurer un profil exporté</h3>
-        <form id="form-profile-restore" class="profile-new">
+        <form id="form-profile-restore" class="profile-new" autocomplete="off">
           <label>Fichier .db ou .patrimoine
             <input name="file" type="file" accept=".db,.patrimoine,application/octet-stream" required>
           </label>
@@ -1003,7 +1003,7 @@
             <thead><tr><th><input type="checkbox" id="security-copies-all" aria-label="Tout sélectionner"></th><th data-sort="kind_label"><button type="button" class="sort">Copie</button></th><th data-sort="place_label"><button type="button" class="sort">Où</button></th><th data-sort="day"><button type="button" class="sort">Date</button></th><th class="num" data-sort="size"><button type="button" class="sort">Taille</button></th></tr></thead>
             <tbody></tbody>
           </table></div>
-          <form id="form-security-copies" class="profile-new">
+          <form id="form-security-copies" class="profile-new" autocomplete="off">
             <label data-copies-code hidden>Code du profil
               <input name="code" type="password" maxlength="64" autocomplete="current-password">
             </label>
@@ -1045,7 +1045,7 @@
         </div>
         <p id="fond-error" class="ko small" role="alert" hidden></p>
       </div>
-      <form id="form-accueil" class="field accueil-form" novalidate>
+      <form id="form-accueil" class="field accueil-form" novalidate autocomplete="off">
         <label><span class="field-label">Mot d'accueil <button type="button" class="tip" data-tip="La phrase sous « Bienvenue dans Patrimoine », sur la page de démarrage. 120 caractères au plus ; vide pour remettre le texte d'origine." aria-label="Plus d'infos">?</button></span>
           <input name="texte" type="text" maxlength="120" autocomplete="off">
         </label>
@@ -1057,7 +1057,7 @@
       <div class="card-head">
         <h2>Général <button type="button" class="tip" data-tip="Communs à tous les profils de cet ordinateur, rangés dans le dossier des données (reglages.json). Un réglage écrit dans le fichier .env garde la main : il s'affiche ici sans pouvoir être changé. Champ vide : valeur par défaut." aria-label="Plus d'infos">?</button></h2>
       </div>
-      <form id="form-settings" class="settings-form" novalidate>
+      <form id="form-settings" class="settings-form" novalidate autocomplete="off">
         <label><span>Cache des prix, en minutes <button type="button" class="tip" data-tip="Un cours plus récent que cette durée est réutilisé sans redemander à Yahoo ou CoinGecko. De 1 à 1 440 minutes." aria-label="Plus d'infos">?</button></span>
           <input name="price_ttl_minutes" type="number" inputmode="numeric" min="1" max="1440" step="1">
           <span class="muted small" data-locked="price_ttl_minutes" hidden></span>
@@ -1086,7 +1086,7 @@
       <p id="settings-state" class="small" role="status" hidden></p>
     </section>
     <section class="card half" data-card="correspondances-import">
-      <div class="card-head"><h2>Colonnes retenues pour l'import <button type="button" class="tip" data-tip="Quand tu importes un fichier CSV, l'app retient quelle colonne contient quoi et la reprend pour les fichiers aux mêmes titres de colonnes. Seuls des noms de colonnes sont gardés, jamais un montant. Oublier une ligne : l'app redevine les colonnes au prochain import. Commun à tous les profils de cet ordinateur." aria-label="Plus d'infos">?</button></h2></div>
+      <div class="card-head"><h2>Colonnes retenues pour l'import <button type="button" class="tip" data-tip="Quand tu importes un fichier CSV, l'app retient quelle colonne contient quoi et la reprend pour les fichiers aux mêmes titres de colonnes. Seuls des noms de colonnes sont gardés, jamais un montant. Oublier une ligne : l'app redevine les colonnes au prochain import. Propre à ce profil." aria-label="Plus d'infos">?</button></h2></div>
       <div class="table-scroll"><table id="import-maps-table">
         <thead><tr><th data-sort="name"><button type="button" class="sort">Compte</button></th><th data-sort="columns"><button type="button" class="sort">Titres des colonnes</button></th><th data-sort="fields" class="num"><button type="button" class="sort">Reliées</button></th><th></th></tr></thead>
         <tbody></tbody>
@@ -1095,7 +1095,7 @@
     <section class="card half" data-card="alertes-et-mises-a-jour">
       <div class="card-head"><h2>Alertes et mises à jour</h2></div>
       <h3 class="card-part">Alerte de variation <button type="button" class="tip" data-tip="Message quand le total ou une position varie d'au moins ce seuil sur la dernière séance. La notification du système dit seulement qu'une ligne a fortement varié, sans nom ni chiffre (le système la garde dans son historique) ; le détail est dans le bandeau de l'app. Une fois par jour, et seulement si la page est ouverte. Réglage gardé dans ce navigateur." aria-label="Plus d'infos">?</button></h3>
-      <form id="form-alert" class="alert-form">
+      <form id="form-alert" class="alert-form" autocomplete="off">
         <label>Seuil de variation du jour, en %
           <input name="threshold" inputmode="decimal" placeholder="vide = pas d'alerte">
         </label>
@@ -1133,7 +1133,7 @@
 
   <!-- Formulaire d'opération : une copie dans « Gérer » (ajout), une dans la fenêtre « Modifier ». -->
   <template id="tpl-operation">
-    <form class="op-form">
+    <form class="op-form" autocomplete="off">
       <label>Compte <select name="account_id" required></select></label>
       <label>Type
         <select name="op_type">
@@ -1183,7 +1183,7 @@
     <h2 id="recovery-title">Clé de secours</h2>
     <p class="small">Elle rouvre <strong id="recovery-profile"></strong> si tu oublies ton mot de passe. Note-la ou imprime-la, loin de cet ordinateur : elle ne sera plus montrée. <button type="button" class="tip" data-tip="Sans le mot de passe ni cette clé, les données du profil sont perdues : personne ne peut les récupérer, ni l'app ni son auteur. Ne la garde pas dans un fichier de cet ordinateur ; un papier rangé en lieu sûr suffit." aria-label="Plus d'infos">?</button></p>
     <p class="recovery-key"><code id="recovery-code"></code></p>
-    <form id="form-recovery" class="recovery-form">
+    <form id="form-recovery" class="recovery-form" autocomplete="off">
       <label><span>Pour vérifier, retape le groupe n° <strong id="recovery-n"></strong></span>
         <input name="check" autocomplete="off" required maxlength="8" spellcheck="false">
       </label>
@@ -1213,7 +1213,7 @@
       <h2 id="ask-title"></h2>
       <button type="button" class="icon" data-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
     </div>
-    <form id="form-ask">
+    <form id="form-ask" autocomplete="off">
       <p id="ask-detail" class="muted small" hidden></p>
       <input id="ask-input" maxlength="100" autocomplete="off" hidden>
       <label id="ask-choice" hidden><span id="ask-choice-label"></span> <select id="ask-choice-select"></select></label>
@@ -1235,7 +1235,7 @@
     </div>
     <div id="import-paste-zone" hidden>
       <label class="wide">Colle ici les lignes copiées depuis ton tableur (avec la ligne des titres de colonnes)
-        <textarea id="import-paste" rows="6" spellcheck="false" placeholder="Date&#9;Type&#9;ISIN ou ticker&#9;Quantité&#9;Prix unitaire&#10;03/01/2025&#9;Achat&#9;FR0000000001&#9;10&#9;50"></textarea>
+        <textarea id="import-paste" autocomplete="off" rows="6" spellcheck="false" placeholder="Date&#9;Type&#9;ISIN ou ticker&#9;Quantité&#9;Prix unitaire&#10;03/01/2025&#9;Achat&#9;FR0000000001&#9;10&#9;50"></textarea>
       </label>
     </div>
     <div id="import-generic">
@@ -1298,7 +1298,7 @@
     </div>
     <p class="muted small">Liste commune à Performance et Visualisations. <button type="button" class="tip" data-tip="Un indice se compare grâce à son ticker Yahoo (vérifiable sur finance.yahoo.com/quote/TICKER) ; un livret grâce à son taux annuel, calculé sur ta machine." aria-label="Plus d'infos">?</button></p>
     <div class="table-scroll"><table><tbody id="list-rows"></tbody></table></div>
-    <form id="form-bench">
+    <form id="form-bench" autocomplete="off">
       <label>Type
         <select name="kind">
           <option value="indice">Indice (ticker Yahoo)</option>
@@ -1329,7 +1329,7 @@
       <h2 id="dlg-account-title">Compte</h2>
       <button type="button" class="icon" data-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
     </div>
-    <form id="form-account">
+    <form id="form-account" autocomplete="off">
       <label>Nom <input name="name" required placeholder="PEA"></label>
       <label>Type
         <select name="kind">
@@ -1415,7 +1415,7 @@
       <h2 id="dlg-debt-title">Dette</h2>
       <button type="button" class="icon" data-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
     </div>
-    <form id="form-debt">
+    <form id="form-debt" autocomplete="off">
       <label>Nom <input name="name" required placeholder="Crédit résidence principale"></label>
       <label>Type
         <select name="kind">
@@ -1440,7 +1440,7 @@
       <h2 id="dlg-split-title">Ajouter une division</h2>
       <button type="button" class="icon" data-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
     </div>
-    <form id="form-split">
+    <form id="form-split" autocomplete="off">
       <label class="wide">Actif <select name="asset_id" required></select></label>
       <label><span class="lab">Date <button type="button" class="tip" data-tip="Premier jour coté après la division, sur le relevé ou chez l'émetteur. Les opérations d'avant cette date sont ajustées." aria-label="Plus d'infos">?</button></span> <input name="split_date" type="date" required></label>
       <label><span class="lab">Nouvelles actions <button type="button" class="tip" data-tip="10 pour 1 : 10 nouvelles pour 1 ancienne. Regroupement 1 pour 10 : 1 nouvelle pour 10 anciennes." aria-label="Plus d'infos">?</button></span> <input name="to_shares" inputmode="decimal" required placeholder="10"></label>
@@ -1454,7 +1454,7 @@
       <h2 id="dlg-debt-balance-title">Capital restant dû</h2>
       <button type="button" class="icon" data-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
     </div>
-    <form id="form-debt-balance">
+    <form id="form-debt-balance" autocomplete="off">
       <label>Capital restant dû <input name="balance" inputmode="decimal" required placeholder="185000"></label>
       <label>Au <input name="balance_date" type="date" required></label>
       <p class="muted small wide">Lu sur un relevé ou un tableau d'amortissement. <button type="button" class="tip" data-tip="Les échéances suivantes partent de ce montant, avec la même mensualité. Utile après un remboursement anticipé." aria-label="Plus d'infos">?</button></p>
@@ -1468,7 +1468,7 @@
       <h2 id="dlg-recurring-title">Achat programmé</h2>
       <button type="button" class="icon" data-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
     </div>
-    <form id="form-recurring">
+    <form id="form-recurring" autocomplete="off">
       <label>Compte <select name="account_id" required></select></label>
       <label>Actif <select name="asset_id" required></select></label>
       <label><span>Montant par achat<span data-recurring-cur></span></span> <input name="amount" inputmode="decimal" required placeholder="100"></label>
@@ -1504,7 +1504,7 @@
       <h2 id="dlg-asset-title">Actif</h2>
       <button type="button" class="icon" data-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
     </div>
-    <form id="form-asset">
+    <form id="form-asset" autocomplete="off">
       <label>Classe
         <select name="asset_class">
           <option value="etf">ETF</option>
@@ -1588,7 +1588,7 @@
       <h2 id="dlg-delete-title">Supprimer</h2>
       <button type="button" class="icon" data-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
     </div>
-    <form id="form-delete">
+    <form id="form-delete" autocomplete="off">
       <p class="wide delete-warning" id="delete-warning" role="alert"></p>
       <fieldset class="wide delete-choice">
         <legend>Que deviennent ses opérations ?</legend>
@@ -1608,7 +1608,7 @@
       <h2 id="dlg-reconcile-title">Vérifier</h2>
       <button type="button" class="icon" data-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
     </div>
-    <form id="form-reconcile">
+    <form id="form-reconcile" autocomplete="off">
       <p class="muted small wide">Recopie ce qu'affiche ta banque : l'app compare à son calcul, rien n'est enregistré. Un champ vide n'est pas vérifié.</p>
       <label><span id="reconcile-cash-label">Espèces affichées par la banque</span>
         <input name="cash" inputmode="decimal" placeholder="0"></label>
@@ -1626,7 +1626,7 @@
       <h2 id="dlg-valuation-title">Valeur</h2>
       <button type="button" class="icon" data-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
     </div>
-    <form id="form-valuation">
+    <form id="form-valuation" autocomplete="off">
       <label>Date <input name="value_date" type="date" required></label>
       <label><span>Valeur totale de la ligne<span data-valuation-cur></span></span>
         <input name="value" inputmode="decimal" required placeholder="250 000"></label>
@@ -1650,6 +1650,7 @@
   <script src="accueil.js"></script>
   <!-- profiles.js choisit le profil (D-098) puis charge app.js ; sans profils, tout de suite. -->
   <script src="inactivite.js"></script>
+  <script src="preferences.js"></script>
   <script src="profiles.js"></script>
   <script src="tutorial.js"></script>
 </body>

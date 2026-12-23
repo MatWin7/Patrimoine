@@ -592,6 +592,7 @@ function outflowBlock(r) {
     const row = document.createElement("div");
     row.className = "outflow-leg";
     const input = document.createElement("input");
+    input.autocomplete = "off";
     input.inputMode = "decimal";
     input.setAttribute("aria-label", `${nameOf(leg.account_id)} : ${cash ? "montant" : "quantité"}`);
     input.value = leg.value ?? "";
@@ -622,6 +623,7 @@ function outflowBlock(r) {
     block.append(choices);
     if (outside) {
       const text = document.createElement("input");
+      text.autocomplete = "off";
       text.maxLength = 80;
       text.placeholder = "Hors de l'app : où ? (facultatif)";
       text.setAttribute("aria-label", "Destination hors de l'app");

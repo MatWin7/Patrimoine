@@ -59,7 +59,7 @@ function pendingRow(p, oldest) {
   const tr = document.createElement("tr");
   const input = (name, value, attrs = {}) => {
     const el = document.createElement("input");
-    Object.assign(el, { name, value: value ?? "", ...attrs });
+    Object.assign(el, { autocomplete: "off", name, value: value ?? "", ...attrs });
     el.setAttribute("aria-label", name);
     const td = document.createElement("td");
     td.append(el);

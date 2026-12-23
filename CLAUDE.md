@@ -51,6 +51,7 @@ uv sync --group e2e && uv run playwright install chromium && uv run pytest -m e2
 - **Connexions** : `with db.connection() as conn`, jamais `with db.connect()` (D-141) ; attraper `db.Error` / `db.IntegrityError`, pas les erreurs de `sqlite3` seules (D-166).
 - **Plusieurs profils** : une mémoire de processus qui décrit une base se range par `db.conn_key(conn)` (D-098).
 - **API** : Decimal renvoyés par `plain` ou `money`, jamais `str` (notation scientifique) ; nouvelle route dans le fichier de sa famille de `app/api/`, aucune dans `app/main.py` (D-139).
+- **Réglage de la page** (D-183) : `loadPref` / `savePref`, jamais `localStorage` ; nom nouveau dans `preferences.PAGE_KEYS`.
 - **Démo** (D-140) : une fonctionnalité nouvelle s'y ajoute, avec une ligne dans `tests/test_demo_complet.py`. Un nouvel onglet s'ajoute à `ONGLETS` (`tests/e2e/`).
 
 ## Façon de travailler

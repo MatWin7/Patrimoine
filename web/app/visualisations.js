@@ -3,7 +3,7 @@
 // la ligne ; la couleur dit la variation du jour, la plus-value latente ou la couleur choisie.
 // Suit le filtre « Lignes prises en compte », comme la Vue d'ensemble.
 
-const TREEMAP_KEY = PREF + "carte";
+const TREEMAP_KEY = "carte";
 const treemapPref = { area: "sqrt", ...loadPref(TREEMAP_KEY, { group: "account", color: "day" }) };
 
 // Mélange de deux couleurs #rrggbb (le canvas ne comprend pas toujours color-mix()).
@@ -134,14 +134,14 @@ for (const [id, key] of [["treemap-group", "group"], ["treemap-color", "color"],
 // --- Visualisations : listes de suivi (D-072) ---------------------------------------------
 // « Mes lignes » (actifs détenus, calculée) puis les listes créées, gardées en base.
 
-const WATCH_KEY = PREF + "liste-suivi";
+const WATCH_KEY = "liste-suivi";
 const watchPref = loadPref(WATCH_KEY, { choice: "lines" });
 let watchLists = [];
 const WATCH_PERIODS = ["1j", "1s", "1m", "ytd", "1a", "3a", "5a"];
 
 const currentWatch = () => watchLists.find((w) => String(w.id) === watchPref.choice) ?? null;
 
-// Type d'une liste (Bourse ou Crypto) : choisi à sa création et gardé dans le navigateur ; une liste
+// Type d'une liste (Bourse ou Crypto) : choisi à sa création et gardé avec le profil ; une liste
 // plus ancienne se devine à ses actifs (tickers Yahoo de crypto : BTC-EUR...), sinon on le demande.
 const CRYPTO_TICKER = /^[A-Z0-9]{2,10}-(EUR|USD|USDT|USDC|GBP)$/;
 function watchKind(list) {

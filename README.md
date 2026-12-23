@@ -107,7 +107,8 @@ dossier de vos données.
 Une base par profil, et une sauvegarde automatique par jour dans `sauvegardes/` (faite au lancement,
 revérifiée chaque heure ; gardées 14 jours, puis une par mois sur 12 mois, puis une par an). Ne placez pas ce dossier dans OneDrive ou un autre dossier synchronisé : une base
 SQLite copiée pendant l'écriture peut être abîmée. Choisir un autre dossier se fait pour l'instant
-depuis le code : `uv run python -m app.datadir --choisir DOSSIER` (copie vérifiée).
+depuis le code : `uv run python -m app.datadir --choisir DOSSIER` (copie vérifiée). Sous Linux et macOS,
+les fichiers y sont réservés à votre compte ; une clé USB en exFAT ne le permet pas, l'app le signale.
 
 ## Chiffrement
 

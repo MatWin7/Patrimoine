@@ -183,6 +183,12 @@ def check_coingecko_key(value: object) -> str | None:
 # --- Dossier de copie des sauvegardes ----------------------------------------------------------
 
 
+def copy_dir_value() -> str | None:
+    """Dossier de copie tel qu'il est réglé (.env ou page), accepté ou non."""
+    value = _env(COPY_DIR_ENV) or _stored().get("backup_copy_dir")
+    return value if isinstance(value, str) and value else None
+
+
 def copy_dir() -> Path | None:
     """Dossier où recopier les sauvegardes (D-114), None si non réglé. RuntimeError si le
     dossier n'est plus acceptable (le message est affiché par la sauvegarde)."""
@@ -192,6 +198,30 @@ def copy_dir() -> Path | None:
     if not isinstance(stored, str) or not stored:
         return None
     return check_copy_dir(stored, strict=True, must_exist=False)
+
+
+COPY_DIRS_SECTION = "dossiers_de_copie"  # {"connus": [chemins]}, à part de la carte Réglages
+
+
+def known_copy_dirs() -> list[str]:
+    """Dossiers où des sauvegardes ont été recopiées, l'actuel compris : changer de dossier ne
+    fait pas disparaître les copies de l'ancien, que le ménage doit encore trouver (D-183)."""
+    section = read_file().get(COPY_DIRS_SECTION)
+    known = section.get("connus") if isinstance(section, dict) else None
+    return [d for d in known if isinstance(d, str) and d] if isinstance(known, list) else []
+
+
+def remember_copy_dir(folder: Path | str) -> None:
+    with file_lock:
+        known = known_copy_dirs()
+        if str(folder) not in known:
+            write_section(COPY_DIRS_SECTION, {"connus": [*known, str(folder)]})
+
+
+def forget_copy_dir(folder: str) -> None:
+    with file_lock:
+        known = [d for d in known_copy_dirs() if d != folder]
+        write_section(COPY_DIRS_SECTION, {"connus": known})
 
 
 def check_copy_dir(value: str, *, strict: bool = True, must_exist: bool = True) -> Path:
@@ -385,7 +415,11 @@ def prepare(changes: dict) -> dict:
 
 
 def save(section: dict) -> None:
-    write_section(SECTION, section)
+    with file_lock:
+        for value in (_stored().get("backup_copy_dir"), section.get("backup_copy_dir")):
+            if isinstance(value, str) and value:
+                remember_copy_dir(value)
+        write_section(SECTION, section)
 
 
 _ENV_OF = {"backup_copy_dir": COPY_DIR_ENV, "coingecko_api_key": COINGECKO_ENV}

@@ -716,6 +716,18 @@ class CopiesIn(Entree):
     )
 
 
+class CopyFolderIn(Entree):
+    """Ancien dossier de copie à ne plus vérifier (D-183) : identifiant du rappel affiché."""
+
+    id: str = Field(min_length=1, max_length=40)
+
+
+class PreferencesIn(Entree):
+    """Réglages de la page à garder (D-183) : nom et valeur, un objet JSON."""
+
+    values: dict[str, dict] = Field(max_length=50)
+
+
 class ProfilePatchIn(Entree):
     """Renommer un profil, ou « tutoriel vu ». `code` : celui du profil renommé quand ce n'est
     pas le profil ouvert et qu'il en a un (D-154)."""

@@ -6,10 +6,6 @@ const TYPES = { achat: "Achat", vente: "Vente", solde_initial: "Titres déjà d�
 
 const $ = (id) => document.getElementById(id);
 
-// Réglages gardés dans le navigateur : rangés par profil (D-098), posé par profiles.js avant le
-// chargement de cette page. Le profil « Principal » garde les clés d'avant les profils.
-const PREF = window.patrimoinePrefPrefix ?? "patrimoine.";
-
 // "12345.6" -> "12 345,6" (espace fine insécable pour les milliers, virgule décimale).
 function formatDecimal(value, currency) {
   if (value === null || value === undefined) return "";
@@ -264,8 +260,8 @@ const assetLabel = (a) => `${a.name} (${a.ticker ?? a.coingecko_id ?? "valeur sa
 
 // --- Tri des tableaux ----------------------------------------------------------------
 // Un clic sur un en-tête trie par cette colonne, un second inverse l'ordre ; le choix est
-// gardé dans le navigateur. Number() sert seulement à comparer, jamais à calculer.
-const SORT_KEY = PREF + "tri";
+// gardé avec le profil. Number() sert seulement à comparer, jamais à calculer.
+const SORT_KEY = "tri";
 const sorts = loadPref(SORT_KEY, {
   "positions-table": { key: "value_eur", dir: "desc" },
   "operations-table": { key: "op_date", dir: "desc" },
@@ -404,21 +400,13 @@ function askDialog({ title, detail = "", input = false, value = "", placeholder 
 const askConfirm = async (title, opts = {}) => (await askDialog({ danger: true, ok: "Supprimer", ...opts, title })) === true;
 const askText = (title, opts = {}) => askDialog({ ...opts, title, input: true });
 
-// --- Préférences de vue gardées dans le navigateur ---------------------------------
+// --- Réglages de la page, gardés dans la base du profil (D-183) ---------------------
 
 // Dans ce fichier : les autres lisent leurs préférences dès leur chargement.
 function loadPref(key, defaults) {
-  try {
-    return { ...defaults, ...(JSON.parse(localStorage.getItem(key)) ?? {}) };
-  } catch {
-    return { ...defaults };
-  }
+  return { ...defaults, ...window.patrimoinePrefs.get(key) };
 }
 
 function savePref(key, value) {
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // navigation privée : la préférence ne sera simplement pas retenue
-  }
+  window.patrimoinePrefs.set(key, value);
 }

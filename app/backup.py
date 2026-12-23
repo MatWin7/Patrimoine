@@ -12,15 +12,13 @@ plus profils.json ; puis, si BACKUP_COPY_DIR est réglé, les copies sont recopi
 
 import argparse
 import re
-import shutil
-import sys
 import threading
 from collections.abc import Iterable
-from contextlib import closing
+from contextlib import closing, suppress
 from datetime import datetime
 from pathlib import Path
 
-from app import datadir, db, profiles
+from app import datadir, db, private, profiles, settings
 from app.config import APP_DIR, backup_copy_dir, backup_keep, load_dotenv
 
 SUBDIR = "sauvegardes"  # dans le dossier des données (D-119)
@@ -67,7 +65,7 @@ def backup(
     if key is None and db.is_encrypted(source):
         # Base chiffrée d'un profil verrouillé (D-166) : sans sa clé, personne ne peut y écrire,
         # le fichier est donc cohérent ; il est copié tel quel et reste chiffré.
-        shutil.copyfile(source, target)
+        private.copy(source, target)
         return target
     # Profil déverrouillé : l'API de sauvegarde, avec la même clé des deux côtés, donne une
     # copie cohérente et chiffrée comme l'original.
@@ -210,20 +208,35 @@ def registry_backup(
         return None
     target_dir.mkdir(parents=True, exist_ok=True)
     target = target_dir / f"{REGISTRY_STEM}-{AUTO}-{now:%Y-%m-%d-%H%M%S}.json"
-    shutil.copy2(source, target)
+    private.copy(source, target)
     rotate(target_dir, backup_keep() if keep is None else keep)
     return target
 
 
 def _copy_file(source: Path, target: Path) -> None:
     """Copie sous un nom provisoire puis renomme : jamais de copie à moitié écrite. La copie
-    est lisible par le seul utilisateur (0600, D-167) : copyfile la créerait sinon avec les
-    droits par défaut du dossier, souvent lisibles par les autres comptes."""
+    est lisible par le seul utilisateur (0600, D-167), dès sa création (D-183)."""
     partial = target.with_name(target.name + ".partiel")
-    shutil.copyfile(source, partial)
-    if sys.platform != "win32":
-        partial.chmod(0o600)
+    private.copy(source, partial)
     partial.replace(target)
+
+
+def clear_copies(source_dir: Path | None = None) -> list[Path]:
+    """Copies automatiques en clair, jamais recopiées sur un autre disque (D-183) : celles d'un
+    profil maintenant chiffré, que le ménage (D-168) propose de ranger, et celles d'une base qui
+    n'est plus dans la liste (profil supprimé, qui a pu être chiffré)."""
+    source_dir = backup_dir() if source_dir is None else source_dir
+    if not profiles.enabled() or not source_dir.is_dir():
+        return []
+    in_clear = {profiles.db_file(p).stem for p in profiles.load() if not p.encrypted}
+    return [
+        path
+        for path in sorted(source_dir.iterdir())
+        if path.suffix == ".db"
+        and (match := AUTO_NAME.match(path.name))
+        and match["stem"] not in in_clear
+        and not db.is_encrypted(path)
+    ]
 
 
 def copy_out(
@@ -240,7 +253,12 @@ def copy_out(
     Renvoie les fichiers copiés ; BackupError si le dossier est introuvable.
     """
     with _copy_lock:  # sauvegarde horaire et choix du dossier dans la carte Réglages (D-130)
-        return _copy_out(dest, source_dir, env_file, keep)
+        try:
+            return _copy_out(dest, source_dir, env_file, keep)
+        finally:  # même arrêtée en route : des copies sont peut-être déjà là (D-183)
+            with suppress(OSError):
+                if dest.is_dir():
+                    settings.remember_copy_dir(dest)
 
 
 def _copy_out(
@@ -253,8 +271,9 @@ def _copy_out(
         message = f"Dossier de copie introuvable : {dest.parent} (disque débranché ?)"
         raise BackupError(message) from err
     copied = []
+    skipped = set(clear_copies(source_dir))
     for path in sorted(source_dir.iterdir()) if source_dir.is_dir() else []:
-        if not AUTO_NAME.match(path.name) or (dest / path.name).exists():
+        if not AUTO_NAME.match(path.name) or path in skipped or (dest / path.name).exists():
             continue
         if path.suffix == ".db":
             # Une copie abîmée n'est jamais propagée ; celle d'un profil chiffré n'est relue en
@@ -293,8 +312,14 @@ def daily(
         messages.append(f"Attention, copie de la liste des profils impossible : {err}")
     try:
         dest = backup_copy_dir()
-        if dest is not None and (copied := copy_out(dest, target_dir)):
-            messages.append(f"Copie des sauvegardes : {len(copied)} fichier(s) dans {dest}")
+        if dest is not None:
+            if copied := copy_out(dest, target_dir):
+                messages.append(f"Copie des sauvegardes : {len(copied)} fichier(s) dans {dest}")
+            if clear := clear_copies(target_dir):
+                messages.append(
+                    f"{len(clear)} ancienne(s) sauvegarde(s) en clair non recopiée(s) (profil "
+                    "chiffré ou supprimé). Profil chiffré : à ranger dans Réglages, carte Sécurité."
+                )
     except (OSError, *db.Error, RuntimeError) as err:
         messages.append(f"Attention, copie des sauvegardes impossible : {err}")
     return messages

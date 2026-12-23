@@ -32,6 +32,7 @@ from collections.abc import Iterator, Mapping
 from contextlib import closing
 from pathlib import Path
 
+from app import private
 from app.config import APP_DIR, ROOT, SYNCED_FOLDERS, dotenv_value
 
 ENV_NAME = "PATRIMOINE_DATA_DIR"
@@ -154,6 +155,26 @@ def ensure(path: Path, origin: str) -> None:
         )
 
 
+# Ce que l'app range dans son dossier. Le reste d'un dossier choisi appartient à son propriétaire.
+OWN_FOLDERS = (PROFILES_SUBDIR, "sauvegardes", "corbeille", "accueil", "fenetre")
+OWN_FILES = (LIVE_BASE, REGISTRY, "reglages.json", COPIED_NAME)
+
+
+def protect(path: Path) -> list[str]:
+    """Réserve à ton compte ce que l'app a déjà rangé dans son dossier (D-183) : un dossier
+    choisi garde ses droits, souvent ouverts aux autres comptes de l'ordinateur. Renvoie un
+    avertissement si le disque ne sait pas le faire (clé USB en exFAT, disque Windows vu de WSL)."""
+    mine = [path / name for name in (*OWN_FILES, *OWN_FOLDERS)]
+    mine += path.glob(".avant-conversion-*.db")
+    if all([private.restrict(item) for item in mine]):
+        return []
+    return [
+        f"Attention : les autres comptes de cet ordinateur peuvent lire des fichiers de {path}, "
+        "et ce disque ne permet pas de le leur interdire. Chiffre tes profils, ou choisis un "
+        "autre dossier."
+    ]
+
+
 def has_data(folder: Path) -> bool:
     """Le dossier contient-il une base ou une liste de profils ? (fichiers de démo exclus)
     Une copie inachevée n'en est pas : elle est refaite, jamais utilisée."""
@@ -239,7 +260,7 @@ def _copy_encrypted(source: Path, target: Path) -> None:
                 f"Profil chiffré {source.stem} : une écriture a été coupée. L'ouvrir une fois "
                 "dans Patrimoine (mot de passe), le fermer, puis recommencer."
             )
-    shutil.copy2(source, target)
+    private.copy(source, target)
     if sha256(source) != sha256(target):
         raise DataDirError(f"Copie différente de l'original : {target.name}")
 
@@ -249,6 +270,7 @@ def _copy_base(source: Path, target: Path) -> None:
         _copy_encrypted(source, target)
         return
     src = sqlite3.connect(f"{source.resolve().as_uri()}?mode=ro", uri=True)
+    private.create(target)
     dst = sqlite3.connect(target)
     try:
         src.backup(dst)
@@ -305,6 +327,7 @@ def copy_data(source: Path, target: Path) -> int:
     if staging.exists():  # reste d'une copie interrompue : jamais pris pour des données
         shutil.rmtree(staging)
     staging.mkdir(parents=True)
+    private.restrict(staging)  # rien de lisible par un autre compte pendant la copie (D-183)
     marker = target / MARKER_NAME
     try:
         for rel in files:
@@ -313,7 +336,7 @@ def copy_data(source: Path, target: Path) -> int:
             if _is_live_base(rel):
                 _copy_base(source / rel, dest)
             else:
-                shutil.copy2(source / rel, dest)
+                private.copy(source / rel, dest)
                 if sha256(source / rel) != sha256(dest):
                     raise DataDirError(f"Copie différente de l'original : {rel}")
         marker.write_text(json.dumps(tops), encoding="utf-8")
@@ -407,7 +430,7 @@ def prepare(path: Path, origin: str) -> list[str]:
     if os.environ.get("PATRIMOINE_DB"):
         return []
     ensure(path, origin)
-    return adopt_legacy(path)
+    return [*adopt_legacy(path), *protect(path)]
 
 
 def choose(new: Path, current: Path) -> list[str]:

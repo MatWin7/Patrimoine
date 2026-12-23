@@ -208,7 +208,7 @@ def run(
 
     def on_loaded() -> None:
         if sys.platform == "win32" and not state.get("reputation_off"):
-            state["reputation_off"] = disable_reputation_checks(window)
+            state["reputation_off"] = protect_engine(window)
         if sys.platform == "win32" and not state.get("zoom_shown"):
             state["zoom_shown"] = show_zoom_in_title(window)
 
@@ -394,22 +394,45 @@ def show_zoom_in_title(window: Any) -> bool:
         return False
 
 
-def disable_reputation_checks(window: Any) -> bool:
-    """SmartScreen coupé aussi par l'API de WebView2 (IsReputationCheckingRequired), en plus de
-    l'argument de lancement : sur le fil de l'interface, seul autorisé à toucher le moteur.
-    False si l'API manque (runtime ancien) : l'argument de lancement reste seul."""
+def protect_engine(window: Any) -> bool:
+    """Réglages de WebView2 posés sur le fil de l'interface, seul autorisé à toucher le moteur.
+    - SmartScreen coupé aussi par l'API (IsReputationCheckingRequired), en plus de l'argument de
+      lancement.
+    - Saisie automatique et mots de passe non retenus (D-183) : le moteur gardait sinon sur le
+      disque, en clair, les textes tapés dans les formulaires. Ceux déjà retenus sont effacés.
+    Chacun est indépendant : un runtime ancien sans l'une de ces API garde les autres. False si
+    SmartScreen n'a pas pu être coupé ainsi : l'argument de lancement reste seul."""
+    done = {"reputation": False}
     try:
         from System import Action  # pythonnet, présent avec pywebview sous Windows
 
         form = window.native
 
         def turn_off() -> None:
-            form.webview.CoreWebView2.Settings.IsReputationCheckingRequired = False
+            core = form.webview.CoreWebView2
+            for name in ("IsGeneralAutofillEnabled", "IsPasswordAutosaveEnabled"):
+                try:
+                    setattr(core.Settings, name, False)
+                except Exception:  # noqa: BLE001 : API absente, les autres réglages passent
+                    pass
+            try:
+                core.Settings.IsReputationCheckingRequired = False
+                done["reputation"] = True
+            except Exception:  # noqa: BLE001
+                pass
+            for name in ("GeneralAutofill", "PasswordAutosave"):
+                try:
+                    from Microsoft.Web.WebView2.Core import CoreWebView2BrowsingDataKinds
+
+                    kind = getattr(CoreWebView2BrowsingDataKinds, name)
+                    core.Profile.ClearBrowsingDataAsync(kind)
+                except Exception:  # noqa: BLE001
+                    pass
 
         form.Invoke(Action(turn_off))
-        return True
     except Exception:  # noqa: BLE001 : un réglage de confort ne doit jamais fermer la fenêtre
         return False
+    return done["reputation"]
 
 
 def bring_to_front() -> bool:

@@ -247,3 +247,52 @@ def test_entree_par_le_jeton_de_lancement(navigateur, serveur):
         autre.context.close()
     finally:
         ctx.close()
+
+
+def test_reglages_gardes_avec_le_profil_pas_dans_le_navigateur(page):
+    """D-183 : un réglage d'avant, resté dans le navigateur, est repris puis retiré ; un montant
+    tapé dans Projection revient après rechargement sans jamais y être écrit."""
+    versement = page.locator('#form-projection [name="monthly"]')
+    stockage = "() => JSON.stringify(localStorage)"
+    page.goto(f"{page.adresse}/#projection")
+    expect(versement).to_be_visible()
+    page.evaluate(
+        "localStorage.setItem('patrimoine.exposition', JSON.stringify({ level: 'continent' }));"
+        "localStorage.setItem('patrimoine.tri', 'illisible')"
+    )
+    page.reload()
+    expect(versement).to_be_visible()
+    assert "continent" in page.evaluate(stockage)  # base forcée : rien n'est repris ni retiré
+
+    def comme_un_profil(route):
+        if route.request.method != "GET":
+            return route.continue_()
+        reponse = route.fetch()
+        route.fulfill(response=reponse, json={**reponse.json(), "adopt": True})
+
+    page.route("**/api/preferences", comme_un_profil)
+    page.reload()
+    expect(versement).to_be_visible()
+    page.wait_for_load_state("networkidle")
+    retenus = httpx2.get(f"{page.adresse}/api/preferences", headers=entete_acces()).json()["values"]
+    assert retenus["exposition"] == {"level": "continent"}
+    assert page.evaluate("() => Object.keys(localStorage)") == []
+
+    with page.expect_response(lambda r: r.url.endswith("/api/preferences") and r.status == 204):
+        versement.fill("8765")
+    page.reload()
+    expect(versement).to_have_value("8765")
+    assert "8765" not in page.evaluate(stockage)
+    assert page.problemes == []
+
+
+def test_reglage_change_juste_avant_de_recharger(page):
+    """L'envoi se termine même si la page se recharge aussitôt."""
+    page.goto(f"{page.adresse}/#fiscalite")
+    couple = page.locator('#form-av [name="couple"]')
+    expect(couple).to_be_visible()
+    page.wait_for_load_state("networkidle")
+    choix = couple.evaluate("el => [...el.options].map(o => o.value).find(v => v !== el.value)")
+    couple.select_option(choix)
+    page.reload()
+    expect(couple).to_have_value(choix)

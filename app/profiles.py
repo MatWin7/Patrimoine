@@ -33,7 +33,7 @@ from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from app import datadir, db
+from app import datadir, db, private
 
 # Dossier des données de l'utilisateur, hors du code (D-119) : lu une fois au démarrage.
 DATA_DIR, DATA_ORIGIN = datadir.resolve()
@@ -143,6 +143,7 @@ def _save(profiles: list[Profile]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
     body = {"version": 1, "profiles": [asdict(p) for p in profiles]}
+    private.create(tmp)
     tmp.write_text(json.dumps(body, ensure_ascii=False, indent=2), encoding="utf-8")
     tmp.chmod(0o600)  # lisible par le seul utilisateur Linux qui lance l'app
     os.replace(tmp, path)
@@ -551,6 +552,7 @@ def restore(
     tmp = DATA_DIR / f".restauration-{token}.db"
     fresh = DATA_DIR / f".restauration-{token}-cle.db"
     try:
+        private.create(tmp)
         tmp.write_bytes(base)
         tmp.chmod(0o600)
         if encryption is None and not db.is_encrypted(tmp):
