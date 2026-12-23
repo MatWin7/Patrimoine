@@ -1463,3 +1463,14 @@ Base existante : mise à jour au prochain lancement, copie `avant-migration` d'a
 - **Non vérifié** : Windows et Mac (WebView2, WebKit).
 
 Base existante : mise à jour au prochain lancement, copie `avant-migration` d'abord (D-120).
+
+## D-180 · 2026-12-23 · Accès local : adresse réservée, sessions fermées au changement de code
+
+Suite d'un audit de sécurité. Trois écarts à ce que promettent D-118, D-161 et D-167.
+
+- **`localhost` a deux adresses**, `127.0.0.1` (IPv4) et `::1` (IPv6). Le serveur reste lié à `127.0.0.1` seul (règle 6), et le lanceur réserve en plus le même port sur `::1`, sans y écouter : aucun autre programme ne peut s'y mettre tant que l'app tourne. Port déjà pris sur `::1` : port suivant. Ordinateur sans IPv6 : rien à réserver. La réservation se ferme avec le socket du serveur (`_ServerSocket`). Écarté : ouvrir la page sur `http://127.0.0.1`, qui aurait remis à zéro tout ce que le navigateur range par adresse (thème, ordre des cartes, réglages de Fiscalité et de Projection) et aurait été à vérifier entre Windows et WSL ; écouter vraiment sur `::1`, qui aurait changé la règle 6 sans rien apporter.
+- **Sessions** : code ou mot de passe changé, clé de secours refaite, profil récupéré, chiffré ou déchiffré ferment les autres sessions du profil ; celle qui fait la demande reste ouverte. Une ouverture commencée avec l'ancien code pendant le changement est refusée. `app.profiles sans-code` (terminal, autre processus) ne ferme rien : l'app ouverte garde ses sessions jusqu'au verrouillage.
+- **Fichier de port** : retiré dès que le verrou est pris (`take_last_port`), port et secret lus ensemble. Un second lancement ne lit donc que ce que l'instance en cours a écrit.
+- `SECURITY.md` remis à jour : chiffrement disponible, limites du mode navigateur.
+
+**Limites.** Sous WSL, la réservation vaut dans Linux, pas du côté de Windows où s'ouvre le navigateur. Essayé dans le conteneur sans IPv6 (127.0.0.2 joue le rôle de `::1`) ; la vraie adresse est essayée par la CI Linux, Windows et macOS quand la machine a IPv6.

@@ -9,6 +9,7 @@ Ctrl+C : fin de la sauvegarde en cours, fichiers de lancement retirés). Le serv
 
 from __future__ import annotations
 
+import errno
 import json
 import os
 import re
@@ -26,6 +27,7 @@ from pathlib import Path
 from typing import IO
 
 HOST = "127.0.0.1"  # jamais toutes les interfaces : joignable depuis cette machine seule
+HOST_V6 = "::1"  # l'autre adresse que désigne « localhost » : réservée, jamais servie (D-180)
 DEFAULT_PORT = 8000
 PORT_RANGE = range(8000, 8020)  # ports essayés dans l'ordre, après le dernier utilisé
 APP_ID = "patrimoine"  # renvoyé par /api/health : reconnaître notre app, pas un autre service
@@ -89,15 +91,32 @@ class InstanceLock:
             return {}
         return data if isinstance(data, dict) else {}
 
+    def read(self) -> tuple[int | None, str | None]:
+        """Port et secret de l'instance en cours, lus ensemble : deux lectures séparées pourraient
+        associer le port d'un lancement au secret d'un autre (D-180). Secret None pour une
+        version d'avant D-167."""
+        data = self._read()
+        port, secret = data.get("port"), data.get("secret")
+        return (
+            port if isinstance(port, int) and 0 < port < 65536 else None,
+            secret if isinstance(secret, str) and 0 < len(secret) <= 200 else None,
+        )
+
     def read_port(self) -> int | None:
-        """Port de l'instance en cours (ou du dernier lancement si le fichier est resté)."""
-        port = self._read().get("port")
-        return port if isinstance(port, int) and 0 < port < 65536 else None
+        return self.read()[0]
 
     def read_secret(self) -> str | None:
-        """Secret de l'instance en cours (D-167) ; None pour une version d'avant D-167."""
-        secret = self._read().get("secret")
-        return secret if isinstance(secret, str) and 0 < len(secret) <= 200 else None
+        return self.read()[1]
+
+    def take_last_port(self) -> int | None:
+        """Verrou pris : port du lancement précédent s'il s'est mal arrêté, et fichier retiré.
+        Un second lancement ne peut donc lire que ce que l'instance en cours a écrit (D-180)."""
+        port = self.read_port()
+        try:
+            self.port_file.unlink(missing_ok=True)
+        except OSError:
+            pass  # Windows : un second lancement le lit à cet instant ; write_port le réécrira
+        return port
 
 
 if sys.platform == "win32":
@@ -140,10 +159,47 @@ def candidate_ports(last: int | None) -> list[int]:
     return ports + [p for p in PORT_RANGE if p != last]
 
 
+class _ServerSocket(socket.socket):
+    """Socket du serveur ; la réservation du même port sur ::1 vit et se ferme avec lui."""
+
+    reserved: socket.socket | None = None
+
+    def close(self) -> None:
+        if self.reserved is not None:
+            self.reserved.close()
+        super().close()
+
+
+# Ordinateur sans IPv6 : ::1 n'existe pas, personne ne peut donc y écouter.
+NO_IPV6 = {errno.EAFNOSUPPORT, errno.EADDRNOTAVAIL, errno.EPROTONOSUPPORT}
+
+
+def reserve_v6(port: int) -> socket.socket | None:
+    """Réserve le port sur ::1 sans y écouter (D-180) : la page s'ouvre sur « localhost », qui
+    désigne aussi ::1. Port déjà pris là-bas : OSError, le lanceur passe au port suivant. Pas de
+    SO_REUSEADDR, qui laisserait un autre programme prendre une adresse réservée sans écoute."""
+    try:
+        sock = socket.socket(socket.AF_INET6, socket.SOCK_STREAM)
+    except OSError as err:
+        if err.errno in NO_IPV6:
+            return None
+        raise
+    try:
+        if sys.platform == "win32":
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        sock.bind((HOST_V6, port))
+    except OSError as err:
+        sock.close()
+        if err.errno in NO_IPV6:
+            return None
+        raise
+    return sock
+
+
 def bind_socket(port: int) -> socket.socket:
     """Ouvre le port sur 127.0.0.1. Le socket est passé tel quel à uvicorn : pas d'écart entre
     « le port est libre » et « le serveur l'occupe » où un autre programme pourrait le prendre."""
-    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    sock = _ServerSocket(socket.AF_INET, socket.SOCK_STREAM)
     try:
         if sys.platform == "win32":
             # Sous Windows, SO_REUSEADDR laisserait voler un port déjà occupé : l'inverse ici.
@@ -151,6 +207,7 @@ def bind_socket(port: int) -> socket.socket:
         else:
             sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)  # relance immédiate
         sock.bind((HOST, port))
+        sock.reserved = reserve_v6(sock.getsockname()[1])
         sock.listen(2048)
     except OSError:
         sock.close()
@@ -174,7 +231,9 @@ def first_free_socket(ports: Iterable[int]) -> socket.socket:
 
 
 def url_for(port: int) -> str:
-    return f"http://localhost:{port}"  # « localhost » : seul nom accepté avec 127.0.0.1 (D-039)
+    """« localhost », accepté avec 127.0.0.1 (D-039). Le changer remettrait à zéro ce que le
+    navigateur range par adresse ; ::1, l'autre sens de ce nom, est réservé (reserve_v6)."""
+    return f"http://localhost:{port}"
 
 
 def is_patrimoine(port: int, timeout_ms: int = 1000) -> bool:
@@ -187,13 +246,14 @@ def is_patrimoine(port: int, timeout_ms: int = 1000) -> bool:
         return False
 
 
-def wait_for_instance(lock: InstanceLock, seconds: int = 30) -> int | None:
-    """Autre instance qui démarre peut-être encore : attendre qu'elle réponde."""
+def wait_for_instance(lock: InstanceLock, seconds: int = 30) -> tuple[int, str | None] | None:
+    """Autre instance qui démarre peut-être encore : attendre qu'elle réponde. Renvoie son port
+    et son secret, issus de la même lecture."""
     deadline = time.monotonic() + seconds
     while time.monotonic() < deadline:
-        port = lock.read_port()
+        port, secret = lock.read()
         if port is not None and is_patrimoine(port):
-            return port
+            return port, secret
         time.sleep(POLL_MS / 1000)
     return None
 
@@ -323,10 +383,10 @@ def run(display: str = WINDOW) -> int:
         datadir.ensure(profiles.DATA_DIR, profiles.DATA_ORIGIN)  # DataDirError : rien créé
     lock = InstanceLock(lock_path(profiles.DATA_DIR, forced))
     if not lock.acquire():
-        port = wait_for_instance(lock)
-        if port is None:
+        running = wait_for_instance(lock)
+        if running is None:
             return fail("Patrimoine est déjà lancé mais ne répond pas : fermer l'autre fenêtre.")
-        secret = lock.read_secret()
+        port, secret = running
         if display != NOTHING and focus_instance(port, secret):
             print("Patrimoine est déjà ouvert : sa fenêtre est ramenée devant.")
             return 0
@@ -334,6 +394,7 @@ def run(display: str = WINDOW) -> int:
         show(instance_entry_url(port, secret), display != NOTHING)
         return 0
 
+    last_port = lock.take_last_port()
     backups = BackupWorker(lambda: backup.daily(profiles.databases()))
     finished: list[bool] = []
 
@@ -364,7 +425,7 @@ def run(display: str = WINDOW) -> int:
             print(message)
         backups.start()
 
-        sock = first_free_socket(candidate_ports(lock.read_port()))
+        sock = first_free_socket(candidate_ports(last_port))
         port = sock.getsockname()[1]
         # Secret de ce lancement (D-167) : donné à la fenêtre ou au navigateur ouvert ici, et au
         # lanceur suivant par le fichier du port. Toute autre requête locale est refusée.

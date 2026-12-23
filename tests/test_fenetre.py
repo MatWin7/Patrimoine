@@ -361,7 +361,7 @@ def test_second_lancement_ramene_la_fenetre(tmp_path, monkeypatch):
     premier = launcher.InstanceLock(launcher.lock_path(tmp_path, str(tmp_path / "test.db")))
     assert premier.acquire()
     premier.write_port(8123)
-    monkeypatch.setattr(launcher, "wait_for_instance", lambda lock: 8123)
+    monkeypatch.setattr(launcher, "wait_for_instance", lambda lock: (8123, None))
     monkeypatch.setattr(launcher, "focus_instance", lambda port, secret=None: port == 8123)
     monkeypatch.setattr(launcher, "open_browser", lambda url: pytest.fail("navigateur ouvert"))
     try:
