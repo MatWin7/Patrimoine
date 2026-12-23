@@ -397,12 +397,12 @@ def test_historique_lu_en_pence_avant_la_correction_est_redemande(conn):
             " VALUES (?, ?, ?, 'GBP', 'yahoo')",
             (stock.id, day.isoformat(), close),
         )
-    conn.execute("INSERT INTO dividend_check VALUES (?, '2025-01-01')", (stock.id,))
+    conn.execute("INSERT INTO dividend_check VALUES (?, '2022-01-01')", (stock.id,))
     server = Yahoo("GBp", [3701.0, 3732.5])
     start = date(2025, 12, 1)
     prices.update_history(conn, [(stock, start)], fake_client(server), today=date(2026, 1, 9))
     assert len(server.requests) == 2  # les derniers jours, puis tout l'historique
-    assert "period1=" + str(int(datetime(2025, 1, 1, tzinfo=UTC).timestamp())) in str(
+    assert "period1=" + str(int(datetime(2024, 1, 1, tzinfo=UTC).timestamp())) in str(
         server.requests[1].url
     )
     assert dict((d, c) for d, c, _ in prices.load_history(conn, stock.id))[date(2026, 1, 5)] == D(

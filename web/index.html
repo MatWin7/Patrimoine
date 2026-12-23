@@ -490,6 +490,16 @@
       <dl id="income-kpis" class="kpis"></dl>
       <div class="chart"><canvas id="chart-income" aria-label="Dividendes reçus par mois"></canvas></div>
     </section>
+    <section class="card" id="card-forecast" data-card="dividendes-estimes" hidden>
+      <div class="card-head">
+        <h2>Dividendes des 12 prochains mois, estimés <button type="button" class="tip" data-tip="Suppose les mêmes dividendes par action que l'année passée, avec tes quantités et les taux de change d'aujourd'hui. Montants bruts, avant impôt. Une entreprise peut baisser ou supprimer son dividende : c'est un ordre de grandeur, pas une promesse. Le détachement est placé un an après celui de l'an dernier." aria-label="Plus d'infos">?</button></h2>
+        <span class="muted small" id="forecast-total"></span>
+      </div>
+      <div class="table-scroll"><table id="forecast-table">
+        <thead><tr><th data-sort="asset"><button type="button" class="sort">Ligne</button></th><th data-sort="rhythm"><button type="button" class="sort">Rythme</button></th><th data-sort="next_date"><button type="button" class="sort">Prochain détachement</button></th><th class="num" data-sort="yearly"><button type="button" class="sort">Par action, sur un an</button></th><th class="num" data-sort="amount"><button type="button" class="sort">Montant estimé</button></th><th class="num" data-sort="yield_pct"><button type="button" class="sort">Rendement brut</button></th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+    </section>
     <section class="card half" data-card="par-ligne">
       <div class="card-head"><h2>Par ligne</h2><span class="muted small">Rendement = 12 derniers mois ÷ prix de revient</span></div>
       <div class="table-scroll"><table id="income-lines-table">
@@ -1509,13 +1519,13 @@
           <option value="autre">Divers</option>
         </select>
       </label>
-      <label data-for="action etf fonds obligation scpi or crypto autre"><span class="lab">Ticker Yahoo ou ISIN <button type="button" class="tip" data-tip="Saisis le ticker ou l'ISIN, puis clique sur « Remplir » : nom, devise et classe sont complétés d'après Yahoo. Seul l'identifiant part chez Yahoo, jamais un montant. Le ticker sert au cours ; vide (fonds non coté, SCPI, or physique), la valeur se saisit à la main. L'ISIN est gardé (visible au survol du champ) : il sert aussi à reconnaître l'actif dans un relevé importé. Fonds sans cours : laisse son ISIN dans ce champ." aria-label="Plus d'infos">?</button><button type="button" class="tip" data-crypto-tip hidden data-tip="Sert à l'historique (Listes de suivi, Calendrier), pas au cours du jour. Vide : l'app le trouve pour les cryptos courantes. Une crypto inconnue garde un an d'historique via CoinGecko." aria-label="Plus d'infos">?</button></span>
+      <label data-for="action etf fonds obligation scpi or crypto autre"><span class="lab">Ticker Yahoo ou ISIN <button type="button" class="tip" data-tip="Dès le ticker ou l'ISIN saisi, nom, devise, classe et repères sont complétés d'après Yahoo, sans toucher à ce que tu as rempli ; « Remplir » relance la recherche. Seul l'identifiant part chez Yahoo, jamais un montant. Le ticker sert au cours ; vide (fonds non coté, SCPI, or physique), la valeur se saisit à la main. L'ISIN est gardé (visible au survol du champ) : il sert aussi à reconnaître l'actif dans un relevé importé. Fonds sans cours : laisse son ISIN dans ce champ." aria-label="Plus d'infos">?</button><button type="button" class="tip" data-crypto-tip hidden data-tip="Sert à l'historique (Listes de suivi, Calendrier), pas au cours du jour. Vide : l'app le trouve pour les cryptos courantes. Une crypto inconnue garde un an d'historique via CoinGecko." aria-label="Plus d'infos">?</button></span>
         <input name="ticker" placeholder="ex. CW8.PA">
       </label>
       <label>Nom <input name="name" required></label>
       <p class="wide filter-banner" id="asset-currency-hint" hidden></p>
       <input type="hidden" name="isin">
-      <label data-for="crypto autre">Id CoinGecko <input name="coingecko_id" placeholder="ex. bitcoin"></label>
+      <label data-for="crypto autre"><span class="lab">Id CoinGecko <button type="button" class="tip" data-tip="Saisis l'id ou le symbole (BTC) : l'app propose les cryptos qui correspondent. Seul ce texte part chez CoinGecko." aria-label="Plus d'infos">?</button></span> <input name="coingecko_id" placeholder="ex. bitcoin ou BTC"></label>
       <label>Devise de cotation <input name="currency" value="EUR" maxlength="3" required></label>
       <label data-for="etf fonds autre">Frais courants (TER, %/an) <input name="ter" inputmode="decimal" placeholder="ex. 0,2"></label>
       <label>Catégorie <input name="category" list="category-list" maxlength="40" placeholder="vide = la classe"></label>
@@ -1559,10 +1569,14 @@
       <p class="muted small wide" id="asset-help"></p>
       <p class="wide filter-banner fill-result" id="asset-fill-result" role="status" hidden></p>
       <p class="wide ticker-choices" id="asset-ticker-choices" hidden></p>
+      <div class="wide" id="asset-facts-box" hidden>
+        <p class="muted small facts-title">Repères <button type="button" class="tip" data-tip="Rendement brut : dividendes d'une année ÷ cours actuel, avant impôt. Rythme « Non établi » : un seul versement connu, ou trop espacés. Un rendement très élevé vient souvent d'un cours qui a chuté, pas d'un dividende généreux. Capitalisation d'une crypto : cours × jetons en circulation." aria-label="Plus d'infos">?</button></p>
+        <dl id="asset-facts" class="kpis"></dl>
+      </div>
       <div class="form-actions wide">
         <button type="button" class="secondary" id="asset-geo-file-pick" data-for="etf fonds" title="Remplit la fiche d'après le fichier des positions téléchargé chez l'émetteur (lu sur cet ordinateur)">Fichier de l'émetteur</button>
         <input type="file" id="asset-geo-file-input" accept=".csv,.xlsx,.xls,.txt" hidden>
-        <button type="button" class="secondary" id="asset-fill" data-for="action etf fonds obligation scpi or crypto autre" title="Complète la fiche d'après Yahoo (envoie seulement le ticker ou l'ISIN)">Remplir</button>
+        <button type="button" class="secondary" id="asset-fill" data-for="action etf fonds obligation scpi or crypto autre" title="Relance la recherche (envoie seulement le ticker, l'ISIN ou l'id CoinGecko)">Remplir</button>
         <button type="button" data-test-quote data-for="action etf fonds crypto obligation scpi or autre">Tester le cours</button>
         <button type="submit">Enregistrer</button>
       </div>

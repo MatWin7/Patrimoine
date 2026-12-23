@@ -133,8 +133,9 @@ Seulement des demandes publiques, sans montant ni quantité :
 
 - cours de bourse, dividendes et divisions publiés, et clôtures quotidiennes des cryptos, par ticker (Yahoo Finance) ; cours du
   jour des cryptos par identifiant (CoinGecko) ;
-- sur un clic, la recherche du ticker d'un ISIN (Yahoo Finance : l'ISIN, puis le nom public du
-  titre trouvé) ;
+- quand vous saisissez le ticker, l'ISIN ou l'identifiant d'un nouvel actif (ou sur « Remplir »),
+  et quand vous ouvrez la fiche d'une crypto suivie, sa fiche publique (Yahoo Finance : le ticker, ou l'ISIN puis le nom public du titre trouvé ;
+  CoinGecko : l'identifiant ou le symbole de la crypto) ;
 - taux de change de la BCE (Frankfurter) ;
 - indice des prix Eurostat, pour la courbe de l'inflation ;
 - taux de dépôt et d'emprunt publics d'Aave, si vous suivez une ligne Aave (une fois par jour) ;

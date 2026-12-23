@@ -66,22 +66,31 @@ CLASSES = {"ETF": "etf", "EQUITY": "action", "MUTUALFUND": "fonds", "CRYPTOCURRE
 
 
 def get_info(client: httpx2.Client, ticker: str) -> dict:
-    """Fiche d'un ticker d'après la même réponse que le cours (D-155) : nom, devise, classe,
-    place de cotation. Une information absente chez Yahoo vaut None. Seul le ticker part."""
+    """Fiche d'un ticker d'après une seule réponse de graphique (D-155) : nom, devise, classe,
+    place de cotation ; cours, plus bas et plus haut sur un an, dividendes de deux ans
+    [(détachement, montant par action)] (D-172). Une information absente chez Yahoo vaut None.
+    Seul le ticker part."""
     data = get_json(
         client,
         URL.format(ticker=quote(ticker, safe="")),
-        params={"range": "1d", "interval": "1d"},
+        params={"range": "2y", "interval": "1mo", "events": "div"},
     )
     try:
-        meta = data["chart"]["result"][0]["meta"]
-        positive_decimal(meta["regularMarketPrice"])
+        result = data["chart"]["result"][0]
+        meta = result["meta"]
+        price = positive_decimal(meta["regularMarketPrice"])
     except (KeyError, IndexError, TypeError) as err:
         raise ProviderError(f"ticker {ticker} introuvable chez Yahoo") from err
     try:
-        currency = _currency(meta, ticker)[0]
+        currency, unit = _currency(meta, ticker)
     except ProviderError:
-        currency = None
+        currency, unit = None, Decimal("1")
+
+    def yearly(key: str) -> Decimal | None:
+        value = meta.get(key)
+        return value / unit if isinstance(value, Decimal) and value > 0 else None
+
+    offset = int(meta.get("gmtoffset") or 0)
     name = meta.get("longName") or meta.get("shortName")
     exchange = meta.get("fullExchangeName") or meta.get("exchangeName")
     return {
@@ -89,6 +98,10 @@ def get_info(client: httpx2.Client, ticker: str) -> dict:
         "currency": currency,
         "asset_class": CLASSES.get(meta.get("instrumentType")),
         "exchange": exchange if isinstance(exchange, str) and exchange else None,
+        "price": price / unit,
+        "low": yearly("fiftyTwoWeekLow"),
+        "high": yearly("fiftyTwoWeekHigh"),
+        "dividends": [(d, a) for d, a, _ in _dividends(result, offset, currency or "", unit)],
     }
 
 

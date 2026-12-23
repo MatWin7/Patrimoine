@@ -1463,3 +1463,16 @@ Base existante : mise à jour au prochain lancement, copie `avant-migration` d'a
 - **Non vérifié** : Windows et Mac (WebView2, WebKit).
 
 Base existante : mise à jour au prochain lancement, copie `avant-migration` d'abord (D-120).
+
+## D-172 · 2026-12-23 · Fiche d'actif remplie sans clic, repères et dividendes estimés
+**Pourquoi** : étape 2 du plan de D-171, demandée par James. Aucune migration.
+- **Sans clic** : pour un nouvel actif, la recherche part quand le champ ticker, ISIN ou id CoinGecko est validé (événement `change`), plus à chaque frappe. Pour un actif existant ou un import, seulement sur « Remplir ». Revient sur D-155 (« recherche seulement sur clic ») : même identifiant, mêmes services, page « Ce qui sort » et README mis à jour.
+- **Rien d'écrasé** : un champ touché à la main (`typedFields`) est gardé, y compris devise et classe, que « Remplir » remplaçait ; un écart avec Yahoo est signalé. Une valeur mise par l'app est remplaçable par la recherche suivante. Une réponse dépassée (autre saisie, autre fiche ouverte) est ignorée (`fillRun`).
+- **Une seule requête Yahoo** par fiche : `range=2y&interval=1mo&events=div` au lieu de `range=1d`. Pour un actif suivi, les repères se lisent dans la base, sans réseau ; pour une crypto, chez CoinGecko (`/coins/markets`) à l'ouverture de sa fiche. Symbole inconnu comme id : `/search`, au choix.
+- **Erreur de collage** : un texte en forme d'adresse de portefeuille ou d'IBAN est refusé avant tout envoi (`_refuse_private`).
+- **Rythme** : écart moyen entre détachements sur 800 jours. Une « année de dividendes » compte les versements des 350 jours qui précèdent le dernier, lui compris, pas les 12 derniers mois au calendrier, qui en comptent deux ou aucun quand un dividende annuel change de semaine. Un titre silencieux nettement plus longtemps que son plus grand écart ne compte plus.
+- **Estimation** (`/api/income`, `forecast`) : cette année de dividendes × quantités d'aujourd'hui, brute, au dernier taux de change. Le prochain détachement est placé 365 jours après celui de l'an dernier.
+- **Historique** : au moins deux années entières demandées pour un titre acheté récemment, sinon ni rythme ni extrêmes. Au premier lancement, l'historique de ces titres est redemandé une fois.
+- **Écarté** : PER et capitalisation des actions (Yahoo refuse l'accès sans compte, pas de contournement).
+- **Limites** : un dividende exceptionnel est supposé se répéter ; un titre qui vient de commencer à verser est sous-estimé ; plus haut et plus bas d'un actif suivi sont ceux des clôtures, pas des séances.
+- **Non vérifié** : Windows et Mac (WebView2, WebKit).

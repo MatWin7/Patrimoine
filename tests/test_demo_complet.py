@@ -212,3 +212,13 @@ def test_dividendes_a_valider(client):
         ("CTO démo", "USD"),
     }
     assert len(pending) == 3 and all(D(p["amount"]) > 0 for p in pending)
+
+
+def test_dividendes_estimes_et_reperes(client):
+    """D-172 : estimation des 12 prochains mois et repères d'un titre qui verse."""
+    forecast = client.get("/api/income").json()["forecast"]
+    assert D(forecast["total"]) == sum(D(line["amount"]) for line in forecast["lines"]) > 0
+    assert {"trimestriel", "annuel"} <= {line["rhythm"] for line in forecast["lines"]}
+    assets = {a["name"]: a["id"] for a in client.get("/api/assets").json()}
+    facts = client.get(f"/api/assets/{assets['Banque Alpha']}/facts").json()
+    assert facts["last"] and D(facts["low"]) < D(facts["high"])

@@ -744,6 +744,9 @@ tr.group-row td { font-weight: 500; background: var(--surface-2); }
 .geo-file[hidden] { display: none; }
 #asset-geo-file-result button { margin-left: var(--s-2); }
 
+/* Repères d'un actif dans sa fiche (D-172). */
+#asset-facts-box .facts-title { margin: 0 0 var(--s-3); }
+
 /* Cotations proposées par « Remplir » à partir d'un ISIN (D-083, D-155). */
 .ticker-choices:not([hidden]) { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; margin: 0; }
 

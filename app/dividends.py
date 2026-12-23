@@ -11,8 +11,9 @@ quantités en actions d'aujourd'hui (`splits.adjust`, D-163).
 
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
+from itertools import pairwise
 
 from app.models import Operation
 from app.portfolio import DUST, RateHistory, convert, quantities_before
@@ -92,6 +93,20 @@ def recorded(
     return out
 
 
+def pending_splits(operations: Iterable[Operation], splits: Iterable[Split]) -> set[int]:
+    """Actifs dont une division proposée attend une réponse : leur quantité peut être fausse."""
+    first: dict[int, date] = {}  # première opération sur titres de chaque actif
+    for op in operations:
+        if op.op_type in WITH_SHARES:
+            first[op.asset_id] = min(first.get(op.asset_id, op.op_date), op.op_date)
+    # Avant le premier achat, une division ne change rien : elle n'est jamais montrée (D-163).
+    return {
+        s.asset_id
+        for s in splits
+        if s.status == "proposee" and s.asset_id in first and first[s.asset_id] < s.split_date
+    }
+
+
 def proposals(
     dividends: Iterable[Dividend],
     operations: Iterable[Operation],
@@ -107,16 +122,7 @@ def proposals(
     l'opération à créer."""
     dividends = [d for d in dividends if d.ex_date <= today]
     operations = list(operations)
-    first: dict[int, date] = {}  # première opération sur titres de chaque actif
-    for op in operations:
-        if op.op_type in WITH_SHARES:
-            first[op.asset_id] = min(first.get(op.asset_id, op.op_date), op.op_date)
-    # Avant le premier achat, une division ne change rien : elle n'est jamais montrée (D-163).
-    pending = {
-        s.asset_id
-        for s in splits
-        if s.status == "proposee" and s.asset_id in first and first[s.asset_id] < s.split_date
-    }
+    pending = pending_splits(operations, splits)
     treated = recorded(dividends, operations, done)
     held = quantities_before(operations, {d.ex_date for d in dividends})
     out = []
@@ -144,3 +150,59 @@ def proposals(
                 )
             )
     return sorted(out, key=lambda p: (p.ex_date, p.asset_id, p.account_id))
+
+
+# --- Rythme et estimation (D-172) ---------------------------------------------------------------
+
+# Écart moyen entre deux détachements, au plus (jours).
+RHYTHMS = (("mensuel", 45), ("trimestriel", 135), ("semestriel", 250), ("annuel", 430))
+LOOKBACK = 800  # jours regardés avant le dernier versement : un ancien rythme s'oublie
+YEAR = 350  # une année de versements, un peu courte : le même dividende n'y est pas deux fois
+ALONE = 400  # un seul versement connu : compte pour une année s'il a moins que cela
+
+
+@dataclass(frozen=True)
+class Summary:
+    """Ce que les versements passés d'un titre disent de lui, par action."""
+
+    rhythm: str | None  # None : aucun versement, un seul, ou trop espacés
+    last: tuple[date, Decimal] | None
+    year: tuple[tuple[date, Decimal], ...]  # une année de versements ; vide s'il ne verse plus
+    step: int | None = None  # titre récent (moins d'une année connue) : écart moyen, en jours
+
+    @property
+    def yearly(self) -> Decimal:
+        return sum((amount for _, amount in self.year), Decimal(0))
+
+
+def summarize(paid: Iterable[tuple[date, Decimal]], today: date) -> Summary:
+    """Rythme d'après l'écart moyen (deux acomptes à 4 et 8 mois restent « semestriel »), et une
+    année de versements, exceptionnels compris, comptée depuis le dernier. Les 12 derniers mois
+    au calendrier en compteraient deux, ou aucun, quand un dividende annuel change de semaine."""
+    known = sorted((d, a) for d, a in paid if d <= today)
+    if not known:
+        return Summary(None, None, ())
+    last = known[-1]
+    quiet = (today - last[0]).days
+    near = [p for p in known if (last[0] - p[0]).days <= LOOKBACK]
+    if len(near) == 1:
+        return Summary(None, last, (last,) if quiet <= ALONE else ())
+    span = (last[0] - near[0][0]).days
+    gap = Decimal(span) / (len(near) - 1)
+    rhythm = next((name for name, limit in RHYTHMS if gap <= limit), None)
+    # Arrêté : silence nettement plus long que le plus grand écart déjà vu.
+    longest = max((b[0] - a[0]).days for a, b in pairwise(near))
+    stopped = quiet > min(longest * 115 // 100 + 60, 500)
+    year = tuple(p for p in near if (last[0] - p[0]).days < YEAR)
+    return Summary(rhythm, last, () if stopped else year, round(gap) if span < YEAR else None)
+
+
+def next_date(summary: Summary, today: date) -> date | None:
+    """Prochain détachement supposé : un an après celui de l'an dernier. Déjà passé sans être
+    publié : attendu d'un jour à l'autre, donc aujourd'hui. Moins d'une année connue : un
+    intervalle après le dernier."""
+    if not summary.year:
+        return None
+    if summary.step:
+        return max(today, summary.year[-1][0] + timedelta(days=summary.step))
+    return max(today, min(d + timedelta(days=365) for d, _ in summary.year))

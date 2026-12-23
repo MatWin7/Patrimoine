@@ -172,6 +172,7 @@ function openAsset(asset = null, preset = {}) {
   $("category-list").replaceChildren(...used.map((c) => Object.assign(document.createElement("option"), { value: c })));
   showPickedColor();
   syncAssetForm();
+  openAssetFacts(asset); // repères (D-172)
   openAssetGeo(form.dataset.id); // répartition par pays (D-156), chargée sans bloquer
   $("dlg-asset-title").textContent = asset ? `Modifier « ${asset.name} »` : "Ajouter un actif";
   $("dlg-asset").showModal();
@@ -182,7 +183,7 @@ const ASSET_HELP = {
   action: "Ticker à vérifier sur finance.yahoo.com/quote/TICKER (.PA = Paris, .DE = Xetra, sans suffixe = États-Unis).",
   etf: "Ticker à vérifier sur finance.yahoo.com/quote/TICKER (.PA = Paris). Frais courants : sur le DIC ou la fiche du fonds.",
   fonds: "OPCVM ou unité de compte : coté sur Yahoo, renseigne son ticker ; sinon laisse-le vide, sa valeur se saisit à la main (bouton « Valeur »). Frais courants : sur le DIC.",
-  crypto: "L'id CoinGecko est la fin de l'adresse de sa page : coingecko.com/fr/coins/bitcoin → bitcoin.",
+  crypto: "Saisis le symbole (BTC) ou l'id CoinGecko (bitcoin) : la fiche se complète, avec un choix si plusieurs cryptos correspondent.",
   obligation: "Cotée : renseigne son ticker. Sinon laisse-le vide : sa valeur se saisit à la main (bouton « Valeur » de la liste).",
   fonds_euros: "Pas de cours public : sa valeur se saisit à la main, d'après le relevé (bouton « Valeur » de la liste).",
   scpi: "SCPI non cotée : laisse le ticker vide, sa valeur se saisit à la main (prix de retrait, bouton « Valeur »).",
@@ -419,44 +420,50 @@ function showFillResult(text, kind) {
 function checkTickerField() {
   const field = $("form-asset").ticker;
   field.setCustomValidity(field.required && ISIN_RE.test(field.value.trim().toUpperCase())
-    ? "Clique sur « Remplir » pour trouver le ticker de cet ISIN." : "");
+    ? "Choisis une cotation, ou clique sur « Remplir », pour remplacer cet ISIN par son ticker." : "");
 }
 $("form-asset").ticker.addEventListener("input", checkTickerField);
 
-// Complète la fiche d'après un ticker. Le nom n'écrase jamais celui que tu as saisi.
-async function fillFromTicker(ticker, isin = "") {
+// Complète la fiche d'après un ticker. Un champ que tu as saisi n'est jamais remplacé (D-172) ;
+// `run` : numéro de la recherche, une réponse dépassée est ignorée.
+async function fillFromTicker(ticker, isin, run) {
   const form = $("form-asset");
   const info = await api(`/api/tickers/info?${new URLSearchParams({ ticker })}`);
+  if (run !== fillRun) return;
   const done = [];
   const missing = [];
+  const kept = [];
   form.ticker.value = info.ticker;
   checkTickerField();
-  if (info.name) {
-    if (!form.name.value.trim()) {
-      form.name.value = info.name;
-      done.push("nom");
-    }
-  } else {
+  if (!info.name) {
     missing.push("nom");
+  } else if (canFill("name")) {
+    autoFill("name", info.name);
+    done.push("nom");
   }
-  if (info.currency) {
+  if (!info.currency) {
+    missing.push("devise");
+  } else if (!typedFields.has("currency")) {
     form.currency.value = info.currency;
     done.push(`devise (${info.currency})`);
-  } else {
-    missing.push("devise");
+  } else if (form.currency.value.trim().toUpperCase() !== info.currency) {
+    kept.push(`ta devise est gardée, mais Yahoo cote en ${info.currency}`);
   }
-  if (info.asset_class) {
+  if (!info.asset_class) {
+    missing.push("classe");
+  } else if (!typedFields.has("asset_class")) {
     if (form.asset_class.value !== info.asset_class) {
       form.asset_class.value = info.asset_class;
       syncAssetForm();
     }
     done.push(`classe (${FILL_CLASSES[info.asset_class]})`);
-  } else {
-    missing.push("classe");
+  } else if (form.asset_class.value !== info.asset_class) {
+    kept.push(`ta classe est gardée, Yahoo dit ${FILL_CLASSES[info.asset_class]}`);
   }
-  // ISIN (champ caché, D-156) : celui saisi dans le champ, sinon celui de la table locale.
-  if (isin) form.isin.value = isin;
-  else if (info.isin && !form.isin.value.trim()) form.isin.value = info.isin;
+  // ISIN (champ caché, D-156) : celui saisi dans le champ, sinon celui de la table locale. Celui
+  // d'une recherche précédente ne reste pas sur un autre ticker.
+  if (isin) autoFill("isin", isin);
+  else if (canFill("isin")) autoFill("isin", info.isin ?? "");
   if (isin || info.isin) done.push("ISIN");
   if (info.exchange) done.push(`place : ${info.exchange}`);
   // Secteur d'une action (D-159), choisi si la fiche n'en a pas d'autre.
@@ -465,59 +472,44 @@ async function fillFromTicker(ticker, isin = "") {
   else if (info.asset_class === "action" && !info.sector) missing.push("secteur");
   // Yahoo ne donne jamais les frais courants (TER) : à lire sur le DIC du fonds.
   if (!form.ter.closest("[hidden]") && !form.ter.value.trim()) missing.push("frais courants");
-  const text = `${done.length ? `Rempli : ${done.join(", ")}.` : "Rien à compléter."}${missing.length ? ` Non trouvé chez Yahoo : ${missing.join(", ")}. À saisir toi-même.` : ""}`;
-  showFillResult(text, missing.length ? "info" : "ok");
+  showAssetFacts(quoteFacts(info.facts));
+  const text = [
+    done.length ? `Rempli : ${done.join(", ")}.` : "Rien à compléter.",
+    kept.length ? `Attention : ${kept.join(" ; ")}.` : "",
+    missing.length ? `Non trouvé chez Yahoo : ${missing.join(", ")}. À saisir toi-même.` : "",
+  ].filter(Boolean).join(" ");
+  showFillResult(text, kept.length ? "warn" : missing.length ? "info" : "ok");
 }
 
-$("asset-fill").addEventListener("click", async (event) => {
+// Ticker ou ISIN saisi : fiche du titre ; plusieurs cotations d'un ISIN se choisissent.
+async function fillFromYahoo(value, run) {
   const form = $("form-asset");
-  const button = event.currentTarget;
-  const value = form.ticker.value.trim().toUpperCase();
-  const box = $("asset-ticker-choices");
-  box.hidden = true;
-  if (!value) {
-    showFillResult("Saisis d'abord un ticker Yahoo (ex. CW8.PA) ou un ISIN (ex. LU1681043599).", "ko");
+  if (!ISIN_RE.test(value)) return fillFromTicker(value, "", run);
+  const currency = form.currency.value.trim().toUpperCase() || "EUR";
+  const data = await api(`/api/tickers?${new URLSearchParams({ isin: value, currency })}`);
+  if (run !== fillRun) return;
+  if (data.quotes.length === 1) return fillFromTicker(data.quotes[0].ticker, value, run);
+  if (!data.quotes.length) {
+    showFillResult("Aucune cotation trouvée chez Yahoo pour cet ISIN. Saisis le ticker à la main.", "ko");
     return;
   }
-  button.disabled = true;
-  button.setAttribute("aria-busy", "true");
-  try {
-    if (!ISIN_RE.test(value)) {
-      showFillResult("", "info");
-      await fillFromTicker(value);
-      return;
-    }
-    const currency = form.currency.value.trim().toUpperCase() || "EUR";
-    const data = await api(`/api/tickers?${new URLSearchParams({ isin: value, currency })}`);
-    if (data.quotes.length === 1) {
-      await fillFromTicker(data.quotes[0].ticker, value);
-      return;
-    }
-    if (!data.quotes.length) {
-      showFillResult("Aucune cotation trouvée chez Yahoo pour cet ISIN. Saisis le ticker à la main.", "ko");
-      return;
-    }
-    showFillResult("Plusieurs cotations trouvées : choisis celle que tu suis.", "info");
-    box.replaceChildren(...data.quotes.map((q) => zoomChip(
-      `${q.ticker} · ${q.currency}${q.price ? ` · ${formatDecimal(q.price, q.currency)}` : ""}`,
-      false,
-      async () => {
-        box.hidden = true;
-        try {
-          await fillFromTicker(q.ticker, value);
-        } catch (err) {
-          showFillResult(frenchError(err.message), "ko");
-        }
-      },
-    )));
-    box.hidden = false;
-  } catch (err) {
-    showFillResult(frenchError(err.message), "ko");
-  } finally {
-    button.disabled = false;
-    button.removeAttribute("aria-busy");
-  }
-});
+  showFillResult("Plusieurs cotations trouvées : choisis celle que tu suis.", "info");
+  const box = $("asset-ticker-choices");
+  box.replaceChildren(...data.quotes.map((q) => zoomChip(
+    `${q.ticker} · ${q.currency}${q.price ? ` · ${formatDecimal(q.price, q.currency)}` : ""}`,
+    false,
+    async () => {
+      box.hidden = true;
+      const chosen = ++fillRun;
+      try {
+        await fillFromTicker(q.ticker, value, chosen);
+      } catch (err) {
+        if (chosen === fillRun) showFillResult(frenchError(err.message), "ko");
+      }
+    },
+  )));
+  box.hidden = false;
+}
 
 // « Tester le cours » : interroge la source avec le ticker saisi, sans rien enregistrer.
 for (const button of document.querySelectorAll("[data-test-quote]")) {
