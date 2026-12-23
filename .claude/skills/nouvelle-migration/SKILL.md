@@ -23,10 +23,10 @@ suivante sans perdre de données. Le code refuse de démarrer si la version de l
    la version actuelle » doit toujours passer.
 5. `app/demo.py` si les nouvelles colonnes doivent apparaître dans la démo.
 6. Documentation : décision D-0xx dans `docs/decisions.md` (finir par « Base existante : mise
-   à jour au prochain lancement, copie `avant-migration` d'abord (D-120) »), version du schéma
-   dans `CLAUDE.md` si elle y est citée, et dans la description de la PR : « Après fusion :
+   à jour au prochain lancement, copie `avant-migration` d'abord (D-120) »), table et version
+   dans `docs/architecture.md`, et dans la description de la PR : « Après fusion :
    relancer Patrimoine (ou `uv run python -m app.migrate`) ».
-7. `uv run pytest tests/test_migrations.py tests/test_db.py` puis toute la suite.
+7. `uv run pytest tests/test_migrations.py tests/test_db.py`, puis `./scripts/verifier.sh` à la fin.
 
 Ne jamais lancer `app.migrate` ni l'app sur les vraies bases (dossier des données, D-119) : seul
 l'utilisateur le fait, après fusion.

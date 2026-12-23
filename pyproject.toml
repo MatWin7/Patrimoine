@@ -18,6 +18,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "pytest>=8",
+    "pytest-xdist>=3.6",
     "ruff>=0.6",
 ]
 # Construction de Patrimoine.exe (D-126) : installé seulement sur la machine qui fabrique
