@@ -1486,3 +1486,11 @@ Suite d'un audit de sécurité. L'identifiant d'un profil, tiré de son nom, ser
 - **Premier profil** : ouvert d'office après vérification du code qui vient d'être choisi (`just_created` retiré). Deux ajouts au même instant ne donnent plus à l'un le profil de l'autre.
 
 **Limites.** Un dossier de copie débranché ou en erreur n'est pas lu au moment de choisir l'identifiant. Deux profils aux noms qui se confondent, créés avant cette version, gardent une rotation commune de leurs copies automatiques, et leurs copies ambiguës restent à ranger à la main.
+
+## D-182 · 2026-12-23 · Mac : la page s'ouvre sur 127.0.0.1
+
+Corrige D-180 sous macOS. La CI Mac l'a montré après la fusion : une connexion vers un port réservé sans écoute y reste en attente (plus de 5 s), alors que Linux la refuse aussitôt. La page ouverte sur `localhost` pouvait donc attendre avant de passer à `127.0.0.1`.
+
+- Sous macOS, l'app ouvre `http://127.0.0.1:PORT` et ne réserve plus `::1` : l'adresse ne désigne qu'un seul endroit, celui où le serveur écoute. Windows et Linux gardent `localhost` et la réservation.
+- **Conséquence sur Mac** : ce que la page range par adresse (thème, ordre des cartes, réglages de Fiscalité et de Projection) revient une fois à zéro. Les données, elles, sont dans la base et ne bougent pas.
+- Écarté : servir aussi la page sur `::1`, qui garderait ces réglages mais change la règle 6 (serveur lié à `127.0.0.1` seul).

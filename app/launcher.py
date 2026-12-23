@@ -28,6 +28,9 @@ from typing import IO
 
 HOST = "127.0.0.1"  # jamais toutes les interfaces : joignable depuis cette machine seule
 HOST_V6 = "::1"  # l'autre adresse que désigne « localhost » : réservée, jamais servie (D-180)
+# Nom donné à la page. macOS ne refuse pas une connexion vers un port réservé, il la laisse
+# attendre : la page y prend l'adresse IPv4, sans passer par « localhost » ni par ::1 (D-182).
+PAGE_HOST = HOST if sys.platform == "darwin" else "localhost"
 DEFAULT_PORT = 8000
 PORT_RANGE = range(8000, 8020)  # ports essayés dans l'ordre, après le dernier utilisé
 APP_ID = "patrimoine"  # renvoyé par /api/health : reconnaître notre app, pas un autre service
@@ -207,7 +210,8 @@ def bind_socket(port: int) -> socket.socket:
         else:
             sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)  # relance immédiate
         sock.bind((HOST, port))
-        sock.reserved = reserve_v6(sock.getsockname()[1])
+        if PAGE_HOST != HOST:
+            sock.reserved = reserve_v6(sock.getsockname()[1])
         sock.listen(2048)
     except OSError:
         sock.close()
@@ -231,9 +235,10 @@ def first_free_socket(ports: Iterable[int]) -> socket.socket:
 
 
 def url_for(port: int) -> str:
-    """« localhost », accepté avec 127.0.0.1 (D-039). Le changer remettrait à zéro ce que le
-    navigateur range par adresse ; ::1, l'autre sens de ce nom, est réservé (reserve_v6)."""
-    return f"http://localhost:{port}"
+    """« localhost », accepté avec 127.0.0.1 (D-039). Le changer remet à zéro ce que le
+    navigateur range par adresse ; ::1, l'autre sens de ce nom, est réservé (reserve_v6). Sous
+    macOS, 127.0.0.1 (PAGE_HOST)."""
+    return f"http://{PAGE_HOST}:{port}"
 
 
 def is_patrimoine(port: int, timeout_ms: int = 1000) -> bool:

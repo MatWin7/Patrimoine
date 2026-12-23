@@ -469,7 +469,7 @@ def test_fenetre_ratee_ouvre_le_navigateur(tmp_path, monkeypatch):
         raise RuntimeError("WebView2 absent")
 
     assert _lancer_avec_fenetre(tmp_path, monkeypatch, fenetre) == 0
-    assert len(ouvertes) == 1 and ouvertes[0].startswith("http://localhost:")
+    assert len(ouvertes) == 1 and ouvertes[0].startswith(launcher.url_for(0)[:-1])
     assert "/entree?ticket=" in ouvertes[0]  # D-167 : le navigateur de repli peut entrer
 
 

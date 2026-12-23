@@ -13,6 +13,7 @@ la page de la release sur GitHub.
 ### Application
 
 - Dividendes proposés : ceux que Yahoo publie pour tes actions et ETF apparaissent dans Revenus, « Dividendes à valider », avec ta part déjà calculée (quantité détenue la veille du détachement, fractions comprises), depuis ton premier achat ; montant, date et impôt retenu se corrigent, un par un ou « Tout valider », et rien n'est enregistré sans ton accord ; ceux déjà saisis ou importés ne sont pas reproposés ; aucune requête de plus (schéma v26, D-171).
+- Mac : l'app s'ouvre à l'adresse 127.0.0.1 au lieu de localhost, sans attente ; les réglages d'affichage gardés par la page (thème, ordre des cartes, Fiscalité, Projection) sont à refaire une fois, tes données ne changent pas (D-182).
 - Profils : ajouter ou recréer la démo ne remplace jamais un vrai profil, même nommé « Démonstration » ; un nouveau profil ne reprend plus les sauvegardes d'un profil au nom proche ou supprimé ; le ménage de l'ancien dossier de données ne supprime que les bases prouvées identiques à celles recopiées (D-181).
 - Sécurité : changer son code ou son mot de passe, refaire la clé de secours, récupérer, chiffrer ou ne plus chiffrer un profil ferme ses autres sessions ouvertes ; l'app réserve son adresse locale en IPv4 et en IPv6 (pas du côté de Windows sous WSL) et ne se fie plus au fichier de port laissé par un arrêt brutal (D-180).
 - Corrections : l'alerte de variation du jour cite une seule fois un actif détenu sur plusieurs comptes ; sur mobile, le champ « Fichier CSV » ne dépasse plus de sa carte.

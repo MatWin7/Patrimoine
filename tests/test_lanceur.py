@@ -91,6 +91,8 @@ def sans_ipv6() -> bool:
 @pytest.fixture(params=["reel", "simule"])
 def seconde_adresse(request, monkeypatch):
     """La vraie adresse ::1 si l'ordinateur a IPv6 ; sinon, sous Linux, 127.0.0.2 joue son rôle."""
+    if sys.platform == "darwin":
+        pytest.skip("macOS : la page n'utilise pas « localhost » (D-182)")
     if request.param == "reel":
         if sans_ipv6():
             pytest.skip("pas d'IPv6 ici")
@@ -120,6 +122,17 @@ def test_port_reserve_sur_la_seconde_adresse(seconde_adresse):
     serveur.close()
     with socket.socket(famille, socket.SOCK_STREAM) as ensuite:
         ensuite.bind((adresse, port))  # rendu à la fermeture
+
+
+def test_adresse_de_la_page_sans_attente_ni_seconde_adresse(monkeypatch):
+    """La page passe par « localhost » avec ::1 réservé, ou par 127.0.0.1 sans rien réserver
+    (macOS, où un port réservé ferait attendre la connexion, D-182)."""
+    mac = sys.platform == "darwin"
+    assert launcher.url_for(8000) == f"http://{'127.0.0.1' if mac else 'localhost'}:8000"
+    monkeypatch.setattr(launcher, "PAGE_HOST", "127.0.0.1")
+    monkeypatch.setattr(launcher, "reserve_v6", lambda port: pytest.fail("rien à réserver"))
+    launcher.bind_socket(0).close()
+    assert launcher.url_for(8000) == "http://127.0.0.1:8000"
 
 
 def test_port_pris_sur_la_seconde_adresse_saute(seconde_adresse):
@@ -211,7 +224,7 @@ def test_second_lancement_rouvre_l_instance(tmp_path, monkeypatch):
     finally:
         premier.release()
         nous.shutdown()
-    assert ouvertes == [f"http://localhost:{nous.server_port}"]
+    assert ouvertes == [launcher.url_for(nous.server_port)]
 
 
 def test_instance_muette_signalee(tmp_path, monkeypatch):
