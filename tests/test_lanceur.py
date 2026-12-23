@@ -1,7 +1,9 @@
 """Lanceur multiplateforme (D-118) : verrou, port libre, instance déjà ouverte, navigateur."""
 
+import errno
 import json
 import socket
+import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -72,6 +74,92 @@ def test_aucun_port_libre():
             launcher.first_free_socket([occupe.getsockname()[1]])
     finally:
         occupe.close()
+
+
+# --- « localhost » désigne aussi ::1 (D-180) ----------------------------------------------------
+
+
+def sans_ipv6() -> bool:
+    try:
+        with socket.socket(socket.AF_INET6, socket.SOCK_STREAM) as essai:
+            essai.bind(("::1", 0))
+    except OSError:
+        return True
+    return False
+
+
+@pytest.fixture(params=["reel", "simule"])
+def seconde_adresse(request, monkeypatch):
+    """La vraie adresse ::1 si l'ordinateur a IPv6 ; sinon, sous Linux, 127.0.0.2 joue son rôle."""
+    if request.param == "reel":
+        if sans_ipv6():
+            pytest.skip("pas d'IPv6 ici")
+        return socket.AF_INET6, "::1"
+    if sys.platform != "linux":
+        pytest.skip("127.0.0.2 n'existe d'office que sous Linux")
+    monkeypatch.setattr(launcher.socket, "AF_INET6", socket.AF_INET)
+    monkeypatch.setattr(launcher, "HOST_V6", "127.0.0.2")
+    return socket.AF_INET, "127.0.0.2"
+
+
+def test_port_reserve_sur_la_seconde_adresse(seconde_adresse):
+    """Tant que l'app tourne, aucun programme ne peut écouter au même port sur ::1."""
+    famille, adresse = seconde_adresse
+    serveur = launcher.bind_socket(0)
+    port = serveur.getsockname()[1]
+    with socket.socket(famille, socket.SOCK_STREAM) as intrus:
+        intrus.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        with pytest.raises(OSError):
+            intrus.bind((adresse, port))
+            intrus.listen()
+    with socket.socket(famille, socket.SOCK_STREAM) as page:
+        page.settimeout(5)
+        # Refus immédiat, pas une attente : la page passe aussitôt à 127.0.0.1.
+        with pytest.raises(ConnectionRefusedError):
+            page.connect((adresse, port))
+    serveur.close()
+    with socket.socket(famille, socket.SOCK_STREAM) as ensuite:
+        ensuite.bind((adresse, port))  # rendu à la fermeture
+
+
+def test_port_pris_sur_la_seconde_adresse_saute(seconde_adresse):
+    """Un programme y écoute déjà : le lanceur prend un autre port, sans rien ouvrir chez lui."""
+    famille, adresse = seconde_adresse
+    with socket.socket(famille, socket.SOCK_STREAM) as intrus:
+        intrus.bind((adresse, 0))
+        intrus.listen()
+        pris = intrus.getsockname()[1]
+        serveur = launcher.first_free_socket([pris, 0])
+        assert serveur.getsockname()[1] != pris
+        serveur.close()
+
+
+def test_sans_ipv6_le_port_reste_utilisable(monkeypatch):
+    monkeypatch.setattr(launcher, "HOST_V6", "::1")
+    vraie = socket.socket
+
+    class SansIPv6(vraie):
+        def __init__(self, famille=-1, *args, **kwargs):
+            if famille == socket.AF_INET6:
+                raise OSError(errno.EAFNOSUPPORT, "famille d'adresses absente")
+            super().__init__(famille, *args, **kwargs)
+
+    monkeypatch.setattr(launcher.socket, "socket", SansIPv6)
+    assert launcher.reserve_v6(8000) is None
+
+
+def test_fichier_de_port_perime_retire_au_lancement(tmp_path):
+    """App arrêtée brutalement : le fichier resté ne sert qu'à retrouver le port, puis disparaît
+    avant qu'un second lancement ne le lise (D-180)."""
+    verrou = launcher.InstanceLock(tmp_path / "lancement.lock")
+    verrou.write_port(8004, "secret-d-avant")
+    assert verrou.acquire()
+    try:
+        assert verrou.take_last_port() == 8004
+        assert verrou.read() == (None, None)
+        assert launcher.wait_for_instance(verrou, seconds=0) is None
+    finally:
+        verrou.release()
 
 
 def serveur_local(reponse: dict):

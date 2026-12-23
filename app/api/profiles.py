@@ -145,7 +145,9 @@ def set_profile_code(profile_id: str, body: ProfileCodeIn, request: Request) -> 
     dans le terminal (`uv run python -m app.profiles sans-code <id>`), jamais depuis l'app."""
     _profile_or_403(request, profile_id, "changer son code")
     try:
-        profile = profiles.set_code(profile_id, body.new or None, body.current)
+        profile = profiles.set_code(
+            profile_id, body.new or None, body.current, keep=request.cookies.get(SESSION_COOKIE)
+        )
     except profiles.ProfileError as err:
         raise _profile_error(err) from err
     return profile.public()
@@ -168,7 +170,9 @@ def encrypt_profile(profile_id: str, body: ProfileEncryptIn, request: Request) -
     dans cette réponse : elle n'est gardée nulle part en clair."""
     _profile_or_403(request, profile_id, "se chiffrer")
     try:
-        recovery = profiles.encrypt(profile_id, body.password, body.current)
+        recovery = profiles.encrypt(
+            profile_id, body.password, body.current, keep=request.cookies.get(SESSION_COOKIE)
+        )
     except profiles.ProfileError as err:
         raise _profile_error(err) from err
     return {"profile": profiles.get(profile_id).public(), "recovery_key": recovery}
@@ -179,7 +183,9 @@ def decrypt_profile(profile_id: str, body: ProfilePasswordIn, request: Request) 
     """« Ne plus chiffrer » (D-166) : la base repasse en clair, le mot de passe reste son code."""
     _profile_or_403(request, profile_id, "retirer son chiffrement")
     try:
-        profile = profiles.decrypt(profile_id, body.password)
+        profile = profiles.decrypt(
+            profile_id, body.password, keep=request.cookies.get(SESSION_COOKIE)
+        )
     except profiles.ProfileError as err:
         raise _profile_error(err) from err
     return profile.public()
@@ -190,7 +196,9 @@ def renew_recovery_key(profile_id: str, body: ProfilePasswordIn, request: Reques
     """Nouvelle clé de secours d'un profil chiffré ; l'ancienne ne sert plus (D-166)."""
     _profile_or_403(request, profile_id, "changer sa clé de secours")
     try:
-        recovery = profiles.new_recovery_key(profile_id, body.password)
+        recovery = profiles.new_recovery_key(
+            profile_id, body.password, keep=request.cookies.get(SESSION_COOKIE)
+        )
     except profiles.ProfileError as err:
         raise _profile_error(err) from err
     return {"recovery_key": recovery}

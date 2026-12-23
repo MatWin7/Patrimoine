@@ -176,6 +176,56 @@ def test_seul_le_profil_ouvert_se_chiffre(client):
     assert res.status_code == 403
 
 
+def test_chaque_changement_de_protection_ferme_les_autres_sessions(client):
+    """D-180 : chiffrer, changer le mot de passe, refaire la clé de secours, récupérer le profil
+    ou ne plus le chiffrer ferme les sessions ouvertes ailleurs, jamais celle qui le demande."""
+    nouveau = "un autre mot de passe fictif"
+
+    def ferme(action, ouvrir="") -> dict:
+        ailleurs = profiles.open_session("marie", ouvrir)
+        assert profiles.session_profile(ailleurs)
+        res = action()
+        assert res.status_code == 200, res.text
+        assert profiles.session_profile(ailleurs) is None
+        assert comptes(client) == [PEA["name"]]
+        return res.json()
+
+    url = "/api/profiles/marie"
+    ferme(lambda: client.post(f"{url}/encrypt", json={"password": MOT_DE_PASSE}))
+    ferme(
+        lambda: client.put(f"{url}/code", json={"current": MOT_DE_PASSE, "new": nouveau}),
+        MOT_DE_PASSE,
+    )
+    secours = ferme(
+        lambda: client.post(f"{url}/recovery-key", json={"password": nouveau}), nouveau
+    )["recovery_key"]
+    ferme(
+        lambda: client.post(
+            f"{url}/open", json={"recovery_key": secours, "new_code": MOT_DE_PASSE}
+        ),
+        nouveau,
+    )
+    ferme(lambda: client.post(f"{url}/decrypt", json={"password": MOT_DE_PASSE}), MOT_DE_PASSE)
+
+
+def test_cle_de_secours_refaite_pendant_une_ouverture(client, monkeypatch):
+    """Session créée juste avant le changement, clé rangée juste après : l'ancienne clé ne
+    remplace pas la nouvelle, la page déjà ouverte lit toujours sa base (D-180)."""
+    chiffrer(client)
+    ranger_cle = profiles._unlock
+
+    def tardif(profile, key):
+        monkeypatch.setattr(profiles, "_unlock", ranger_cle)
+        res = client.post("/api/profiles/marie/recovery-key", json={"password": MOT_DE_PASSE})
+        assert res.status_code == 200
+        ranger_cle(profile, key)
+
+    monkeypatch.setattr(profiles, "_unlock", tardif)
+    with pytest.raises(profiles.ProfileError, match="entre-temps"):
+        profiles.open_session("marie", MOT_DE_PASSE)
+    assert comptes(client) == [PEA["name"]]
+
+
 def test_code_actuel_demande_avant_de_chiffrer(client):
     client.put("/api/profiles/marie/code", json={"new": "1234"})
     res = client.post("/api/profiles/marie/encrypt", json={"password": MOT_DE_PASSE})

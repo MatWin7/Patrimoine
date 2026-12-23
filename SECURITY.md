@@ -26,14 +26,20 @@ garanti.
 - Serveur lié à `127.0.0.1`, qui ne répond qu'aux noms `localhost` et `127.0.0.1` ; l'API refuse
   les requêtes venues d'un autre site ; politique de sécurité du contenu (CSP) stricte ; seule
   la page ouverte par l'app (jeton tiré à chaque lancement) lit les données, pas une autre
-  session ni un autre programme de l'ordinateur.
+  session de l'ordinateur (limites ci-dessous).
 
 Tout écart à ces règles est une faille, à signaler comme ci-dessus.
 
 ## Limites connues
 
-- La base n'est pas chiffrée : quiconque lit vos fichiers lit vos données. Le code d'un profil
-  n'est qu'un anti-curiosité dans l'app. Chiffrement prévu.
+- Un profil n'est chiffré que si vous choisissez « Chiffrer ce profil ». Sans chiffrement,
+  quiconque lit vos fichiers lit vos données : le code d'un profil n'est qu'un anti-curiosité dans
+  l'app.
+- Un administrateur de l'ordinateur, ou un programme lancé dans votre propre session, peut lire ce
+  que vous lisez : aucune app ne protège contre cela.
+- Quand l'app s'ouvre dans le navigateur (Linux, WSL, `--navigateur`, ou fenêtre impossible), les cookies de `localhost`
+  sont communs à tous les ports : n'ouvrez pas dans ce navigateur l'adresse locale d'un programme
+  en qui vous n'avez pas confiance. La fenêtre de l'app n'est pas concernée.
 - Sous Windows, le moteur de la fenêtre (WebView2, de Microsoft) a sa propre télémétrie, réglée par
   les « Diagnostics » de Windows ; elle ne contient aucune donnée de l'app. SmartScreen y est coupé.
 - `Patrimoine.exe` n'est pas encore signé : vérifiez l'empreinte SHA-256 publiée avec chaque
