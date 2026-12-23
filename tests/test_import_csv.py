@@ -242,24 +242,19 @@ def test_correspondance_non_retenue_si_refusee(client, pea):
 
 
 def test_correspondance_abimee_ignoree(client, pea):
-    from app import import_maps, settings
+    from app import db, import_maps, preferences
 
     header = ["Cours", "Sens", "Titre", "Nb", "Jour"]
-    settings.write_section(
-        import_maps.SECTION,
-        {
-            import_maps.signature(header): {
-                "name": 3,
-                "mapping": {"date": 99, "inconnu": 1, "type": True},
-            }
-        },
-    )
-    got = import_maps.find(header)
-    assert got is not None and all(v is None for v in got[1].values())
-    # Plus de 50 correspondances : la plus ancienne part, contenu limité aux noms de colonnes.
-    for i in range(55):
-        import_maps.remember([f"A{i}", "B"], {"date": 0}, "x" * 200)
-    kept = settings.read_file()[import_maps.SECTION]
-    assert len(kept) == import_maps.MAX_KEPT
-    assert import_maps.find(["A0", "B"]) is None and import_maps.find(["A54", "B"]) is not None
+    abimee = {"name": 3, "mapping": {"date": 99, "inconnu": 1, "type": True}}
+    with db.connection() as conn:
+        preferences.put(conn, import_maps.SECTION, {import_maps.signature(header): abimee})
+        got = import_maps.find(conn, header)
+        assert got is not None and all(v is None for v in got[1].values())
+        # Plus de 50 correspondances : la plus ancienne part, contenu limité aux noms de colonnes.
+        for i in range(55):
+            import_maps.remember(conn, [f"A{i}", "B"], {"date": 0}, "x" * 200)
+        kept = preferences.get(conn, import_maps.SECTION)
+        assert len(kept) == import_maps.MAX_KEPT
+        assert import_maps.find(conn, ["A0", "B"]) is None
+        assert import_maps.find(conn, ["A54", "B"]) is not None
     assert len(kept[import_maps.signature(["A54", "B"])]["name"]) == import_maps.MAX_NAME

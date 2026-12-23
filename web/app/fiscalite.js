@@ -137,8 +137,8 @@ async function refreshTax() {
 }
 
 // Plus-values réalisées (ventes de l'année) ou latentes (si tout était vendu aujourd'hui) des
-// cartes PEA et Comptes-titres (D-076) ; choix gardé dans le navigateur, sans rappeler l'API.
-const TAX_MODE_KEY = PREF + "fiscalite.plus-values";
+// cartes PEA et Comptes-titres (D-076) ; choix gardé, sans rappeler l'API.
+const TAX_MODE_KEY = "fiscalite.plus-values";
 const taxModes = loadPref(TAX_MODE_KEY, { pea: "latentes", cto: "latentes" });
 let lastTax = null;
 

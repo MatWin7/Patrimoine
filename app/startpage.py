@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from app import profiles, settings
+from app import private, profiles, settings
 
 SECTION = "accueil"
 IMAGE = "image"
@@ -125,6 +125,7 @@ def set_image(data: bytes) -> dict:
         path = image_file()
         path.parent.mkdir(parents=True, exist_ok=True)
         temp = path.with_name(path.name + ".tmp")
+        private.create(temp)
         temp.write_bytes(data)
         temp.replace(path)
         return update({"fond": IMAGE})

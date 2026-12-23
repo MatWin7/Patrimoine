@@ -418,6 +418,8 @@ def run(display: str = WINDOW) -> int:
             print(f"Dossier des données ({profiles.DATA_ORIGIN}) : {profiles.DATA_DIR}")
             for message in datadir.adopt_legacy(profiles.DATA_DIR):  # copie de l'ancien data/
                 print(message)
+            for message in datadir.protect(profiles.DATA_DIR):  # droits des fichiers (D-183)
+                print(message)
         paths = profiles.databases()  # une base par profil (D-098), sinon la base unique
         try:  # schéma en retard : copie vérifiée puis mise à jour (D-120)
             for message in migrate.upgrade(paths):

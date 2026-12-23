@@ -1,25 +1,17 @@
 // --- Performance par période ------------------------------------------------------
-// Découpage et dates choisis gardés dans le navigateur (préférence locale, sans montant).
+// Découpage et dates choisis gardés d'une ouverture à l'autre.
 
-const PERF_KEY = PREF + "performance";
+const PERF_KEY = "performance";
 const perf = {
   period: "month", preset: "all", start: null, end: null, chart: "pct",
   sort: { key: "period", dir: "desc" }, // tableau : la période la plus récente en haut
   hidden: [], // ancien filtre par actif (D-046), repris une fois dans le filtre de lignes
 };
-try {
-  Object.assign(perf, JSON.parse(localStorage.getItem(PERF_KEY)) ?? {});
-} catch {
-  // stockage indisponible ou illisible : réglages par défaut
-}
+Object.assign(perf, loadPref(PERF_KEY, {}));
 let lastPerformance = null;
 
 function savePerf() {
-  try {
-    localStorage.setItem(PERF_KEY, JSON.stringify(perf));
-  } catch {
-    // navigation privée : le réglage ne sera simplement pas retenu
-  }
+  savePref(PERF_KEY, perf);
 }
 
 // Date locale -> "AAAA-MM-JJ" (toISOString passerait en UTC et pourrait reculer d'un jour).

@@ -203,20 +203,58 @@ def test_reglages_de_la_fenetre(faux_webview, tmp_path, monkeypatch):
 def test_smartscreen_coupe_par_l_api_de_webview2(monkeypatch):
     """Sous Windows, IsReputationCheckingRequired passe à False sur le fil de l'interface."""
     reglages = types.SimpleNamespace(IsReputationCheckingRequired=True)
+    assert window.protect_engine(_faux_moteur(monkeypatch, reglages))
+    assert reglages.IsReputationCheckingRequired is False
+
+
+def _faux_moteur(monkeypatch, reglages, effaces=None):
+    """Fenêtre Windows factice : réglages de WebView2 et effacement des données retenues."""
+    effaces = [] if effaces is None else effaces
+    profil = types.SimpleNamespace(ClearBrowsingDataAsync=effaces.append)
+    moteur = types.SimpleNamespace(Settings=reglages, Profile=profil)
     formulaire = types.SimpleNamespace(
-        webview=types.SimpleNamespace(CoreWebView2=types.SimpleNamespace(Settings=reglages)),
-        Invoke=lambda action: action(),
+        webview=types.SimpleNamespace(CoreWebView2=moteur), Invoke=lambda action: action()
     )
     system = types.ModuleType("System")
     system.Action = lambda fonction: fonction
     monkeypatch.setitem(sys.modules, "System", system)
-    assert window.disable_reputation_checks(types.SimpleNamespace(native=formulaire))
+    genres = types.SimpleNamespace(GeneralAutofill="textes", PasswordAutosave="mots de passe")
+    core = types.ModuleType("Microsoft.Web.WebView2.Core")
+    core.CoreWebView2BrowsingDataKinds = genres
+    for nom in ("Microsoft", "Microsoft.Web", "Microsoft.Web.WebView2"):
+        monkeypatch.setitem(sys.modules, nom, types.ModuleType(nom))
+    monkeypatch.setitem(sys.modules, "Microsoft.Web.WebView2.Core", core)
+    return types.SimpleNamespace(native=formulaire)
+
+
+def test_textes_tapes_jamais_retenus_par_webview2(monkeypatch):
+    """D-183 : ni saisie automatique ni mots de passe, et ceux déjà retenus sont effacés."""
+    reglages, effaces = types.SimpleNamespace(), []
+    assert window.protect_engine(_faux_moteur(monkeypatch, reglages, effaces))
+    assert reglages.IsGeneralAutofillEnabled is False
+    assert reglages.IsPasswordAutosaveEnabled is False
+    assert effaces == ["textes", "mots de passe"]
+
+
+def test_reglage_webview2_absent_n_empeche_pas_les_autres(monkeypatch):
+    class Ancien:
+        """Runtime ancien, sans saisie automatique réglable."""
+
+        IsReputationCheckingRequired = True
+
+        def __setattr__(self, nom, valeur):
+            if nom != "IsReputationCheckingRequired":
+                raise AttributeError(nom)
+            object.__setattr__(self, nom, valeur)
+
+    reglages = Ancien()
+    assert window.protect_engine(_faux_moteur(monkeypatch, reglages))
     assert reglages.IsReputationCheckingRequired is False
 
 
 def test_smartscreen_api_absente_sans_erreur(monkeypatch):
     monkeypatch.setitem(sys.modules, "System", None)  # pythonnet absent
-    assert window.disable_reputation_checks(types.SimpleNamespace(native=None)) is False
+    assert window.protect_engine(types.SimpleNamespace(native=None)) is False
 
 
 def test_arguments_webview2_existants_gardes(faux_webview, tmp_path, monkeypatch):

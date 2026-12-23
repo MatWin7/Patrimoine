@@ -26,7 +26,7 @@ async function refreshTargets() {
   fillSortable("target-table", rows, (r) => {
     const input = document.createElement("input");
     const label = level === "categorie" ? r.category : r.asset;
-    Object.assign(input, { inputMode: "decimal", placeholder: "–", value: r.target?.replace(".", ",") ?? "" });
+    Object.assign(input, { autocomplete: "off", inputMode: "decimal", placeholder: "–", value: r.target?.replace(".", ",") ?? "" });
     input.dataset.key = level === "categorie" ? r.category : r.asset_id;
     input.setAttribute("aria-label", `Cible de ${label}`);
     input.addEventListener("input", showTargetTotal);

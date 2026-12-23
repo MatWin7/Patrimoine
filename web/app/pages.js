@@ -47,11 +47,11 @@ function resizeCharts() {
 }
 
 // --- Disposition des cartes (D-070) ------------------------------------------------------
-// Chaque page range ses cartes (data-card) dans l'ordre choisi, gardé dans ce navigateur comme
+// Chaque page range ses cartes (data-card) dans l'ordre choisi, gardé avec le profil comme
 // les autres réglages d'affichage. Les éléments fixes (Total, filtre, bandeaux) restent en haut.
 // Mode « Réorganiser » : cartes repliées sur leur titre, déplaçables à la souris, au doigt ou
 // au clavier ; hors de ce mode, rien ne bouge par accident.
-const LAYOUT_KEY = PREF + "disposition";
+const LAYOUT_KEY = "disposition";
 const layout = loadPref(LAYOUT_KEY, {});
 const defaultLayout = {};
 const pageCards = (page) => [...page.children].filter((el) => el.matches(".card[data-card]"));
@@ -135,10 +135,10 @@ for (const page of document.querySelectorAll(".page[data-page]")) {
 }
 
 // --- Ordre et masquage des onglets (D-072, D-073) --------------------------------------------
-// Réglés dans le mode « Réorganiser », gardés dans ce navigateur comme la disposition des
+// Réglés dans le mode « Réorganiser », gardés avec le profil comme la disposition des
 // cartes ; « Gérer » reste en dernier et toujours affiché. Pendant le réglage, les onglets
 // masqués réapparaissent grisés, avec une case pour les afficher de nouveau.
-const TABS_KEY = PREF + "onglets";
+const TABS_KEY = "onglets";
 const tabsOrder = loadPref(TABS_KEY, { order: null, hidden: [] });
 if (!Array.isArray(tabsOrder.hidden)) tabsOrder.hidden = [];
 const movableTabs = () => [...$("tabs").querySelectorAll("[data-tab]")].filter((a) => a.dataset.tab !== "gerer");

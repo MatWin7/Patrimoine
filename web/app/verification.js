@@ -28,6 +28,7 @@ function renderReconcileLines(lines) {
       bank.classList.add("muted");
     } else {
       const input = document.createElement("input");
+      input.autocomplete = "off";
       input.name = `q-${l.asset_id}`;
       input.inputMode = "decimal";
       input.className = "qty-input";

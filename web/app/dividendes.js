@@ -31,7 +31,7 @@ function dividendRow(p) {
   const tr = document.createElement("tr");
   const input = (field, value, label, attrs = {}) => {
     const el = document.createElement("input");
-    Object.assign(el, { value, disabled: p.split_pending, ...attrs });
+    Object.assign(el, { autocomplete: "off", value, disabled: p.split_pending, ...attrs });
     el.dataset.key = `${dividendKey(p)}-${field}`;
     el.setAttribute("aria-label", `${label}, ${p.asset}`);
     const td = document.createElement("td");

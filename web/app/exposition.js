@@ -8,7 +8,7 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 const GEO_ZONES = new Set(["EZ", "ZZ"]); // zone euro, monde : pas de tracé sur la carte
 let worldMap = null; // promesse du fond de carte, chargé une fois
 let geoRef = null; // pays, modèles d'indices, répartition de chaque actif
-const GEO_KEY = PREF + "exposition";
+const GEO_KEY = "exposition";
 const geoPref = loadPref(GEO_KEY, { level: "pays" }); // pays ou continent
 
 function loadWorldMap() {
@@ -147,6 +147,7 @@ function geoRow(country = "", weight = "") {
   countryOptions(select, country);
   if (!country) select.prepend(new Option("Choisir un pays", "", true, true));
   const input = document.createElement("input");
+  input.autocomplete = "off";
   input.inputMode = "decimal";
   input.placeholder = "%";
   input.setAttribute("aria-label", "Part en %");

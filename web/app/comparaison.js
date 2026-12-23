@@ -165,7 +165,7 @@ $("dlg-list").addEventListener("close", () => loadPage()); // la page suit la li
 // --- Calendrier des rendements (mois × années) ---------------------------------------
 
 const MONTHS = ["Janv.", "Févr.", "Mars", "Avr.", "Mai", "Juin", "Juil.", "Août", "Sept.", "Oct.", "Nov.", "Déc."];
-const CAL_KEY = PREF + "calendrier";
+const CAL_KEY = "calendrier";
 const cal = loadPref(CAL_KEY, { choice: "portfolio" });
 
 // Fond de la case : vert ou rouge, d'autant plus soutenu que la performance est forte.

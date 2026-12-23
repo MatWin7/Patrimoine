@@ -179,7 +179,9 @@ def _read_import(
         account = next((a for a in all_accounts if a.id == body.account_id), None)
         if account is None:
             raise HTTPException(status_code=422, detail="Choisis le compte où importer ce fichier.")
-        saved = import_maps.find(header) if body.mapping is None and body.header else None
+        saved = None
+        if body.mapping is None and body.header:
+            saved = import_maps.find(conn, header)
         if saved is not None:
             saved_name, saved_mapping = saved
             mapping.update(saved_mapping)
@@ -552,7 +554,8 @@ def import_operations(body: ImportIn, client: HttpClient) -> dict:
         ) from err
     if imp.profile is None and body.header and body.remember_mapping:
         # Colonnes retenues pour ce type de fichier (D-162) : seulement après un import réussi.
-        import_maps.remember(imp.header, imp.mapping, imp.accounts[None].name)
+        with db.connection() as conn:
+            import_maps.remember(conn, imp.header, imp.mapping, imp.accounts[None].name)
     return {
         "imported": len(ready),
         "plans": created,
@@ -564,13 +567,15 @@ def import_operations(body: ImportIn, client: HttpClient) -> dict:
 @router.get("/api/import/mappings")
 def import_mappings() -> list[dict]:
     """Correspondances de colonnes retenues (D-162), pour la liste de Réglages."""
-    return import_maps.listing()
+    with db.connection() as conn:
+        return import_maps.listing(conn)
 
 
 @router.post("/api/import/mapping/forget")
 def import_forget_mapping(body: ForgetMappingIn) -> dict:
     """Oublie la correspondance retenue pour ces titres de colonnes (D-162)."""
-    return {"forgotten": import_maps.forget(body.columns)}
+    with db.connection() as conn:
+        return {"forgotten": import_maps.forget(conn, body.columns)}
 
 
 def _import_plans(conn, imp: _Import, chosen: set[str]) -> int:

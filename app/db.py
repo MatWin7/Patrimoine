@@ -10,6 +10,7 @@ from contextvars import ContextVar
 from decimal import Decimal
 from pathlib import Path
 
+from app import private
 from app.config import APP_DIR
 
 # SQLCipher (D-166) : SQLite qui chiffre chaque page du fichier. Chargé à part : si sa
@@ -26,7 +27,7 @@ else:
 
 ROOT = Path(__file__).resolve().parent.parent
 SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
-SCHEMA_VERSION = 26  # doit correspondre au PRAGMA user_version de schema.sql
+SCHEMA_VERSION = 27  # doit correspondre au PRAGMA user_version de schema.sql
 MIGRATIONS_DIR = Path(__file__).resolve().parent / "migrations"
 
 # Base du profil de la requête en cours (D-098), posée par le middleware de app.main. Une
@@ -149,6 +150,11 @@ def connect(path: Path | None = None, *, readonly: bool = False, key: str | None
     `readonly` : rien ne peut être créé ni modifié (mode=ro)."""
     path = path or db_path()
     key = key or key_for(path)
+    if not readonly:  # base neuve : réservée au compte avant d'y écrire (D-183)
+        try:
+            private.create(Path(path))
+        except OSError:
+            pass  # dossier absent ou en lecture seule : SQLite le dira avec sa propre erreur
     if key is not None:
         conn = _cipher_connect(path, key, readonly)
         conn.row_factory = sqlcipher3.Row
@@ -189,6 +195,7 @@ def convert(source: Path, target: Path, *, source_key: str | None, target_key: s
     for key in (source_key, target_key):
         if key is not None and not KEY_PATTERN.fullmatch(key):
             raise ValueError("Clé de base invalide.")
+    private.create(Path(target))
     if source_key is not None:
         src = _cipher_connect(source, source_key, readonly=False)
     else:

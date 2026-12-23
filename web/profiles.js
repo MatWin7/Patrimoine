@@ -849,6 +849,7 @@
         lockProfile(`Profil verrouillé après ${minutes} min sans activité.`));
     }
     showManageCard(state);
+    await window.patrimoinePrefs.load(state); // avant la page, qui les lit dès son chargement
     loadApp();
   })();
 })();

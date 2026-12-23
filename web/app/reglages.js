@@ -1,8 +1,8 @@
 // --- Avis de mise à jour (D-129) -----------------------------------------------------------
 // Le serveur demande à GitHub le numéro de la dernière version, une fois par jour au plus et
 // seulement si l'utilisateur l'a accepté ; la page ne contacte jamais GitHub elle-même. « Plus
-// tard » masque cette version-là dans ce navigateur, la suivante s'affichera.
-const UPDATE_KEY = PREF + "mise-a-jour";
+// tard » masque cette version-là pour ce profil, la suivante s'affichera.
+const UPDATE_KEY = "mise-a-jour";
 const updatePref = loadPref(UPDATE_KEY, { later: null });
 
 function frenchDate(iso) {
@@ -157,5 +157,5 @@ $("settings-key-remove").addEventListener("click", () => {
   saveSettings({ coingecko_api_key: "" }, "Clé retirée.");
 });
 // Avant le premier affichage : la page Fiscalité les lit dès l'ouverture sur #fiscalite.
-const TAX_KEY = PREF + "fiscalite";
+const TAX_KEY = "fiscalite";
 const taxPref = { tmi: "30", ceiling: "", ...loadPref(TAX_KEY, {}) };

@@ -303,8 +303,8 @@ function biggestGains(lines) {
 }
 
 // --- Répartition : regrouper par classe, ligne, compte ou devise (D-051) ---------------
-// Niveau des cibles (D-061) : par ligne ou par catégorie, gardé dans le navigateur.
-const TARGET_KEY = PREF + "cible";
+// Niveau des cibles (D-061) : par ligne ou par catégorie, gardé avec le profil.
+const TARGET_KEY = "cible";
 const targetPref = loadPref(TARGET_KEY, { level: "ligne" });
 // Une ligne visible, le mode d'emploi dans l'infobulle (D-091).
 const TARGET_HELP = {
@@ -312,7 +312,7 @@ const TARGET_HELP = {
   categorie: ["Donne une part visée (en %) à tes catégories.", "Catégories choisies dans « Gérer » > Actifs ; à défaut, la classe de l'actif. Le montant à acheter dans une catégorie va sur sa plus grosse ligne : un seul ordre, moins de frais. Pour viser une nouvelle catégorie, donne-la d'abord à un actif."],
 };
 
-const GROUP_KEY = PREF + "repartition";
+const GROUP_KEY = "repartition";
 const groupPref = loadPref(GROUP_KEY, { by: "ligne" });
 const GROUP_NAMES = { ligne: ["ligne", "lignes"], classe: ["classe", "classes"], categorie: ["catégorie", "catégories"], compte: ["compte", "comptes"], devise: ["devise", "devises"] };
 
@@ -460,8 +460,8 @@ $("zoom").addEventListener("click", (e) => {
   if (e.target === $("zoom")) $("zoom").close();
 });
 
-// Taux d'inflation après le dernier mois publié par Eurostat (D-067), gardé dans le navigateur.
-const INFLATION_KEY = PREF + "inflation";
+// Taux d'inflation après le dernier mois publié par Eurostat (D-067), gardé avec le profil.
+const INFLATION_KEY = "inflation";
 const inflationPref = loadPref(INFLATION_KEY, { rate: "2" });
 $("inflation-rate").value = inflationPref.rate;
 $("inflation-rate").addEventListener("change", (e) => {

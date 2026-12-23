@@ -302,7 +302,7 @@ function matchesFilter(...fields) {
 }
 
 // En-tête triable construit à la volée : tous les blocs de comptes partagent le même tri
-// (« positions-table » ou « operations-table »), gardé dans le navigateur comme les autres.
+// (« positions-table » ou « operations-table »), gardé avec le profil comme les autres.
 function sortableHead(sortId, columns, numeric) {
   const thead = document.createElement("thead");
   const tr = document.createElement("tr");
@@ -455,8 +455,8 @@ function accountPanel(title, sortId, columns, numeric, rows, toRow, extra, empty
   return panel;
 }
 
-// Tableau ouvert dans chaque compte (positions ou opérations), gardé dans le navigateur.
-const ACCOUNT_VIEW_KEY = PREF + "vue-compte";
+// Tableau ouvert dans chaque compte (positions ou opérations), gardé avec le profil.
+const ACCOUNT_VIEW_KEY = "vue-compte";
 const accountViews = loadPref(ACCOUNT_VIEW_KEY, {});
 
 // Positions et opérations, un bloc par compte (D-073) dans l'ordre choisi dans Gérer.
@@ -575,7 +575,7 @@ $("positions-account").addEventListener("change", (e) => {
 
 // Patrimoine affiché par Vue d'ensemble (D-143) : financier (par défaut), brut ou net. Le
 // financier est demandé au serveur (`scope=financier`) ; brut et net ont les mêmes lignes.
-const SCOPE_KEY = PREF + "patrimoine";
+const SCOPE_KEY = "patrimoine";
 const SCOPE_LABELS = { financier: "Patrimoine financier", brut: "Patrimoine brut", net: "Patrimoine net" };
 const totalScope = loadPref(SCOPE_KEY, { scope: "financier" });
 if (!SCOPE_LABELS[totalScope.scope]) totalScope.scope = "financier";

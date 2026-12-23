@@ -238,12 +238,40 @@ function securityCopyRow(item) {
   return tr;
 }
 
+// Copies que l'app n'a pas pu regarder. Un ancien dossier de copie (disque perdu, effacé) peut
+// être oublié ; le dossier actuel se change dans la carte Réglages.
+function renderSecurityReminders(reminders) {
+  $("security-reminders").replaceChildren(...reminders.map((r) => {
+    const line = Object.assign(document.createElement("p"), { className: "filter-banner fill-result warn small", textContent: r.text });
+    if (r.forget) {
+      const button = Object.assign(document.createElement("button"), { type: "button", className: "link-plain", textContent: "Ne plus vérifier" });
+      button.addEventListener("click", async () => {
+        const sure = await askConfirm("Ne plus vérifier ce dossier ?", {
+          detail: "L'app oublie seulement son emplacement : les copies qu'il contient ne sont pas effacées.",
+          ok: "Ne plus vérifier", danger: false,
+        });
+        if (!sure) return;
+        try {
+          const res = await api(`/api/profiles/${encodeURIComponent(securityProfile.id)}/copies/forget`, {
+            method: "POST", body: JSON.stringify({ id: r.id }),
+          });
+          renderSecurityReminders(res.reminders);
+        } catch (err) {
+          securityTools().showError($("security-copies-error"), err.message);
+        }
+      });
+      line.append(" ", button);
+    }
+    return line;
+  }));
+}
+
 function renderSecurityCopies(data) {
   securityItems = data.items.map((i) => ({ ...i, kind_label: SECURITY_KINDS[i.kind] ?? i.kind, place_label: SECURITY_PLACES[i.place] ?? i.place }));
   for (const id of [...securitySelected]) if (!securityItems.some((i) => i.id === id)) securitySelected.delete(id);
-  $("security-reminders").replaceChildren(...(data.reminders ?? []).map((r) =>
-    Object.assign(document.createElement("p"), { className: "fill-result warn small", textContent: r.text })));
-  $("security-copies-empty").hidden = securityItems.length > 0;
+  renderSecurityReminders(data.reminders ?? []);
+  // Un dossier non vérifié : ne pas dire qu'il n'y a rien à ranger.
+  $("security-copies-empty").hidden = securityItems.length > 0 || (data.reminders ?? []).some((r) => r.id.startsWith("dossier-"));
   $("security-copies-list").hidden = !securityItems.length;
   fillSortable("security-copies-table", securityItems, securityCopyRow, "Aucune ancienne copie.");
   syncSecurityCopies();

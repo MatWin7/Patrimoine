@@ -12,6 +12,7 @@ from app import menage, profiles
 from app.api.deps import SESSION_COOKIE, body_up_to
 from app.schemas import (
     CopiesIn,
+    CopyFolderIn,
     ProfileCodeIn,
     ProfileDeleteIn,
     ProfileEncryptIn,
@@ -218,8 +219,21 @@ def list_copies(profile_id: str, request: Request) -> dict:
     current = _current(request)
     return {
         "items": [item.public() for item in menage.inventory(current)],
-        "reminders": menage.reminders(),
+        "reminders": menage.reminders(current=current),
     }
+
+
+@router.post("/api/profiles/{profile_id}/copies/forget")
+def forget_copy_folder(profile_id: str, body: CopyFolderIn, request: Request) -> dict:
+    """Ne plus vérifier un ancien dossier de copie injoignable (D-183). Rien n'y est touché."""
+    _profile_or_403(request, profile_id, "oublier un ancien dossier de copie")
+    if not _current(request).encrypted:  # le rappel n'est montré qu'à un profil chiffré
+        raise HTTPException(403, "Seul un profil chiffré peut oublier un ancien dossier de copie.")
+    try:
+        menage.forget_folder(body.id)
+    except menage.MenageError as err:
+        raise HTTPException(400, str(err)) from err
+    return {"reminders": menage.reminders(current=_current(request))}
 
 
 @router.post("/api/profiles/{profile_id}/copies")
@@ -235,6 +249,7 @@ def tidy_copies(profile_id: str, body: CopiesIn, request: Request) -> dict:
     except profiles.ProfileError as err:
         raise _profile_error(err) from err
     result["items"] = [item.public() for item in menage.inventory(current)]
+    result["reminders"] = menage.reminders(current=current)
     return result
 
 

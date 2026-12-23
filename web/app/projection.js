@@ -1,6 +1,6 @@
 // --- Comparaison à un indice ou à un livret --------------------------------------------
 
-const BENCH_KEY = PREF + "benchmark";
+const BENCH_KEY = "benchmark";
 const bench = loadPref(BENCH_KEY, { choice: null, custom: "", rate: "", start: null, end: null });
 
 function syncBenchControls() {
@@ -146,7 +146,7 @@ $("bench-save").addEventListener("click", async () => {
 
 // --- Projection vers un objectif ----------------------------------------------------
 
-const PROJ_KEY = PREF + "projection";
+const PROJ_KEY = "projection";
 const projForm = $("form-projection");
 const SCENARIOS = [
   { name: "Prudent", color: "--series-2" },

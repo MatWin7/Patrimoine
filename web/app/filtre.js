@@ -3,7 +3,7 @@
 // bandeau qui le rappelle. Positions, Gérer, Revenus, Allocation cible et Fiscalité restent
 // complets : le patrimoine réel n'est jamais amputé sans le dire.
 // Exclure plutôt que choisir : une ligne achetée plus tard est comptée d'office.
-const FILTER_KEY = PREF + "filtre";
+const FILTER_KEY = "filtre";
 const lineFilter = { lines: [], accounts: [], ...loadPref(FILTER_KEY, {}) };
 const lineKey = (accountId, assetId) => `${accountId}-${assetId}`;
 
@@ -193,12 +193,12 @@ watchDates($("perf-start"), $("perf-end"), () => lastPerformance, (dates) => cha
 syncPerfControls(null);
 
 // --- Alerte de variation du jour ------------------------------------------------------
-// Tout se passe dans le navigateur : seuil gardé en local, notification affichée par le
+// Tout se passe dans le navigateur : seuil gardé avec le profil, notification affichée par le
 // système (aucun service tiers). Le centre de notifications de Windows ou de macOS garde son
 // texte : il ne contient ni nom de ligne ni chiffre (D-167), le détail reste dans le bandeau.
 
-const ALERT_KEY = PREF + "alerte";
-const ALERT_SEEN_KEY = PREF + "alerte.vue";
+const ALERT_KEY = "alerte";
+const ALERT_SEEN_KEY = "alerte.vue";
 const alertPref = loadPref(ALERT_KEY, { threshold: "2", notify: false });
 
 function alertThreshold() {
@@ -225,7 +225,7 @@ function alertItems(portfolio, threshold) {
 
 // Alerte fermée avec ✕ : lignes concernées retenues pour la journée. Elle revient le
 // lendemain, ou plus tôt si une autre ligne franchit le seuil.
-const ALERT_CLOSED_KEY = PREF + "alerte.fermee";
+const ALERT_CLOSED_KEY = "alerte.fermee";
 let alertKeys = [];
 
 function checkAlerts(portfolio) {
