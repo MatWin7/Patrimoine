@@ -58,6 +58,24 @@ def test_vue_d_ensemble_affiche_le_patrimoine(page):
     assert page.problemes == []
 
 
+def test_alerte_du_jour_cite_chaque_actif_une_fois(page):
+    """Le Bitcoin fictif, détenu sur deux comptes, n'est cité qu'une fois."""
+    page.goto(f"{page.adresse}/#apercu")
+    alerte = page.locator("#alert [data-text]")
+    expect(alerte).to_contain_text("Bitcoin fictif")
+    assert alerte.inner_text().count("Bitcoin fictif") == 1
+
+
+def test_champs_fichier_dans_leur_cadre_sur_mobile(page):
+    """À 390 px, un champ de fichier ne dépasse ni son formulaire ni l'écran."""
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.goto(f"{page.adresse}/#gerer")
+    expect(page.locator("#form-import-start input[type=file]")).to_be_visible()
+    champ = page.locator("#form-import-start input[type=file]").bounding_box()
+    cadre = page.locator("#form-import-start").bounding_box()
+    assert champ["x"] + champ["width"] <= cadre["x"] + cadre["width"] + 0.5
+
+
 def test_saisie_d_une_operation(page):
     avant = operations(page)
     page.goto(f"{page.adresse}/#gerer")
