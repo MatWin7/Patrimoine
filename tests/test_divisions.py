@@ -184,7 +184,7 @@ def test_historique_redemande_et_division_proposee(conn):
             " VALUES (?, ?, ?, 'USD', 'yahoo')",
             (stock.id, day.isoformat(), close),
         )
-    conn.execute("INSERT INTO dividend_check VALUES (?, '2024-01-01')", (stock.id,))
+    conn.execute("INSERT INTO dividend_check VALUES (?, '2021-01-01')", (stock.id,))
     # Après la division, Yahoo donne les clôtures d'avant divisées par 10.
     server = FakeYahoo(
         {date(2024, 6, 3): 120.0, date(2024, 6, 7): 121.0, DIVISION: 122.0},
@@ -323,7 +323,7 @@ def test_division_depuis_le_dernier_jour_stocke_redemande_tout(conn):
         " VALUES (?, '2024-06-07', '125', 'USD', 'yahoo')",
         (stock.id,),
     )
-    conn.execute("INSERT INTO dividend_check VALUES (?, '2024-01-01')", (stock.id,))
+    conn.execute("INSERT INTO dividend_check VALUES (?, '2021-01-01')", (stock.id,))
     server = FakeYahoo({date(2024, 6, 7): 100.0, DIVISION: 101.0}, yahoo_split(DIVISION, 5, 4))
     prices.update_history(
         conn, [(stock, date(2024, 6, 7))], fake_client(server), today=date(2024, 6, 11)

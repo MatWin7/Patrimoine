@@ -39,7 +39,7 @@ app/crypto.py      onglet Crypto : récompenses par jeton, type, mois ; placemen
 app/watchlist.py   listes de suivi : rendement d'un cours sur 1 jour à 5 ans (fonctions pures, D-072)
 app/income.py      dividendes reçus, frais payés, coût des frais courants (TER) ; fonctions pures
 app/sante.py       santé des données (D-164) : contrôles (cours périmés, taux manquant, transfert sans arrivée, division probable, échéance en retard, sans catégorie, solde à recaler), fonctions pures ; `GET /api/sante` (app/api/sante.py), page `#sante` (web/app/sante.js) hors des onglets, icône du haut
-app/dividends.py   dividendes publiés, proposés à valider (D-171) : part de chaque compte la veille du détachement, rapprochement avec ceux déjà saisis ou importés (`match`) ; fonctions pures
+app/dividends.py   dividendes publiés, proposés à valider (D-171) : part de chaque compte la veille du détachement, rapprochement avec ceux déjà saisis ou importés (`match`) ; fonctions pures ; rythme et année de versements d'un titre (`summarize`, D-172)
 app/splits.py      divisions d'actions (D-163) : opérations lues ajustées (`adjust`), division probable d'après les prix saisis (`probable_splits`, reprise par D-164) ; fonctions pures
 app/rebalance.py   allocation cible : répartition d'un versement sans vente (fonction pure)
 app/tax.py         repères fiscaux FR en estimation : plafond et 5 ans PEA, 8 ans AV, PER (plafond, sortie), plus-values CTO, crypto (portefeuille global)
@@ -54,7 +54,7 @@ app/valuations.py  valeurs saisies à la main (actifs sans cours public), conver
 app/backup.py      sauvegarde de la base (API backup de SQLite), du jour au lancement puis chaque heure, relue, rotation 14 j + 12 mois + 1/an, profils.json, copie hors de WSL (BACKUP_COPY_DIR, D-114)
 app/providers/     une source par fichier (yahoo, coingecko, frankfurter, eurostat, aave), get_price(client, id) -> Price
 app/crypto_tickers.py ticker Yahoo d'une crypto (table vérifiée, D-111)
-app/tickers.py     ticker Yahoo d'un ISIN : table locale, puis recherche Yahoo sur clic (/api/tickers, D-083)
+app/tickers.py     ticker Yahoo d'un ISIN : table locale, puis recherche Yahoo à la saisie d'un nouvel actif ou sur « Remplir » (/api/tickers, D-083)
 app/importers/     import CSV : csv_generique (lecture, correspondance des colonnes), preparation (comptes, actifs, doublons), un profil par plateforme reconnu aux en-têtes (trade_republic D-071, binance D-082) ; /api/import/preview puis /api/import (D-053) ; composition : fichier de positions d'un ETF (CSV, xlsx, xls XML) -> parts par pays, /api/geo/composition (D-158)
 web/diagnostic.js  fenêtre « Diagnostic » (copie, lien de signalement) et erreurs de la page relevées dès le chargement (D-132)
 web/inactivite.js verrouillage après inactivité (D-161) : gestes relevés avant profiles.js, en-tête `X-Idle: 1` des appels lancés seuls (ne repoussent pas la session), verrouillage au délai de Réglages

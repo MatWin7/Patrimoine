@@ -112,6 +112,7 @@ async function refreshIncome() {
     cell(formatDecimal(y.dividends, "EUR"), "num"),
     cell(formatDecimal(y.fees, "EUR"), "num"),
   ), "Rien pour l'instant.");
+  renderForecast(data.forecast);
   renderDividendCalendar(data.calendar);
   renderTer(data.ter);
 }

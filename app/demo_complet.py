@@ -19,7 +19,7 @@ from decimal import ROUND_DOWN, Decimal
 from app import defi_sync, prices, repository, valuations
 from app.db import to_db
 from app.models import Account, Asset
-from app.portfolio import compute_positions, convert
+from app.portfolio import compute_positions, convert, quantities_before
 from app.providers import Price
 
 D = Decimal
@@ -305,6 +305,31 @@ def dividendes_proposes(b: Builder) -> None:
             "INSERT INTO dividend (asset_id, ex_date, amount, currency) VALUES (?, ?, ?, ?)",
             (asset.id, (b.today - timedelta(days=back)).isoformat(), amount, asset.currency),
         )
+    # Ceux déjà saisis, publiés deux jours avant leur versement : rythme et estimation (D-172).
+    operations = repository.list_operations(b.conn)
+    assets = {line.asset.id: line.asset for line in b.lines.values()}
+    received = [
+        (op, op.op_date - timedelta(days=2))
+        for op in operations
+        if op.op_type == "dividende"
+        and op.asset_id in assets
+        and op.currency == assets[op.asset_id].currency
+    ]
+    held = quantities_before(operations, {day for _, day in received})
+    for op, day in received:
+        quantity = held[day].get((op.account_id, op.asset_id), ZERO)
+        if quantity > 0:
+            share = (op.amount + (op.tax_withheld or ZERO)) / quantity
+            b.conn.execute(
+                "INSERT OR IGNORE INTO dividend (asset_id, ex_date, amount, currency)"
+                " VALUES (?, ?, ?, ?)",
+                (
+                    op.asset_id,
+                    day.isoformat(),
+                    format(share.quantize(D("0.0001")).normalize(), "f"),
+                    op.currency,
+                ),
+            )
 
 
 def pea(b: Builder, recent: date) -> None:

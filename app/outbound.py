@@ -41,7 +41,8 @@ SERVICES: tuple[Service, ...] = (
         sent="Le ticker (CW8.PA), ou l'ISIN et le nom public du titre cherché, et une période.",
         when=(
             "Quand une page s'affiche et que le dernier cours a plus de quelques minutes ; "
-            "historique une fois par jour ; recherche seulement sur clic."
+            "historique une fois par jour ; fiche d'un titre quand tu saisis son ticker ou son "
+            "ISIN pour un nouvel actif, ou sur « Remplir »."
         ),
         stop=(
             "Un actif sans ticker ni identifiant CoinGecko devient une valeur saisie à la "
@@ -58,10 +59,13 @@ SERVICES: tuple[Service, ...] = (
             "Binance et aux dépôts Aave."
         ),
         sent=(
-            "L'identifiant du jeton (bitcoin) et la devise ; ta clé CoinGecko si tu en as "
-            "enregistré une."
+            "L'identifiant du jeton (bitcoin) ou le texte saisi à sa place, et la devise ; ta clé "
+            "CoinGecko si tu en as enregistré une."
         ),
-        when="Comme Yahoo, pour les cryptos qui ont un identifiant CoinGecko.",
+        when=(
+            "Comme Yahoo, pour les cryptos qui ont un identifiant CoinGecko ; chiffres clés quand "
+            "tu ouvres leur fiche ou saisis leur identifiant."
+        ),
         stop="Ne pas donner d'identifiant CoinGecko à l'actif.",
     ),
     Service(

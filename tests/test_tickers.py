@@ -2,6 +2,8 @@
 Titres FICTIFS, sauf les ISIN publics de la table."""
 
 import json
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal as D
 
 import httpx2
 import pytest
@@ -69,7 +71,19 @@ def yahoo_fiche(request: httpx2.Request) -> httpx2.Response:
         return httpx2.Response(200, content=json.dumps({"quotes": quotes}))
     symbol = request.url.path.rsplit("/", 1)[-1]
     if symbol == "ACTF.PA":
-        meta = {"currency": "EUR", "regularMarketPrice": 5, "instrumentType": "EQUITY"}
+        meta = {
+            "currency": "EUR",
+            "regularMarketPrice": 5,
+            "instrumentType": "EQUITY",
+            "fiftyTwoWeekLow": 4,
+            "fiftyTwoWeekHigh": 6.5,
+        }
+        # Deux dividendes : il y a un an et dix jours, et il y a dix jours.
+        now = datetime.now(UTC)
+        days = [int((now - timedelta(days=d)).timestamp()) for d in (375, 10)]
+        events = {str(d): {"date": d, "amount": a} for d, a in zip(days, (0.2, 0.25), strict=True)}
+        result = {"meta": meta, "events": {"dividends": events}}
+        return httpx2.Response(200, content=json.dumps({"chart": {"result": [result]}}))
     elif symbol == "FAKE.DE":
         meta = {
             "currency": "EUR",
@@ -97,9 +111,22 @@ def test_api_fiche_d_un_ticker():
             "asset_class": "etf",
             "exchange": "XETRA",
             "sector": None,
+            "facts": {
+                "currency": "EUR",
+                "low": None,
+                "high": None,
+                "rhythm": None,
+                "last": None,
+                "yearly": None,
+                "yield_pct": None,
+            },
         }
         res = c.get("/api/tickers/info", params={"ticker": "ACTF.PA"}).json()
         assert res["asset_class"] == "action" and res["sector"] == "sante"
+        facts = res["facts"]  # D-172
+        assert facts["rhythm"] == "annuel" and facts["last"]["amount"] == "0.25"
+        assert facts["yearly"] == "0.25" and facts["yield_pct"] == "5.00"
+        assert D(facts["low"]) == 4 and D(facts["high"]) == D("6.5")
         # Type inconnu et nom absent : None, pas d'invention ; l'ISIN vient de la table locale.
         res = c.get("/api/tickers/info", params={"ticker": "CW8.PA"}).json()
         assert res["name"] is None and res["asset_class"] is None

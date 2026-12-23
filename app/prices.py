@@ -358,8 +358,9 @@ def update_history(
             (asset.id,),
         ).fetchone()
         first, last = (date.fromisoformat(d) if d else None for d in span)
-        whole = first is None or first > start or _dividends_missing(conn, asset, start)
-        begin = history_begin(start) if whole else last - OVERLAP
+        whole_begin = _whole_begin(asset, start, today)
+        whole = first is None or first > start or _dividends_missing(conn, asset, whole_begin)
+        begin = whole_begin if whole else last - OVERLAP
         try:
             currency, closes, splits, dividends = yahoo.get_history_and_events(
                 client, ticker, begin, today
@@ -368,7 +369,7 @@ def update_history(
             # en cache, ne sont pas ajustées ; ou historique lu en pence avant D-138.
             fresh = any(d > last for d, _, _ in splits) if not whole else False
             if not whole and (fresh or _stale(conn, asset.id, closes)):
-                begin = history_begin(start)
+                begin = whole_begin
                 currency, closes, splits, dividends = yahoo.get_history_and_events(
                     client, ticker, begin, today
                 )
@@ -393,15 +394,23 @@ def update_history(
     return errors
 
 
-def _dividends_missing(conn: sqlite3.Connection, asset: Asset, start: date) -> bool:
-    """Dividendes jamais demandés depuis `start` (base d'avant D-171) : l'historique est redemandé
+def _whole_begin(asset: Asset, start: date, today: date) -> date:
+    """Début d'un historique complet. Au moins deux années entières pour un titre acheté depuis
+    peu (D-172) : son rythme de dividende et ses extrêmes sur un an ne se lisent pas sur
+    quelques semaines."""
+    begin = history_begin(start)
+    return begin if asset.asset_class == "crypto" else min(begin, date(today.year - 2, 1, 1))
+
+
+def _dividends_missing(conn: sqlite3.Connection, asset: Asset, begin: date) -> bool:
+    """Dividendes jamais demandés depuis `begin` (base d'avant D-171) : l'historique est redemandé
     en entier, une fois. Une crypto n'en verse pas."""
     if asset.asset_class == "crypto":
         return False
     row = conn.execute(
         "SELECT since FROM dividend_check WHERE asset_id = ?", (asset.id,)
     ).fetchone()
-    return row is None or row["since"] > history_begin(start).isoformat()
+    return row is None or row["since"] > begin.isoformat()
 
 
 def _save_dividends(conn: sqlite3.Connection, asset: Asset, begin: date, dividends) -> None:

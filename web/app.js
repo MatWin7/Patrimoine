@@ -313,6 +313,7 @@ const SORT_DEFAULTS = {
   "import-maps-table": { key: null, dir: "asc" },
   "geo-table": { key: "pct", dir: "desc" },
   "sector-table": { key: "pct", dir: "desc" },
+  "forecast-table": { key: "amount", dir: "desc" },
   "dividends-table": { key: "ex_date", dir: "desc" },
   "splits-table": { key: "split_date", dir: "desc" },
   "splits-pending-table": { key: "split_date", dir: "desc" },

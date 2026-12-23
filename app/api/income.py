@@ -6,7 +6,7 @@ from decimal import Decimal
 
 from fastapi import APIRouter
 
-from app import crypto, income
+from app import crypto, db, dividends, income, repository
 from app.api.common import by_asset_eur, last_months, money_or_none, offline_state, pct
 from app.portfolio import ZERO, convert, ratio
 from app.schemas import money, plain
@@ -103,7 +103,45 @@ def income_report() -> dict:
         ],
         "fees_total": money(sum(fees.values(), ZERO)),
         "ter": _ter_report(state, values),
+        "forecast": _forecast(state, today),
     }
+
+
+def _forecast(state: dict, today: date) -> dict:
+    """Dividendes des 12 prochains mois (D-172), en supposant ceux de l'an dernier et les
+    quantités d'aujourd'hui : bruts, au dernier taux de change. Une estimation, pas une promesse."""
+    with db.connection() as conn:
+        published = repository.list_dividends(conn)
+        waiting = dividends.pending_splits(state["operations"], repository.list_splits(conn))
+    held: dict[int, Decimal] = {}
+    for p in state["valued"]:
+        held[p.asset_id] = held.get(p.asset_id, ZERO) + p.quantity
+    values = by_asset_eur(state, "value")
+    lines = []
+    for asset_id, quantity in held.items():
+        mine = [d for d in published if d.asset_id == asset_id]
+        summary = dividends.summarize([(d.ex_date, d.amount) for d in mine], today)
+        if not summary.year:
+            continue
+        amount = convert(summary.yearly * quantity, mine[-1].currency, "EUR", state["rates"])
+        if amount is None:
+            continue
+        lines.append(
+            {
+                "asset": state["assets"][asset_id].name,
+                "rhythm": summary.rhythm,
+                "next_date": dividends.next_date(summary, today).isoformat(),
+                "yearly": plain(summary.yearly),
+                "currency": mine[-1].currency,
+                "quantity": plain(quantity),
+                "split_pending": asset_id in waiting,  # quantité peut-être fausse
+                "amount": amount,
+                "yield_pct": pct(ratio(amount, values.get(asset_id, ZERO))),
+            }
+        )
+    lines.sort(key=lambda line: -line["amount"])
+    total = sum((line["amount"] for line in lines), ZERO)
+    return {"total": money(total), "lines": [{**x, "amount": money(x["amount"])} for x in lines]}
 
 
 def _titles(amounts: dict[int, Decimal], assets: dict) -> list[Decimal]:

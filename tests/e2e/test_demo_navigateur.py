@@ -116,6 +116,74 @@ def test_dividendes_a_valider(page):
     assert page.problemes == []
 
 
+FICHE = {
+    "ticker": "FAKE", "isin": None, "name": "Action fictive", "currency": "USD",
+    "asset_class": "action", "exchange": "NYSE", "sector": "sante",
+    "facts": {
+        "currency": "USD", "low": "80", "high": "120.5", "rhythm": "trimestriel",
+        "last": {"date": "2026-11-12", "amount": "0.75"}, "yearly": "3", "yield_pct": "3.00",
+    },
+}  # fmt: skip
+JETON = {
+    "id": "jeton-fictif", "name": "Jeton fictif", "rank": 3, "price": "50", "ath": "200",
+    "ath_date": "2025-10-06", "from_ath_pct": "-75.00", "market_cap": "884546019119",
+    "circulating": "20124390.6", "max_supply": "21000000",
+}  # fmt: skip
+
+
+def test_fiche_remplie_sans_clic(page):
+    """D-172 : le ticker saisi suffit ; ce que l'utilisateur a rempli n'est jamais remplacé."""
+    page.route("**/api/tickers/info?*", lambda r: r.fulfill(json=FICHE))
+    page.goto(f"{page.adresse}/#gerer")
+    page.locator('[data-add="asset"]').click()
+    form = page.locator("#form-asset")
+    form.locator("[name=ticker]").fill("fake")
+    form.locator("[name=ticker]").press("Tab")
+    expect(form.locator("[name=name]")).to_have_value("Action fictive")
+    expect(form.locator("[name=currency]")).to_have_value("USD")
+    expect(form.locator("[name=asset_class]")).to_have_value("action")
+    expect(page.locator("#asset-facts")).to_contain_text("Trimestriel")
+    page.locator("#dlg-asset [data-close]").click()
+
+    page.locator('[data-add="asset"]').click()
+    expect(page.locator("#asset-facts-box")).to_be_hidden()
+    form.locator("[name=name]").fill("Mon nom")
+    form.locator("[name=currency]").fill("EUR")
+    form.locator("[name=ticker]").fill("fake")
+    form.locator("[name=ticker]").press("Tab")
+    expect(page.locator("#asset-fill-result")).to_contain_text("Yahoo cote en USD")
+    expect(form.locator("[name=name]")).to_have_value("Mon nom")
+    expect(form.locator("[name=currency]")).to_have_value("EUR")
+    assert page.problemes == []
+
+
+def test_crypto_remplie_par_son_symbole(page):
+    """D-172 : le symbole propose les cryptos ; le choix met l'id, le nom et les repères."""
+    choix = {"coin": None, "choices": [{"id": JETON["id"], "name": JETON["name"], "symbol": "FIC"}]}
+    page.route(
+        "**/api/coins/info?*",
+        lambda r: r.fulfill(json=choix if "q=FIC" in r.request.url else {"coin": JETON}),
+    )
+    page.goto(f"{page.adresse}/#gerer")
+    page.locator('[data-add="asset"]').click()
+    form = page.locator("#form-asset")
+    form.locator("[name=asset_class]").select_option("crypto")
+    form.locator("[name=coingecko_id]").fill("FIC")
+    form.locator("[name=coingecko_id]").press("Tab")
+    page.get_by_role("button", name="Jeton fictif · FIC").click()
+    expect(form.locator("[name=coingecko_id]")).to_have_value("jeton-fictif")
+    expect(form.locator("[name=name]")).to_have_value("Jeton fictif")
+    expect(page.locator("#asset-facts")).to_contain_text("n° 3 des cryptos")
+    assert page.problemes == []
+
+
+def test_dividendes_estimes(page):
+    page.goto(f"{page.adresse}/#revenus")
+    expect(page.locator("#forecast-table tbody tr").first).to_contain_text("vers le")
+    page.locator("#forecast-table th[data-sort=next_date] button").click()
+    assert page.problemes == []
+
+
 def test_import_d_un_csv_fictif(page):
     """Le fichier fictif contient 1 opération valable, un doublon, une date impossible et des
     actifs inconnus : seule l'opération valable est importée."""
