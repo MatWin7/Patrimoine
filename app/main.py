@@ -13,6 +13,7 @@ from app.api import (
     aave,
     accounts,
     benchmarks,
+    dividends,
     geo,
     imports,
     machine,
@@ -280,6 +281,7 @@ for routes in (
     geo,
     projection,
     splits,
+    dividends,
     sante,
 ):
     app.include_router(routes.router)

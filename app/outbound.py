@@ -34,7 +34,10 @@ SERVICES: tuple[Service, ...] = (
         key="yahoo",
         name="Yahoo Finance",
         hosts=("query1.finance.yahoo.com",),
-        purpose="Cours des actions, ETF, indices et cryptos ; recherche d'un ticker.",
+        purpose=(
+            "Cours, dividendes et divisions des actions et ETF, cours des indices et des "
+            "cryptos ; recherche d'un ticker."
+        ),
         sent="Le ticker (CW8.PA), ou l'ISIN et le nom public du titre cherché, et une période.",
         when=(
             "Quand une page s'affiche et que le dernier cours a plus de quelques minutes ; "

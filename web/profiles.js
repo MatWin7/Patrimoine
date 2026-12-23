@@ -158,6 +158,7 @@
     "app/import.js",
     "app/programmes.js",
     "app/revenus.js",
+    "app/dividendes.js",
     "app/crypto.js",
     "app/cibles.js",
     "app/fiscalite.js",

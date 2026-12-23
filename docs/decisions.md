@@ -1449,3 +1449,17 @@ Base existante : mise à jour au prochain lancement, copie `avant-migration` d'a
 - **Section « Vérification »** : Opus 5.6 contrôle davantage de lui-même ; une limite est fixée (suite complète une fois, deux passes sur le visuel), levée pour calculs, migrations, chiffrement et confidentialité.
 - **Skill `avant-pr`** : `disable-model-invocation` retiré, Claude ne pouvait pas la lancer alors que `CLAUDE.md` la demande.
 - Inchangés : `Explore`, `relecteur-calculs`, `gardien-confidentialite`, `analyste-import`, `nouvelle-migration`.
+
+## D-171 · 2026-12-23 · Dividendes publiés, proposés à valider (schéma v26)
+**Pourquoi** (demande de James) : saisir chaque dividende à la main est laborieux. Étape 1 d'un plan en trois (dividendes, fiche remplie sans clic, logos). Revient sur le point écarté par D-057 : l'app demande depuis D-029 l'historique de chaque ticker détenu, demander ses dividendes ne révèle rien de plus ; l'autre raison (montants jamais exacts) reste vraie, d'où une validation.
+- **Source** : la requête d'historique déjà faite porte `events=div,split` au lieu de `split`. Yahoo donne le jour de détachement et le montant brut par action, ajusté des divisions comme les clôtures ; en pence à Londres. Ni date de paiement, ni impôt retenu, ni dividende à venir.
+- **Part** : montant × quantité détenue la veille au soir, par compte, transferts compris (`portfolio.quantities_before`), arrondie au centime, dans la devise de l'actif (taux BCE du jour de détachement si Yahoo cote dans une autre).
+- **Rien d'enregistré seul** : table `dividend` (publiés) et `dividend_done` (validés ou ignorés, par compte). Une proposition validée devient une opération ordinaire (`source = 'dividende'`) ; supprimée, la proposition revient. Les ignorés se revoient d'un bouton.
+- **Doublons** : un dividende saisi ou importé compte pour le détachement libre le plus récent des 75 jours d'avant. Dans l'autre sens, une ligne de relevé dont le dividende a déjà été validé est « déjà saisie » (une seule ligne par validation). Un détachement que Yahoo déplace de 5 jours au plus reste traité ; une opération validée passée sur un autre compte ou actif redevient une saisie ordinaire.
+- **Espèces saisies** (CTO, D-075) : un dividende validé après coup, versé au plus tard le jour de la saisie du solde, n'y est pas ajouté ; sinon des années de dividendes gonfleraient le solde lu chez le courtier.
+- **Division proposée et pas réglée**, postérieure au premier achat : validation bloquée, la quantité serait fausse.
+- **Base existante** : `dividend_check` dit depuis quand les dividendes ont été demandés ; absent, l'historique de l'actif est redemandé en entier une fois.
+- **Limites** : un versement qui arrive après le détachement suivant (titre mensuel payé avec plus d'un mois de retard) peut laisser reproposer le précédent jusqu'au versement d'après ; une assurance-vie qui réinvestit les dividendes en parts : à ignorer ; deux comptes fusionnés alors que le même dividende n'est validé que sur l'un : la part de l'autre n'est plus proposée ; un solde d'espèces saisi entre le détachement et le versement demande de corriger la date proposée. Pas fait : rythme, rendement et estimation des 12 prochains mois (étape 2).
+- **Non vérifié** : Windows et Mac (WebView2, WebKit).
+
+Base existante : mise à jour au prochain lancement, copie `avant-migration` d'abord (D-120).

@@ -218,6 +218,22 @@ def compute_positions(operations: Iterable[Operation]) -> list[Position]:
     ]
 
 
+def quantities_before(
+    operations: Iterable[Operation], days: Iterable[date]
+) -> dict[date, dict[tuple[int, int], Decimal]]:
+    """Quantité détenue la veille au soir de chaque jour de `days`, par (compte, actif) : ce qui
+    donne droit à un dividende détaché ce jour-là (D-171). Un seul passage sur les opérations."""
+    trades = _trades(operations)
+    state: dict[tuple[int, int], dict] = {}
+    out, i = {}, 0
+    for day in sorted(days):
+        while i < len(trades) and trades[i].op_date < day:
+            _apply(state, trades[i])
+            i += 1
+        out[day] = {key: p["qty"] for key, p in state.items() if p["qty"] > 0}
+    return out
+
+
 def convert(
     amount: Decimal, from_cur: str, to_cur: str, rates: dict[str, Decimal]
 ) -> Decimal | None:

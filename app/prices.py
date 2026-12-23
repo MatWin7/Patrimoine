@@ -358,16 +358,19 @@ def update_history(
             (asset.id,),
         ).fetchone()
         first, last = (date.fromisoformat(d) if d else None for d in span)
-        whole = first is None or first > start
+        whole = first is None or first > start or _dividends_missing(conn, asset, start)
         begin = history_begin(start) if whole else last - OVERLAP
         try:
-            currency, closes, splits = yahoo.get_history_and_splits(client, ticker, begin, today)
+            currency, closes, splits, dividends = yahoo.get_history_and_events(
+                client, ticker, begin, today
+            )
             # Division survenue depuis le dernier jour stocké (D-163) : les clôtures d'avant,
             # en cache, ne sont pas ajustées ; ou historique lu en pence avant D-138.
             fresh = any(d > last for d, _, _ in splits) if not whole else False
             if not whole and (fresh or _stale(conn, asset.id, closes)):
-                currency, closes, splits = yahoo.get_history_and_splits(
-                    client, ticker, history_begin(start), today
+                begin = history_begin(start)
+                currency, closes, splits, dividends = yahoo.get_history_and_events(
+                    client, ticker, begin, today
                 )
         except ProviderError as err:
             errors[asset.id] = str(err)
@@ -385,8 +388,38 @@ def update_history(
             " source) VALUES (?, ?, ?, ?, 'proposee', 'yahoo')",
             [(asset.id, d.isoformat(), to_db(t), to_db(f)) for d, t, f in splits],
         )
+        _save_dividends(conn, asset, begin, dividends)
         _history_checked[key] = today
     return errors
+
+
+def _dividends_missing(conn: sqlite3.Connection, asset: Asset, start: date) -> bool:
+    """Dividendes jamais demandés depuis `start` (base d'avant D-171) : l'historique est redemandé
+    en entier, une fois. Une crypto n'en verse pas."""
+    if asset.asset_class == "crypto":
+        return False
+    row = conn.execute(
+        "SELECT since FROM dividend_check WHERE asset_id = ?", (asset.id,)
+    ).fetchone()
+    return row is None or row["since"] > history_begin(start).isoformat()
+
+
+def _save_dividends(conn: sqlite3.Connection, asset: Asset, begin: date, dividends) -> None:
+    """Dividendes de la période demandée, à la place de ceux déjà connus : Yahoo corrige une date
+    et réajuste les montants après une division (D-171)."""
+    if asset.asset_class == "crypto":
+        return
+    since = begin.isoformat()
+    conn.execute("DELETE FROM dividend WHERE asset_id = ? AND ex_date >= ?", (asset.id, since))
+    conn.executemany(
+        "INSERT OR REPLACE INTO dividend (asset_id, ex_date, amount, currency) VALUES (?, ?, ?, ?)",
+        [(asset.id, day.isoformat(), to_db(amount), cur) for day, amount, cur in dividends],
+    )
+    conn.execute(
+        "INSERT INTO dividend_check (asset_id, since) VALUES (?, ?)"
+        " ON CONFLICT (asset_id) DO UPDATE SET since = min(since, excluded.since)",
+        (asset.id, since),
+    )
 
 
 def forget_history(conn: sqlite3.Connection, asset_id: int) -> None:

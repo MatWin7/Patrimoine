@@ -202,3 +202,13 @@ def test_sante_des_donnees_a_quelque_chose_a_montrer(client):
     data = client.get("/api/sante").json()
     assert data["points"]
     assert {p["check"] for p in data["points"]} >= {"categorie"}
+
+
+def test_dividendes_a_valider(client):
+    """D-171 : dividendes publiés de deux ETF distribuants, sur deux comptes, dont un en dollars."""
+    pending = client.get("/api/dividends").json()["pending"]
+    assert {(p["account"], p["currency"]) for p in pending} == {
+        ("PEA démo", "EUR"),
+        ("CTO démo", "USD"),
+    }
+    assert len(pending) == 3 and all(D(p["amount"]) > 0 for p in pending)

@@ -131,7 +131,7 @@ depuis le code : `uv run python -m app.datadir --choisir DOSSIER` (copie vérifi
 
 Seulement des demandes publiques, sans montant ni quantité :
 
-- cours de bourse, et clôtures quotidiennes des cryptos, par ticker (Yahoo Finance) ; cours du
+- cours de bourse, dividendes et divisions publiés, et clôtures quotidiennes des cryptos, par ticker (Yahoo Finance) ; cours du
   jour des cryptos par identifiant (CoinGecko) ;
 - sur un clic, la recherche du ticker d'un ISIN (Yahoo Finance : l'ISIN, puis le nom public du
   titre trouvé) ;

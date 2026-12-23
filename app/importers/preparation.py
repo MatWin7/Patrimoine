@@ -16,9 +16,10 @@ Statuts d'une ligne :
 import hashlib
 import sqlite3
 from dataclasses import dataclass, replace
+from datetime import date
 from decimal import Decimal
 
-from app import valuations
+from app import dividends, repository, valuations
 from app.importers.csv_generique import CsvLine
 from app.models import Account, Asset, Operation
 from app.portfolio import PositionError, RateHistory, compute_positions
@@ -112,8 +113,7 @@ def prepare(
             (SOURCE,),
         )
     }
-    manual_ids = {r[0] for r in conn.execute("SELECT id FROM operation WHERE source = 'manuel'")}
-    manual = [op for op in operations if op.id in manual_ids]
+    manual = [op for op in operations if op.source in ("manuel", dividends.SOURCE)]
     held, traded = _held(adjusted if adjusted is not None else operations)
     seen: dict[tuple, int] = {}
     snapshot_seen: set[tuple[int, int]] = set()
@@ -199,9 +199,56 @@ def prepare(
             traded.add((account.id, asset.id))
             snapshot_seen.add((account.id, asset.id))
         out.append(prepared)
+    out = _validated_dividends(conn, out, operations)
     # Positions d'une fusion : en actions d'aujourd'hui (D-163), comme tous les calculs ;
     # `operations` (telles que saisies) sert aux doublons, comparées aux lignes du relevé.
     return _price_mergers(out, operations if adjusted is None else adjusted)
+
+
+def _validated_dividends(
+    conn: sqlite3.Connection, prepared: list[Prepared], operations: list[Operation]
+) -> list[Prepared]:
+    """Dividende du relevé déjà validé parmi ceux proposés (D-171) : souvent à une autre date et
+    pour un autre montant (brut), `_same_manual` ne le voit pas et il compterait deux fois. Chaque
+    validation n'écarte qu'une ligne : un second versement du relevé reste importable."""
+    paid_on = {o.id: o.op_date for o in operations if o.source == dividends.SOURCE}
+    done: dict[tuple[int, int], dict[date, date]] = {}  # {détachement: jour saisi}
+    for asset_id, account_id, day, op_id in repository.list_dividends_done(conn):
+        if op_id in paid_on:
+            done.setdefault((asset_id, account_id), {})[day] = paid_on[op_id]
+    ex_dates: dict[int, set[date]] = {}
+    for d in repository.list_dividends(conn):
+        ex_dates.setdefault(d.asset_id, set()).add(d.ex_date)
+    out = list(prepared)
+    for (asset_id, account_id), validated in done.items():
+        where = [
+            i
+            for i, p in enumerate(prepared)
+            if p.status in ("ok", "deja_importee", "deja_saisie")
+            and p.csv.op_type == "dividende"
+            and (p.asset.id, p.account.id) == (asset_id, account_id)
+        ]
+        known = ex_dates.get(asset_id, set()) | set(validated)
+        covered = []
+        # Même jour que la validation : c'est lui, quel que soit le montant.
+        for ex_date, day in validated.items():
+            same = next((i for i in where if prepared[i].csv.op_date == day), None)
+            if same is not None:
+                covered.append(same)
+                where.remove(same)
+                known.discard(ex_date)
+        left = set(validated) & known
+        where.sort(key=lambda i: prepared[i].csv.op_date)
+        days = [prepared[i].csv.op_date for i in where]
+        for i, ex_date in zip(where, dividends.match(known, days), strict=True):
+            if ex_date in left:
+                left.remove(ex_date)
+                covered.append(i)
+        for i in covered:
+            if out[i].status == "ok":
+                message = "Dividende déjà validé dans « Revenus »"
+                out[i] = replace(out[i], status="deja_saisie", message=message)
+    return out
 
 
 def _held(

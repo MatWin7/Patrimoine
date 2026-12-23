@@ -114,26 +114,30 @@ def get_history(
     Le jour en cours a une « clôture » provisoire (dernier cours) : elle est corrigée au
     prochain appel, qui redemande les derniers jours.
     """
-    currency, closes, _ = _chart_history(client, ticker, start, end, with_splits=False)
-    return currency, closes
+    return _chart_history(client, ticker, start, end)[:2]
 
 
-def get_history_and_splits(
+def get_history_and_events(
     client: httpx2.Client, ticker: str, start: date, end: date
-) -> tuple[str, list[tuple[date, Decimal]], list[tuple[date, Decimal, Decimal]]]:
+) -> tuple[
+    str,
+    list[tuple[date, Decimal]],
+    list[tuple[date, Decimal, Decimal]],
+    list[tuple[date, Decimal, str]],
+]:
     """Comme get_history, plus les divisions de la période (D-163) : [(jour, to, from)], « 10
-    pour 1 » donnant (jour, 10, 1). Même requête, avec `events=split` : rien de plus ne part
-    que le ticker et deux dates (règle 3). Les clôtures de Yahoo sont déjà ajustées de ces
-    divisions."""
-    return _chart_history(client, ticker, start, end, with_splits=True)
+    pour 1 » donnant (jour, 10, 1), et les dividendes (D-171) : [(détachement, montant brut par
+    action, devise)]. Même requête, avec `events=div,split` : rien de plus ne part que le ticker
+    et deux dates (règle 3). Clôtures et dividendes de Yahoo sont déjà ajustés des divisions."""
+    return _chart_history(client, ticker, start, end, events=True)
 
 
-def _chart_history(client, ticker: str, start: date, end: date, *, with_splits: bool):
+def _chart_history(client, ticker: str, start: date, end: date, *, events: bool = False):
     period1 = int(datetime.combine(start, time(), UTC).timestamp())
     period2 = int(datetime.combine(end + timedelta(days=1), time(), UTC).timestamp())
     params = {"period1": period1, "period2": period2, "interval": "1d"}
-    if with_splits:
-        params["events"] = "split"
+    if events:
+        params["events"] = "div,split"
     data = get_json(client, URL.format(ticker=quote(ticker, safe="")), params=params)
     try:
         result = data["chart"]["result"][0]
@@ -150,7 +154,30 @@ def _chart_history(client, ticker: str, start: date, end: date, *, with_splits: 
         if isinstance(close, Decimal) and close.is_finite() and close > 0:
             day = datetime.fromtimestamp(int(stamp) + offset, UTC).date()
             history[day] = close / unit
-    return currency, sorted(history.items()), _splits(result, offset) if with_splits else []
+    closes = sorted(history.items())
+    if not events:
+        return currency, closes, [], []
+    return currency, closes, _splits(result, offset), _dividends(result, offset, currency, unit)
+
+
+def _dividends(
+    result: dict, offset: int, currency: str, unit: Decimal
+) -> list[tuple[date, Decimal, str]]:
+    """Dividendes lus dans `events.dividends` ({horodatage: {date, amount}}), dans la devise du
+    cours : en pence comme lui à Londres, d'où `unit` (vérifié sur SHEL.L). Une entrée
+    illisible est laissée de côté, sans faire échouer les cours."""
+    events = result.get("events")
+    found = events.get("dividends") if isinstance(events, dict) else None
+    out = {}
+    for item in found.values() if isinstance(found, dict) else ():
+        try:
+            day = datetime.fromtimestamp(int(item["date"]) + offset, UTC).date()
+            amount = Decimal(str(item["amount"]))
+        except (KeyError, TypeError, ValueError, ArithmeticError, OverflowError, OSError):
+            continue
+        if amount.is_finite() and amount > 0:
+            out[day] = amount / unit
+    return [(d, a, currency) for d, a in sorted(out.items())]
 
 
 def _splits(result: dict, offset: int) -> list[tuple[date, Decimal, Decimal]]:

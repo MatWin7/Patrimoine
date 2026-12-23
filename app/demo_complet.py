@@ -267,6 +267,7 @@ def fill(conn) -> None:
     livrets_et_biens(b)
     crypto(b)
     secteurs(b)
+    dividendes_proposes(b)
     reglages(b)
     b.finish()
     defi_sync.sync(conn, today)  # intérêts Aave des mois clos, comme à l'ouverture de l'app
@@ -289,6 +290,21 @@ def secteurs(b: Builder) -> None:
         b.lines["Fonds retraite fictif"].asset.id,
         {"industrie": D("30"), "sante": D("25"), "conso-base": D("20"), "finance": D("15")},
     )
+
+
+def dividendes_proposes(b: Builder) -> None:
+    """Dividendes publiés, à valider dans Revenus (D-171) : deux ETF distribuants fictifs, l'un en
+    dollars, comme si Yahoo venait de les donner."""
+    for name, back, amount in [
+        ("ETF S&P 500 fictif", 104, "1.42"),
+        ("ETF S&P 500 fictif", 13, "1.51"),
+        ("ETF Émergents fictif", 20, "0.38"),
+    ]:
+        asset = b.lines[name].asset
+        b.conn.execute(
+            "INSERT INTO dividend (asset_id, ex_date, amount, currency) VALUES (?, ?, ?, ?)",
+            (asset.id, (b.today - timedelta(days=back)).isoformat(), amount, asset.currency),
+        )
 
 
 def pea(b: Builder, recent: date) -> None:
