@@ -32,6 +32,16 @@ def _set_session(response: Response, token: str) -> None:
     response.set_cookie(SESSION_COOKIE, token, httponly=True, samesite="strict", path="/")
 
 
+def _open_first(response: Response, code: str = "") -> None:
+    """Premier profil de l'ordinateur : ouvert d'office pour qui vient de l'ajouter, avec le code
+    qu'il vient de choisir. Ce code est vérifié (D-181) : deux ajouts au même instant ne donnent
+    pas à l'un le profil protégé de l'autre ; il reste alors sur l'écran de choix."""
+    try:
+        _set_session(response, profiles.open_session(profiles.load()[0].id, code))
+    except profiles.ProfileError:
+        pass
+
+
 def _current(request: Request) -> profiles.Profile | None:
     return getattr(request.state, "profile", None)
 
@@ -70,11 +80,7 @@ def create_profile(body: ProfileIn, request: Request, response: Response) -> dic
         else:
             profile = profiles.create(body.name, body.code or None, adopt_empty=body.adopt_empty)
         if first:
-            opened = profiles.load()[0]
-            # Profil chiffré : sa clé n'est rendue qu'avec son mot de passe, qui vient d'être tapé.
-            code = (body.code or "") if opened.encrypted else ""
-            token = profiles.open_session(opened.id, code, just_created=not opened.encrypted)
-            _set_session(response, token)
+            _open_first(response, body.code or "")
     except profiles.ProfileError as err:
         raise _profile_error(err) from err
     out = profile.public()
@@ -94,7 +100,7 @@ def create_demo_profile(response: Response) -> dict:
     except profiles.ProfileError as err:
         raise _profile_error(err) from err
     if first:
-        _set_session(response, profiles.open_session(profiles.load()[0].id))
+        _open_first(response)
     return profile.public()
 
 
@@ -285,7 +291,7 @@ async def restore_profile(request: Request, response: Response, name: str = Quer
     except profiles.ProfileError as err:
         raise _profile_error(err) from err
     if first:
-        _set_session(response, profiles.open_session(profiles.load()[0].id))
+        _open_first(response)
     out = profile.public()
     if recovery is not None:  # copie rechiffrée (D-168) : clé de secours montrée ici seulement
         out["recovery_key"] = recovery

@@ -49,7 +49,18 @@ MAX_FAILURES = 5
 LOCKOUT = timedelta(minutes=1)
 # Noms de fichier déjà pris dans data/ : une sauvegarde est nommée d'après le fichier de la base,
 # un profil « Patrimoine » mélangerait sinon ses copies avec celles de la base d'origine.
-RESERVED_IDS = {"patrimoine", "demo", "demo-grand", "sauvegardes", "corbeille"}
+# « demonstration » (DEMO_ID) : « Recréer » la démo remplace la base de cet identifiant (D-181).
+RESERVED_IDS = {
+    "patrimoine",
+    "demo",
+    "demo-grand",
+    "demonstration",
+    "sauvegardes",
+    "corbeille",
+}
+# Fins de nom des copies de sauvegarde (backup.backup, `label`) : la base « marie-auto » aurait des
+# copies au même nom que les copies automatiques de « marie » (D-181).
+RESERVED_ENDS = ("-auto", "-avant-suppression", "-avant-migration")
 COLORS = ["#4e79a7", "#f28e2b", "#59a14f", "#e15759", "#b07aa1", "#76b7b2", "#edc948"]
 
 
@@ -169,8 +180,18 @@ def slug(name: str) -> str:
 
 
 def _unique_id(base: str, taken: set[str]) -> str:
+    """Premier identifiant libre. Ni une fin réservée, ni un nom dont les copies se confondraient
+    avec celles d'un identifiant déjà pris : « marie » quand « marie-auto » existe (D-181)."""
+
+    def refused(pid: str) -> bool:
+        return (
+            pid in taken
+            or pid.endswith(RESERVED_ENDS)
+            or any(pid + end in taken for end in RESERVED_ENDS)
+        )
+
     candidate, n = base, 2
-    while candidate in taken:
+    while refused(candidate):
         suffix = f"-{n}"
         candidate, n = base[: 32 - len(suffix)].rstrip("-") + suffix, n + 1
     return candidate
@@ -213,8 +234,15 @@ def create(
 
     `encryption` : enveloppes d'une base chiffrée restaurée (D-168), écrites dans la liste en
     même temps que le profil : jamais une base chiffrée sans sa clé."""
+    from app import menage  # import ici : menage importe ce module
+
     name = _clean_name(name)
+    # Copies restées d'un profil supprimé : son identifiant ne resert pas, le nouveau profil en
+    # deviendrait propriétaire (D-181). Lu avant le verrou : le dossier de copie peut être lent.
+    unavailable = RESERVED_IDS | menage.stems_with_copies()
     with _lock:
+        # Dossiers de l'app relus sous le verrou : un profil a pu être supprimé entre-temps.
+        unavailable |= menage.stems_with_copies(copy_folder=False)
         profiles = load()
         if (
             not profiles
@@ -222,7 +250,7 @@ def create(
             and source is None
             and _base_is_empty(DATA_DIR / LEGACY_FILE)
         ):
-            pid = _unique_id(slug(name), RESERVED_IDS)
+            pid = _unique_id(slug(name), unavailable)
             profile = Profile(
                 pid, name, LEGACY_FILE, COLORS[0], _today(), _hash(code) if code else None
             )
@@ -241,7 +269,7 @@ def create(
         taken = {p.id for p in profiles}
         if pid in taken:
             raise ProfileError("Ce profil existe déjà.")
-        pid = pid or _unique_id(slug(name), taken | RESERVED_IDS)
+        pid = pid or _unique_id(slug(name), taken | unavailable)
         profile = Profile(
             pid,
             name,
@@ -642,8 +670,10 @@ DEMO_NAME = "Démo"
 
 def create_demo() -> Profile:
     """Profil Démo rempli des données fictives de app.demo, pour découvrir l'app sans rien saisir.
-    S'il existe déjà, sa base est remplacée par une base neuve (« Recréer ») : tout y est fictif."""
-    from app import demo  # import ici : demo importe db et repository
+    S'il existe déjà, sa base est remplacée par une base neuve (« Recréer ») : tout y est fictif.
+    Le profil remplacé est reconnu à sa marque `demo`, jamais à son seul identifiant : un vrai
+    profil nommé « Démonstration » avant D-181 porte le même."""
+    from app import demo, menage  # import ici : ils importent db, repository ou ce module
 
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     tmp = DATA_DIR / f".demo-{secrets.token_hex(8)}.db"
@@ -651,12 +681,14 @@ def create_demo() -> Profile:
         db.init_db(tmp)
         with db.connection(tmp) as conn:
             demo.fill_demo(conn)
-        existing = get(DEMO_ID)
+        everyone = load()
+        existing = next((p for p in everyone if p.demo), None)
         if existing is not None:
             os.replace(tmp, db_file(existing))
             db_file(existing).chmod(0o600)
             return existing
-        return create(DEMO_NAME, source=tmp, pid=DEMO_ID, demo=True)
+        pid = _unique_id(DEMO_ID, {p.id for p in everyone} | menage.stems_with_copies())
+        return create(DEMO_NAME, source=tmp, pid=pid, demo=True)
     finally:
         tmp.unlink(missing_ok=True)
 
@@ -816,16 +848,15 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
-def open_session(profile_id: str, code: str = "", just_created: bool = False) -> str:
-    """Vérifie le code (s'il y en a un) et renvoie un nouveau jeton de session. Celui qui vient
-    de créer le profil (`just_created`) l'ouvre d'office : il vient de choisir ce code.
+def open_session(profile_id: str, code: str = "") -> str:
+    """Vérifie le code (s'il y en a un) et renvoie un nouveau jeton de session.
 
     Profil chiffré (D-166) : le mot de passe déverrouille la clé de la base, gardée en mémoire
     tant qu'une session du profil vit ; la base est mise à jour ici si elle est en retard."""
     profile = get(profile_id)
     if profile is None:
         raise ProfileError("Profil inconnu.")
-    key = None if just_created else _verify_code(profile, code)
+    key = _verify_code(profile, code)
     if profile.encrypted and key is None and db.key_for(db_file(profile)) is None:
         raise ProfileError("Profil chiffré : mot de passe nécessaire.")
     return _start_session(profile, key)

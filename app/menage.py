@@ -40,6 +40,10 @@ from app import backup, datadir, db, profiles
 COPY_REST = re.compile(
     r"(?:(?:auto|avant-suppression|avant-migration)-)?(?P<day>\d{4}-\d{2}-\d{2})-\d{6}\.db"
 )
+ANY_COPY = re.compile(
+    r"(?P<base>.+?)(?:-(?P<label>auto|avant-suppression|avant-migration))?"
+    r"-\d{4}-\d{2}-\d{2}-\d{6}\.db"
+)
 TRASH_REST = re.compile(r"(?P<day>\d{4}-\d{2}-\d{2})-\d{6}\.db")
 # Version mise de côté pendant un chiffrement (D-166), id du profil dans le nom depuis D-168.
 ASIDE_NAME = re.compile(r"\.avant-conversion-(?P<id>.+)-[0-9a-f]{16}\.db")
@@ -101,23 +105,52 @@ def _plain_file(path: Path) -> bool:
 
 
 def _owner(name: str, stems: Iterable[str], rest: re.Pattern) -> tuple[str, re.Match] | None:
-    """Base à qui appartient une copie : le plus long nom de base connu suivi d'une fin de nom
-    valable. « marie-auto-2026-…db » est une copie de « marie-auto » si ce profil existe, pas
-    une copie automatique de « marie »."""
-    for stem in sorted(stems, key=len, reverse=True):
-        if name.startswith(f"{stem}-") and (match := rest.fullmatch(name[len(stem) + 1 :])):
-            return stem, match
-    return None
+    """Base à qui appartient une copie : nom de base connu suivi d'une fin de nom valable.
+    None si deux bases conviennent (D-181) : « marie-auto-2026-…db » est une copie automatique de
+    « marie » ou une copie de « marie-auto », le nom seul ne le dit pas. Dans le doute, aucun des
+    deux profils ne la range. `profiles._unique_id` ne crée plus deux noms pareils."""
+    found = [
+        (stem, match)
+        for stem in stems
+        if name.startswith(f"{stem}-") and (match := rest.fullmatch(name[len(stem) + 1 :]))
+    ]
+    return found[0] if len(found) == 1 else None
+
+
+def stems_with_copies(copy_folder: bool = True) -> set[str]:
+    """Noms de base qui ont encore une copie dans les dossiers de sauvegarde, la corbeille ou les
+    versions mises de côté : un nouveau profil n'en reprend aucun (D-181). `copy_folder` faux :
+    sans le dossier de copie, qui peut être un disque lent."""
+    folders = [folder for _, folder in _backup_folders()] if copy_folder else [backup.backup_dir()]
+    folders += [
+        profiles.DATA_DIR / profiles.TRASH_SUBDIR,
+        profiles.DATA_DIR,
+        profiles.DATA_DIR / profiles.PROFILES_SUBDIR,
+    ]
+    stems: set[str] = set()
+    for folder in folders:
+        try:
+            names = [path.name for path in folder.iterdir()] if folder.is_dir() else []
+        except OSError:  # disque de copie débranché en route : ce dossier n'est pas lu
+            continue
+        for name in names:
+            if aside := ASIDE_NAME.fullmatch(name):
+                stems.add(aside["id"])
+            elif copy := ANY_COPY.fullmatch(name):
+                stems.add(copy["base"])
+                if copy["label"]:  # nom ambigu : les deux lectures sont écartées
+                    stems.add(f"{copy['base']}-{copy['label']}")
+    return stems
 
 
 def _backup_folders() -> list[tuple[str, Path]]:
     folders = [("sauvegardes", backup.backup_dir())]
     try:
         copy = backup.backup_copy_dir()
-    except RuntimeError:  # dossier de copie refusé : signalé ailleurs (Réglages, diagnostic)
-        copy = None
-    if copy is not None and copy.is_dir():
-        folders.append(("autre-disque", copy))
+        if copy is not None and copy.is_dir():
+            folders.append(("autre-disque", copy))
+    except (RuntimeError, OSError):  # refusé ou en erreur : signalé ailleurs (Réglages, diagnostic)
+        pass
     return folders
 
 
@@ -212,14 +245,18 @@ def _asides(
             )  # fmt: skip
 
 
-def _same_copy(old: Path, new: Path, live: bool) -> bool:
+def _same_copy(old: Path, new: Path, live: bool, copied: str | None) -> bool:
     """La copie de `old` est bien dans le dossier actuel : même empreinte pour une sauvegarde
     ou un fichier de la corbeille ; pour une base en service ou la liste des profils (qui ont
-    changé depuis), présente et plus récente que l'ancienne."""
+    changé depuis), l'original est resté tel que l'app l'a recopié (`copied`, D-181). Une date
+    plus récente ne prouvait rien : un autre profil a pu prendre ce nom."""
     if not _plain_file(new):
         return False
     if live:
-        return old.stat().st_mtime <= new.stat().st_mtime
+        journal = old.with_name(old.name + "-wal")  # écritures pas encore dans le fichier
+        if journal.is_file() and journal.stat().st_size:
+            return False
+        return copied is not None and copied == datadir.sha256(old)
     return old.stat().st_size == new.stat().st_size and datadir.sha256(old) == datadir.sha256(new)
 
 
@@ -237,11 +274,12 @@ def _legacy() -> Iterable[Item]:
     ):
         return
     proven, kept = [], 0
+    copied = datadir.copied_files(profiles.DATA_DIR)
     for rel in datadir.data_files(legacy):
         if rel.parts[0] not in LEGACY_TOPS or not _plain_file(old := legacy / rel):
             continue
         live = rel.parts[0] in (datadir.LIVE_BASE, datadir.REGISTRY, datadir.PROFILES_SUBDIR)
-        if _same_copy(old, profiles.DATA_DIR / rel, live):
+        if _same_copy(old, profiles.DATA_DIR / rel, live, copied.get(rel.as_posix())):
             proven.append(old)
         else:
             kept += 1

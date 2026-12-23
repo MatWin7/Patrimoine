@@ -3,6 +3,7 @@ copie vérifiée de l'ancien data/ sans jamais le modifier. Données FICTIVES un
 
 import hashlib
 import sqlite3
+import sys
 from contextlib import closing
 from pathlib import Path
 
@@ -216,6 +217,11 @@ def test_ancien_dossier_recopie_une_fois(tmp_path):
     new.mkdir()
     messages = datadir.adopt_legacy(new, old)
     assert "copiées et vérifiées" in messages[0] and "pas été touché" in messages[1]
+    avant = _empreintes(old)  # notées pour le ménage de l'ancien dossier (D-181)
+    noms = (BASE, "profils.json", "profils/alice.db")
+    assert datadir.copied_files(new) == {nom: avant[nom] for nom in noms}
+    if sys.platform != "win32":
+        assert (new / datadir.COPIED_NAME).stat().st_mode & 0o077 == 0
     assert _comptes(new / BASE) == ["PEA fictif"]
     # Lancement suivant : plus de copie, un simple rappel que l'ancien dossier existe encore.
     (new / BASE).unlink()
