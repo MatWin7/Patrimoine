@@ -552,6 +552,40 @@ def test_recreer_le_profil_demo_le_remet_a_neuf(data_dir):
     assert [p.id for p in profiles.load()].count(profiles.DEMO_ID) == 1
 
 
+def test_demo_n_ecrase_jamais_un_vrai_profil(data_dir):
+    """D-181 : un vrai profil au nom de la démo garde sa base ; un ancien, créé avec
+    l'identifiant de la démo, aussi."""
+    with TestClient(app) as client:
+        nouveau = client.post("/api/profiles", json={"name": "Démonstration"}).json()["id"]
+        assert nouveau != profiles.DEMO_ID
+        ancien = profiles.create("Ancien", code="2468", pid=profiles.DEMO_ID)
+        client.post(f"/api/profiles/{ancien.id}/open", json={"code": "2468"})
+        client.post("/api/accounts", json=PEA)
+        demo = client.post("/api/profiles/demo").json()
+        assert demo["demo"] is True and demo["id"] not in (nouveau, profiles.DEMO_ID)
+        assert client.post("/api/profiles/demo").json()["id"] == demo["id"]  # « Recréer »
+        assert names(client) == ["PEA fictif"]
+    assert [p.demo for p in profiles.load()].count(True) == 1
+
+
+def test_premier_ajout_simultane_n_ouvre_pas_le_profil_d_un_autre(data_dir, monkeypatch):
+    """Deux premiers ajouts au même instant : le second ne reçoit pas le profil protégé du
+    premier, il reste sur l'écran de choix (D-181)."""
+    creer = profiles.create
+
+    def double(name, *args, **kwargs):
+        monkeypatch.setattr(profiles, "create", creer)
+        creer("Marie", "2468", adopt_empty=True)
+        return creer(name, *args, **kwargs)
+
+    monkeypatch.setattr(profiles, "create", double)
+    with TestClient(app) as client:
+        res = client.post("/api/profiles", json={"name": "Paul", "adopt_empty": True})
+        assert res.status_code == 201
+        assert client.get("/api/profiles").json()["current"] is None
+        assert client.get("/api/accounts").status_code == 401
+
+
 def test_premier_lancement_base_vide_devient_le_profil_sans_principal(data_dir):
     with TestClient(app) as client:
         res = client.post("/api/profiles", json={"name": "Marie", "adopt_empty": True})

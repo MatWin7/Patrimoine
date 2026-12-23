@@ -4,6 +4,7 @@ passe ou clé de secours, copie vers un autre dossier, diagnostic, ménage des a
 Données fictives uniquement ; tout se passe dans des dossiers temporaires, jamais dans data/.
 """
 
+import json
 import os
 from urllib.parse import quote
 
@@ -378,14 +379,74 @@ def test_version_mise_de_cote_seule_bonne_jamais_proposee(client, data_dir):
     assert copies(client) == []
 
 
-def test_copie_d_un_profil_au_nom_proche_jamais_attribuee(client, data_dir):
+@pytest.mark.parametrize("nom", ["Marie auto", "Marie avant migration", "Marie avant suppression"])
+def test_profil_au_nom_d_une_copie_recoit_un_autre_identifiant(client, data_dir, nom):
+    """D-181 : ses copies ne se confondent jamais avec celles de « Marie »."""
     chiffrer(client)
-    client.post("/api/profiles", json={"name": "Marie auto"})
-    assert profiles.get("marie-auto") is not None
-    sienne = backup.backup_dir() / "marie-auto-2026-12-01-101010.db"
-    sienne.parent.mkdir(exist_ok=True)
-    sienne.write_bytes(db.SQLITE_HEADER + bytes(100))  # copie de « Marie auto », en clair
+    pid = client.post("/api/profiles", json={"name": nom}).json()["id"]
+    assert pid.startswith("marie-") and pid.endswith("-2")
+    de_marie = backup.backup_dir() / f"{pid.removesuffix('-2')}-2026-12-01-101010.db"
+    de_marie.parent.mkdir(exist_ok=True)
+    de_marie.write_bytes(db.SQLITE_HEADER + bytes(100))
+    (backup.backup_dir() / f"{pid}-2026-12-01-101010.db").write_bytes(b"copie de l'autre")
+    assert [i["name"] for i in copies(client)] == [de_marie.name]
+    client.post(f"/api/profiles/{pid}/open", json={})
+    client.post(f"/api/profiles/{pid}/encrypt", json={"password": MOT_DE_PASSE})
+    assert de_marie.name not in [i["name"] for i in copies(client, pid)]
+
+
+def test_copie_au_nom_ambigu_laissee_en_place(client, data_dir):
+    """Deux profils d'avant D-181 aux noms qui se confondent : aucun ne range cette copie."""
+    client.post("/api/profiles", json={"name": "Autre"})
+    liste = json.loads((data_dir / "profils.json").read_text(encoding="utf-8"))
+    autre = next(p for p in liste["profiles"] if p["id"] == "autre")
+    autre.update(id="marie-auto", file="profils/marie-auto.db")
+    (data_dir / "profils" / "autre.db").rename(data_dir / "profils" / "marie-auto.db")
+    (data_dir / "profils.json").write_text(json.dumps(liste), encoding="utf-8")
+    copie = backup.backup_dir() / "marie-auto-2026-12-01-101010.db"
+    copie.parent.mkdir(exist_ok=True)
+    copie.write_bytes(db.SQLITE_HEADER + bytes(100))
+    chiffrer(client)
     assert copies(client) == []
+    client.post("/api/profiles/marie-auto/open", json={})
+    client.post("/api/profiles/marie-auto/encrypt", json={"password": MOT_DE_PASSE})
+    assert copies(client, "marie-auto") == []
+
+
+def test_identifiant_refuse_dans_les_deux_sens():
+    assert profiles._unique_id("marie", {"marie-auto"}) == "marie-2"
+    assert profiles._unique_id("marie-auto", {"marie"}) == "marie-auto-2"
+    assert profiles._unique_id("paul", {"marie-auto"}) == "paul"
+
+
+def test_demo_ne_reprend_pas_les_copies_d_un_vrai_profil(client, data_dir):
+    """Un vrai profil à l'identifiant de la démo, supprimé : la rotation des copies de la démo
+    ne touche pas les siennes."""
+    dossier = backup.backup_dir()
+    dossier.mkdir(exist_ok=True)
+    (dossier / f"{profiles.DEMO_ID}-auto-2026-12-01-101010.db").write_bytes(b"copie fictive")
+    assert profiles.create_demo().id == f"{profiles.DEMO_ID}-2"
+
+
+def test_dossier_de_copie_en_erreur_n_empeche_pas_d_ajouter_un_profil(client, monkeypatch):
+    class EnErreur:
+        def is_dir(self):
+            raise OSError("disque de copie en erreur")
+
+    monkeypatch.setattr(backup, "backup_copy_dir", EnErreur)
+    assert client.post("/api/profiles", json={"name": "Paul"}).status_code == 201
+
+
+def test_identifiant_d_un_profil_supprime_jamais_repris(client, data_dir):
+    """Ses copies restent dans sauvegardes/ et la corbeille : un nouveau « Marie » ne les a pas."""
+    client.post("/api/profiles/principal/open", json={})
+    client.request("DELETE", "/api/profiles/marie", json={"confirm": "Marie"})
+    assert client.post("/api/profiles", json={"name": "Marie"}).json()["id"] == "marie-2"
+    chez_elle = backup.backup_dir() / "marie-auto-2026-12-01-101010.db"
+    chez_elle.write_bytes(db.SQLITE_HEADER + bytes(100))
+    client.post("/api/profiles/marie-2/open", json={})
+    client.post("/api/profiles/marie-2/encrypt", json={"password": MOT_DE_PASSE})
+    assert not [i for i in copies(client, "marie-2") if i["place"] == "sauvegardes"]
 
 
 def test_ancien_dossier_data_supprime_sauf_la_demo(client, data_dir, tmp_path_factory, monkeypatch):
@@ -405,9 +466,18 @@ def test_ancien_dossier_data_supprime_sauf_la_demo(client, data_dir, tmp_path_fa
     (ancien / "notes.txt").write_text("fichier du développeur", encoding="utf-8")
     monkeypatch.setattr(datadir, "LEGACY_DIR", ancien)
     chiffrer(client)
+    # Copie faite avant D-181 : rien ne prouve que les bases ont été recopiées, elles restent.
+    (sans_preuve,) = copies(client)
+    assert sans_preuve["files"] == 1 and sans_preuve["kept"] == 4
+    empreintes = {r: datadir.sha256(ancien / r) for r in ("profils.json", "profils/marie.db")}
+    (data_dir / datadir.COPIED_NAME).write_text(json.dumps({"files": empreintes}), encoding="utf-8")
     (item,) = copies(client)
     assert item["kind"] == "ancien-dossier" and item["files"] == 3 and item["kept"] == 2
     assert item["name"] == "data"
+    journal = ancien / "profils" / "marie.db-wal"
+    journal.write_bytes(b"ecritures en attente")  # l'ancienne base a servi depuis la copie
+    assert copies(client)[0]["files"] == 2
+    journal.unlink()
     ranger(client, ["ancien-dossier"], "supprimer", code=MOT_DE_PASSE)
     restants = sorted(p.relative_to(ancien).as_posix() for p in ancien.rglob("*") if p.is_file())
     assert restants == [

@@ -1474,3 +1474,15 @@ Suite d'un audit de sécurité. Trois écarts à ce que promettent D-118, D-161 
 - `SECURITY.md` remis à jour : chiffrement disponible, limites du mode navigateur.
 
 **Limites.** Sous WSL, la réservation vaut dans Linux, pas du côté de Windows où s'ouvre le navigateur. Essayé dans le conteneur sans IPv6 (127.0.0.2 joue le rôle de `::1`) ; la vraie adresse est essayée par la CI Linux, Windows et macOS quand la machine a IPv6.
+
+## D-181 · 2026-12-23 · Profils : démo, identifiants et copies ne se confondent plus
+
+Suite d'un audit de sécurité. L'identifiant d'un profil, tiré de son nom, sert aussi à nommer sa base et ses copies : deux profils ne doivent jamais pouvoir se partager un nom.
+
+- **Démo** : « Recréer » reconnaît le profil Démo à sa marque `demo`, plus à son identifiant. `demonstration` est réservé ; un vrai profil créé avec cet identifiant avant cette version est gardé, la démo prend un autre identifiant.
+- **Identifiants refusés** : ceux qui finissent comme une copie de sauvegarde (`-auto`, `-avant-suppression`, `-avant-migration`), et ceux qui ont encore une copie dans les sauvegardes, le dossier de copie, la corbeille ou les versions mises de côté (`menage.stems_with_copies`). Le nom affiché ne change pas : seul l'identifiant reçoit un numéro (« Marie auto » : `marie-auto-2`). Refusé aussi dans l'autre sens : `marie` quand `marie-auto` existe. La démo suit la même règle. Remplace la limite de D-168 sur l'identifiant d'un profil supprimé.
+- **Copie au nom ambigu** (deux profils d'avant cette version) : aucun des deux ne la voit ni ne la range. Écarté : l'attribuer au nom le plus long, qui pouvait être le mauvais.
+- **Ancien dossier `data/`** : la copie de D-119 note l'empreinte SHA-256 de chaque base d'origine (`ancien-dossier.json`). Le ménage ne propose de supprimer une base que si elle est restée identique et sans journal en attente ; une date plus récente ne prouvait rien. Copie faite avant cette version : pas d'empreinte, donc bases gardées, à supprimer soi-même.
+- **Premier profil** : ouvert d'office après vérification du code qui vient d'être choisi (`just_created` retiré). Deux ajouts au même instant ne donnent plus à l'un le profil de l'autre.
+
+**Limites.** Un dossier de copie débranché ou en erreur n'est pas lu au moment de choisir l'identifiant. Deux profils aux noms qui se confondent, créés avant cette version, gardent une rotation commune de leurs copies automatiques, et leurs copies ambiguës restent à ranger à la main.

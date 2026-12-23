@@ -41,6 +41,7 @@ STAGING_NAME = ".copie-en-cours"
 # Écrit avant de ranger la copie à sa place, effacé à la fin : tant qu'il existe, le dossier
 # n'a qu'une copie inachevée (jamais prise pour des données) et la liste de ce qui y a été rangé.
 MARKER_NAME = ".copie-inachevee.json"
+COPIED_NAME = "ancien-dossier.json"  # empreintes des bases recopiées de l'ancien data/ (D-181)
 LIVE_BASE = "patrimoine.db"  # base unique d'avant les profils (profiles.LEGACY_FILE)
 REGISTRY = "profils.json"
 PROFILES_SUBDIR = "profils"
@@ -330,6 +331,25 @@ def copy_data(source: Path, target: Path) -> int:
     return len(files)
 
 
+def _live_prints(source: Path) -> dict[str, str]:
+    """Empreinte des fichiers qui changeront après la copie : bases en service, liste des
+    profils. Elle prouve plus tard que l'original est bien celui qui a été recopié (D-181)."""
+    return {
+        rel.as_posix(): sha256(source / rel)
+        for rel in _files(source)
+        if _is_live_base(rel) or rel == Path(REGISTRY)
+    }
+
+
+def copied_files(target: Path) -> dict[str, str]:
+    """Empreintes notées à la copie de l'ancien data/ ; vide si elle date d'avant D-181."""
+    try:
+        files = json.loads((target / COPIED_NAME).read_text(encoding="utf-8"))["files"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return {}
+    return files if isinstance(files, dict) else {}
+
+
 def _legacy_running(legacy: Path) -> bool:
     """Une app d'avant D-119 tourne-t-elle encore sur l'ancien dossier ? (verrou D-118)"""
     from app.launcher import InstanceLock
@@ -366,7 +386,14 @@ def adopt_legacy(target: Path, legacy: Path | None = None) -> list[str]:
         raise DataDirError(
             "Une ancienne version de Patrimoine tourne encore : la fermer, puis relancer."
         )
+    before = _live_prints(legacy)  # avant la copie : une base changée pendant ne sera pas prouvée
     count = copy_data(legacy, target)
+    try:
+        body = json.dumps({"files": before}, indent=2)
+        (target / COPIED_NAME).touch(mode=0o600)  # comme profils.json : noms des profils
+        (target / COPIED_NAME).write_text(body, encoding="utf-8")
+    except OSError:
+        pass  # sans preuve, le ménage garde l'ancien dossier : rien de perdu
     return [
         f"Données copiées et vérifiées : {count} fichier(s) de {legacy} vers {target}.",
         f"L'ancien dossier {legacy} n'a pas été touché : le supprimer vous-même une fois vérifié.",
