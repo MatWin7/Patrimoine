@@ -685,8 +685,11 @@ def _matches(profile: Profile, code: str) -> bool:
     return hmac.compare_digest(digest, expected)  # même durée quel que soit l'écart
 
 
-def set_code(profile_id: str, new_code: str | None, current_code: str = "") -> Profile:
-    """Pose, change ou retire le code d'un profil ; l'ancien code est demandé s'il y en a un."""
+def set_code(
+    profile_id: str, new_code: str | None, current_code: str = "", keep: str | None = None
+) -> Profile:
+    """Pose, change ou retire le code d'un profil ; l'ancien code est demandé s'il y en a un.
+    Les autres sessions du profil sont fermées, sauf `keep`, celle qui fait la demande (D-180)."""
     profile = get(profile_id)
     if profile is None:
         raise ProfileError("Profil inconnu.")
@@ -702,9 +705,12 @@ def set_code(profile_id: str, new_code: str | None, current_code: str = "") -> P
         _check_password(new_code)
         key = _verify_code(profile, current_code, "Mot de passe actuel incorrect.")
         envelope = _wrap(key, _secret(new_code), PASSWORD_SCRYPT)
-        return _commit_encryption(profile, {**profile.encryption, "password": envelope})
-    _verify_code(profile, current_code, "Code actuel incorrect.")
-    return _update(profile_id, code=_hash(new_code) if new_code else None)
+        changed = _commit_encryption(profile, {**profile.encryption, "password": envelope})
+    else:
+        _verify_code(profile, current_code, "Code actuel incorrect.")
+        changed = _update(profile_id, code=_hash(new_code) if new_code else None)
+    _close_other_sessions(profile_id, keep)
+    return changed
 
 
 def remove_code(profile_id: str) -> Profile:
@@ -825,11 +831,20 @@ def open_session(profile_id: str, code: str = "", just_created: bool = False) ->
     return _start_session(profile, key)
 
 
+def _check_unchanged(profile: Profile) -> None:
+    """Sous `_lock` : code ou enveloppes changés depuis la lecture de `profile`, pendant la
+    vérification de l'ancien secret (scrypt, lent) : ni session, ni clé en mémoire (D-180)."""
+    current = get(profile.id)
+    if current is None or (current.code, current.encryption) != (profile.code, profile.encryption):
+        raise ProfileError("Le profil a changé entre-temps : recommence.")
+
+
 def _start_session(profile: Profile, key: bytes | None) -> str:
     # La session existe avant le déverrouillage : le balayage (D-166) ne voit jamais un profil
     # déverrouillé sans session pendant sa mise à jour, et n'oublie pas sa clé en route.
     token = secrets.token_urlsafe(32)
     with _lock:
+        _check_unchanged(profile)
         _failures.pop(profile.id, None)
         _sessions[token] = _Session(profile.id, _now())
     if key is not None:
@@ -868,6 +883,16 @@ def close_session(token: str | None) -> None:
     with _lock:
         _sessions.pop(token or "", None)
     _sweep()  # dernière session d'un profil chiffré : sa clé est oubliée tout de suite
+
+
+def _close_other_sessions(profile_id: str, keep: str | None) -> None:
+    """Protection d'un profil changée (code, mot de passe, chiffrement, clé de secours) : ses
+    sessions ouvertes avant sont fermées, sauf `keep` (D-180). On change souvent un code parce
+    que quelqu'un le connaît : cette personne ne doit pas garder le profil ouvert."""
+    with _lock:
+        others = [t for t, s in _sessions.items() if s.profile_id == profile_id and t != keep]
+        for token in others:
+            del _sessions[token]
 
 
 def reset_sessions() -> None:
@@ -1014,6 +1039,7 @@ def _unlock(profile: Profile, key: bytes) -> None:
 
     path = db_file(profile)
     with _lock:
+        _check_unchanged(profile)  # sinon l'ancienne clé remplacerait celle qui vient d'être tirée
         first = profile.id not in _unlocked
         db.remember_key(path, key)
         _unlocked[profile.id] = path
@@ -1140,7 +1166,7 @@ def _encryptable(profile: Profile) -> None:
         raise ProfileError("Le module de chiffrement (SQLCipher) ne se charge pas ici.")
 
 
-def encrypt(profile_id: str, password: str, current_code: str = "") -> str:
+def encrypt(profile_id: str, password: str, current_code: str = "", keep: str | None = None) -> str:
     """« Chiffrer ce profil » : sa base passe en SQLCipher, le mot de passe remplace le code.
     `current_code` : code actuel du profil s'il en a un. Renvoie la clé de secours, à montrer
     une seule fois : elle n'est gardée nulle part en clair."""
@@ -1160,11 +1186,12 @@ def encrypt(profile_id: str, password: str, current_code: str = "") -> str:
         encryption=envelopes,
         code=None,
     )
+    _close_other_sessions(profile_id, keep)
     _start_sweeper()
     return format_recovery_key(recovery)
 
 
-def decrypt(profile_id: str, password: str) -> Profile:
+def decrypt(profile_id: str, password: str, keep: str | None = None) -> Profile:
     """« Ne plus chiffrer » : la base repasse en clair ; le mot de passe reste comme code du
     profil (même protection dans l'app, plus aucune hors de l'app)."""
     profile = get(profile_id)
@@ -1174,18 +1201,21 @@ def decrypt(profile_id: str, password: str) -> Profile:
         raise ProfileError("Ce profil n'est pas chiffré.")
     key = _verify_code(profile, password, "Mot de passe incorrect.")
     code = _hash(password)
-    return _replace_base(
+    changed = _replace_base(
         profile,
         lambda src, dst: db.convert(src, dst, source_key=key.hex(), target_key=None),
         key_after=None,
         encryption=None,
         code=code,
     )
+    _close_other_sessions(profile_id, keep)
+    return changed
 
 
 def recover(profile_id: str, recovery_key: str, new_password: str) -> str:
     """Mot de passe oublié : la clé de secours ouvre le profil et un nouveau mot de passe est
-    choisi. La clé de secours reste la même. Renvoie un jeton de session."""
+    choisi. La clé de secours reste la même. Les sessions déjà ouvertes sont fermées (D-180).
+    Renvoie un jeton de session."""
     profile = get(profile_id)
     if profile is None:
         raise ProfileError("Profil inconnu.")
@@ -1195,6 +1225,7 @@ def recover(profile_id: str, recovery_key: str, new_password: str) -> str:
     key = _verify_code(profile, recovery_key, "Clé de secours incorrecte.", recovery=True)
     envelope = _wrap(key, _secret(new_password), PASSWORD_SCRYPT)
     profile = _commit_encryption(profile, {**profile.encryption, "password": envelope})
+    _close_other_sessions(profile_id, keep=None)
     return _start_session(profile, key)
 
 
@@ -1212,7 +1243,7 @@ def _commit_encryption(profile: Profile, encryption: dict) -> Profile:
         return target
 
 
-def new_recovery_key(profile_id: str, password: str) -> str:
+def new_recovery_key(profile_id: str, password: str, keep: str | None = None) -> str:
     """Nouvelle clé de secours : la base est rechiffrée avec une nouvelle clé de données, que
     le mot de passe et la nouvelle clé de secours enveloppent. L'ancienne clé de secours, perdue
     ou vue par un autre, n'ouvre plus la base. Elle ouvre encore les anciennes copies de
@@ -1232,6 +1263,7 @@ def new_recovery_key(profile_id: str, password: str) -> str:
         key_after=data_key,
         encryption=envelopes,
     )
+    _close_other_sessions(profile_id, keep)
     return format_recovery_key(recovery)
 
 

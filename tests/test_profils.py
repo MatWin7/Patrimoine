@@ -155,6 +155,40 @@ def test_seul_le_profil_ouvert_change_son_code(data_dir):
         assert client.post("/api/profiles/marie/open", json={"code": "2222"}).status_code == 200
 
 
+def test_changer_le_code_ferme_les_autres_sessions(data_dir):
+    """D-180 : la page qui change le code reste ouverte, toutes les autres sont fermées."""
+    profiles.create("Marie", code="1111")
+    ailleurs = profiles.open_session("marie", "1111")
+    principal = profiles.open_session("principal")
+    with TestClient(app) as client:
+        client.post("/api/profiles/marie/open", json={"code": "1111"})
+        faux = client.put("/api/profiles/marie/code", json={"current": "0000", "new": "2222"})
+        assert faux.status_code == 400
+        assert profiles.session_profile(ailleurs)  # code refusé : rien ne change
+        ok = client.put("/api/profiles/marie/code", json={"current": "1111", "new": "2222"})
+        assert ok.status_code == 200
+        assert client.get("/api/accounts").status_code == 200
+    assert profiles.session_profile(ailleurs) is None
+    assert profiles.session_profile(principal).id == "principal"  # autre profil : intact
+
+
+def test_code_change_pendant_une_ouverture(data_dir, monkeypatch):
+    """L'ancien code vérifié juste avant le changement n'ouvre plus de session (D-180)."""
+    profiles.create("Marie", code="1111")
+    verifier = profiles._verify_code
+
+    def lente(profile, code, *args, **kwargs):
+        cle = verifier(profile, code, *args, **kwargs)
+        monkeypatch.setattr(profiles, "_verify_code", verifier)
+        profiles.set_code("marie", "2222", "1111")
+        return cle
+
+    monkeypatch.setattr(profiles, "_verify_code", lente)
+    with pytest.raises(profiles.ProfileError, match="entre-temps"):
+        profiles.open_session("marie", "1111")
+    assert profiles.open_session("marie", "2222")
+
+
 def test_renommer_un_autre_profil_protege_demande_son_code(data_dir):
     """D-154 : comme pour la suppression, le nom d'un autre profil protégé ne change qu'avec son
     code ; son propre profil (déjà ouvert) et un profil sans code se renomment sans."""

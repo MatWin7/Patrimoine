@@ -180,7 +180,7 @@ ALLOWED_HOSTS = {"localhost", "127.0.0.1"}
 async def check_host(request: Request, call_next):
     host = request.headers.get("host", "").rsplit(":", 1)[0].lower()
     if host not in ALLOWED_HOSTS:
-        return PlainTextResponse("Adresse refusée. Ouvre l'app avec http://localhost.", 400)
+        return PlainTextResponse("Adresse refusée. Ouvre Patrimoine depuis son icône.", 400)
     return await call_next(request)
 
 
