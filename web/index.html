@@ -84,7 +84,7 @@
         <a href="#performance" data-tab="performance"><span class="tab-label">Performance</span></a>
         <a href="#visualisations" data-tab="visualisations"><span class="tab-label">Visualisations</span></a>
         <a href="#projection" data-tab="projection"><span class="tab-label">Projection<span class="tab-more"> et objectifs</span></span></a>
-        <a href="#revenus" data-tab="revenus"><span class="tab-label">Revenus<span class="tab-more"> et frais</span></span></a>
+        <a href="#revenus" data-tab="revenus"><span class="tab-label">Revenus<span class="tab-more"> et frais</span></span> <span class="tab-badge" id="dividends-badge" hidden></span></a>
         <a href="#fiscalite" data-tab="fiscalite"><span class="tab-label">Fiscalité</span></a>
         <a href="#crypto" data-tab="crypto"><span class="tab-label"><span class="tab-more">Rendements </span>crypto</span></a>
         <a href="#positions" data-tab="positions"><span class="tab-label">Positions<span class="tab-more"> et opérations</span></span></a>
@@ -468,10 +468,24 @@
   </div>
 
   <div class="page" data-page="revenus" hidden>
+    <section class="card" id="card-dividends" data-card="dividendes-a-valider" hidden>
+      <div class="card-head">
+        <h2>Dividendes à valider <button type="button" class="tip" data-tip="Publiés par Yahoo : dividende par action × quantité détenue la veille du détachement, le jour à partir duquel un acheteur n'y a plus droit. Montant brut : corrige-le d'après ton relevé, avec la date du versement. Un impôt saisi est déduit du montant." aria-label="Plus d'infos">?</button></h2>
+        <span class="part-head">
+          <button type="button" class="secondary" id="dividends-skip-all">Tout ignorer</button>
+          <button type="button" id="dividends-confirm-all">Tout valider</button>
+        </span>
+      </div>
+      <div class="table-scroll"><table id="dividends-table">
+        <thead><tr><th data-sort="ex_date"><button type="button" class="sort">Détachement</button></th><th data-sort="asset"><button type="button" class="sort">Ligne</button></th><th class="num" data-sort="per_share"><button type="button" class="sort">Par action</button></th><th class="num" data-sort="quantity"><button type="button" class="sort">Quantité</button></th><th>Versé le</th><th data-sort="amount"><button type="button" class="sort">Montant reçu</button></th><th>Impôt retenu</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+    </section>
     <section class="card" data-card="dividendes-et-coupons">
       <div class="card-head">
         <h2>Dividendes et coupons</h2>
-        <span class="muted small">Saisis-les dans « Gérer » (type Dividende), ou importe-les en CSV</span>
+        <button type="button" class="chip" id="dividends-restore" hidden></button>
+        <span class="muted small">Proposés quand Yahoo les publie, saisis dans « Gérer » ou importés en CSV</span>
       </div>
       <dl id="income-kpis" class="kpis"></dl>
       <div class="chart"><canvas id="chart-income" aria-label="Dividendes reçus par mois"></canvas></div>

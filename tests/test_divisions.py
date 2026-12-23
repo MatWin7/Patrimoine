@@ -160,12 +160,12 @@ def yahoo_split(day, num, den):
 def test_yahoo_lit_les_divisions():
     events = yahoo_split(DIVISION, 10, 1) | {"x": {"date": "?", "numerator": 1}}
     server = FakeYahoo({DIVISION: 120.0}, events)
-    _, closes_, found = yahoo.get_history_and_splits(
+    _, closes_, found, _ = yahoo.get_history_and_events(
         fake_client(server), "FAKE", date(2024, 1, 1), date(2024, 6, 30)
     )
     assert found == [(DIVISION, D(10), D(1))]  # l'entrée illisible est laissée de côté
     assert closes_ == [(DIVISION, D("120.0"))]
-    assert server.requests[0].url.params["events"] == "split"
+    assert server.requests[0].url.params["events"] == "div,split"
 
 
 @pytest.fixture
@@ -184,6 +184,7 @@ def test_historique_redemande_et_division_proposee(conn):
             " VALUES (?, ?, ?, 'USD', 'yahoo')",
             (stock.id, day.isoformat(), close),
         )
+    conn.execute("INSERT INTO dividend_check VALUES (?, '2024-01-01')", (stock.id,))
     # Après la division, Yahoo donne les clôtures d'avant divisées par 10.
     server = FakeYahoo(
         {date(2024, 6, 3): 120.0, date(2024, 6, 7): 121.0, DIVISION: 122.0},
@@ -322,6 +323,7 @@ def test_division_depuis_le_dernier_jour_stocke_redemande_tout(conn):
         " VALUES (?, '2024-06-07', '125', 'USD', 'yahoo')",
         (stock.id,),
     )
+    conn.execute("INSERT INTO dividend_check VALUES (?, '2024-01-01')", (stock.id,))
     server = FakeYahoo({date(2024, 6, 7): 100.0, DIVISION: 101.0}, yahoo_split(DIVISION, 5, 4))
     prices.update_history(
         conn, [(stock, date(2024, 6, 7))], fake_client(server), today=date(2024, 6, 11)

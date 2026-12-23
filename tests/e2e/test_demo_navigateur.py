@@ -90,6 +90,32 @@ def test_saisie_d_une_operation(page):
     assert page.problemes == []
 
 
+def test_dividendes_a_valider(page):
+    """D-171 : impôt saisi déduit du montant, tri sans perdre la saisie, validation, ignoré revu."""
+    avant = operations(page)
+    page.goto(f"{page.adresse}/#revenus")
+    lignes = page.locator("#dividends-table tbody tr")
+    expect(lignes).to_have_count(3)
+    expect(page.locator("#dividends-badge")).to_have_text("3")
+    ligne = lignes.filter(has_text="PEA démo")
+    brut = float(ligne.locator("[data-key$=amount]").input_value().replace(",", "."))
+    ligne.locator("[data-key$=tax]").fill("1,50")
+    net = f"{brut - 1.5:.2f}".replace(".", ",")
+    expect(ligne.locator("[data-key$=amount]")).to_have_value(net)
+    page.locator("#dividends-table th[data-sort=asset] button").click()
+    expect(ligne.locator("[data-key$=amount]")).to_have_value(net)
+    ligne.get_by_role("button", name="Valider").click()
+    expect(page.get_by_text("Dividende de ETF Émergents fictif enregistré.")).to_be_visible()
+    expect(lignes).to_have_count(2)
+    assert operations(page) == avant + 1
+    page.locator("#dividends-skip-all").click()
+    page.locator("#dlg-ask button[type=submit]").click()
+    expect(page.locator("#card-dividends")).to_be_hidden()
+    page.locator("#dividends-restore").click()
+    expect(lignes).to_have_count(2)
+    assert page.problemes == []
+
+
 def test_import_d_un_csv_fictif(page):
     """Le fichier fictif contient 1 opération valable, un doublon, une date impossible et des
     actifs inconnus : seule l'opération valable est importée."""

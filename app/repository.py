@@ -5,7 +5,7 @@ from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 
-from app import prices
+from app import dividends, prices
 from app.db import from_db, to_db
 from app.debts import Debt
 from app.models import CASH_ENTERED, Account, Asset, Operation
@@ -42,7 +42,14 @@ def _account(
     elif row["kind"] in CASH_ENTERED and cash_date is not None:
         # CTO, crypto, Autre (D-075) : solde saisi, puis les opérations suivantes rejouées ; un
         # achat sans assez d'espèces compte un versement supposé, comme D-062.
-        after = [o for o in mine if o.id > row["cash_op_id"]]
+        # Dividende proposé puis validé après coup (D-171) : versé avant la saisie du solde, il y
+        # est déjà ; le compter gonflerait les espèces de tous les dividendes passés.
+        after = [
+            o
+            for o in mine
+            if o.id > row["cash_op_id"]
+            and not (o.source == dividends.SOURCE and o.op_date <= cash_date)
+        ]
         cash, implied = replay_cash(from_db(row["cash"]), row["currency"], after)
         before = Decimal("0")  # l'ancien champ « Versements » ne sert plus à ces comptes
     else:
@@ -311,6 +318,8 @@ def update_asset(
     if (old.ticker, old.coingecko_id) != (ticker, coingecko_id):
         conn.execute("DELETE FROM price WHERE asset_id = ?", (asset_id,))
         conn.execute("DELETE FROM price_history WHERE asset_id = ?", (asset_id,))
+        conn.execute("DELETE FROM dividend WHERE asset_id = ?", (asset_id,))
+        conn.execute("DELETE FROM dividend_check WHERE asset_id = ?", (asset_id,))
     return get_asset(conn, asset_id)
 
 
@@ -480,6 +489,19 @@ def remove_with_operations(
             f"UPDATE operation SET {column} = ? WHERE {column} = ?", (target_id, item_id)
         ).rowcount
         conn.execute(f"UPDATE recurring SET {column} = ? WHERE {column} = ?", (target_id, item_id))
+        # Dividende déjà traité des deux côtés (D-171) : la ligne validée l'emporte sur l'ignorée,
+        # sinon celle de la cible reste.
+        other = "asset_id" if column == "account_id" else "account_id"
+        conn.execute(
+            f"DELETE FROM dividend_done WHERE {column} = ? AND operation_id IS NULL AND EXISTS"
+            f" (SELECT 1 FROM dividend_done b WHERE b.{column} = ? AND b.operation_id IS NOT NULL"
+            f" AND b.{other} = dividend_done.{other} AND b.ex_date = dividend_done.ex_date)",
+            (target_id, item_id),
+        )
+        conn.execute(
+            f"UPDATE OR IGNORE dividend_done SET {column} = ? WHERE {column} = ?",
+            (target_id, item_id),
+        )
     conn.execute(f"DELETE FROM {table} WHERE id = ?", (item_id,))
     compute_positions(list_operations(conn))
     return count
@@ -588,6 +610,44 @@ def delete_split(conn: sqlite3.Connection, split_id: int) -> bool:
     if split.status == "appliquee":
         prices.forget_history(conn, split.asset_id)
     return True
+
+
+# --- Dividendes proposés (D-171) -------------------------------------------------
+
+
+def list_dividends(conn: sqlite3.Connection) -> list[dividends.Dividend]:
+    rows = conn.execute("SELECT * FROM dividend ORDER BY ex_date, asset_id")
+    return [
+        dividends.Dividend(
+            r["asset_id"], date.fromisoformat(r["ex_date"]), from_db(r["amount"]), r["currency"]
+        )
+        for r in rows
+    ]
+
+
+def list_dividends_done(conn: sqlite3.Connection) -> list[tuple[int, int, date, int | None]]:
+    """Propositions traitées : (actif, compte, détachement, opération ou None si ignorée)."""
+    rows = conn.execute("SELECT asset_id, account_id, ex_date, operation_id FROM dividend_done")
+    return [(r[0], r[1], date.fromisoformat(r[2]), r[3]) for r in rows]
+
+
+def mark_dividend_done(
+    conn: sqlite3.Connection,
+    asset_id: int,
+    account_id: int,
+    ex_date: date,
+    operation_id: int | None,
+) -> None:
+    conn.execute(
+        "INSERT INTO dividend_done (asset_id, account_id, ex_date, operation_id)"
+        " VALUES (?, ?, ?, ?)",
+        (asset_id, account_id, ex_date.isoformat(), operation_id),
+    )
+
+
+def restore_skipped_dividends(conn: sqlite3.Connection) -> int:
+    """Les propositions ignorées reviennent. Renvoie leur nombre."""
+    return conn.execute("DELETE FROM dividend_done WHERE operation_id IS NULL").rowcount
 
 
 def create_trade(
@@ -703,7 +763,18 @@ def update_operation(
     note: str | None,
 ) -> Operation:
     """Corrige une opération en gardant son id : si elle comptait déjà dans les espèces saisies,
-    elle y reste ; sinon sa correction s'y répercute. Positions revérifiées comme à l'ajout."""
+    elle y reste ; sinon sa correction s'y répercute. Positions revérifiées comme à l'ajout.
+
+    Dividende validé (D-171) passé sur un autre compte, actif ou type : il devient une saisie
+    ordinaire, rapprochée à sa nouvelle place."""
+    old = get_operation(conn, operation_id)
+    if old.source == dividends.SOURCE and (old.account_id, old.asset_id, old.op_type) != (
+        account_id,
+        asset_id,
+        op_type,
+    ):
+        conn.execute("DELETE FROM dividend_done WHERE operation_id = ?", (operation_id,))
+        conn.execute("UPDATE operation SET source = 'manuel' WHERE id = ?", (operation_id,))
     conn.execute(
         "UPDATE operation SET account_id = ?, asset_id = ?, op_date = ?, op_type = ?,"
         " quantity = ?, unit_price = ?, amount = ?, fees = ?, currency = ?, note = ?"

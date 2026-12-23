@@ -267,11 +267,14 @@ async function refresh(force = false) {
   renderPortfolio(portfolio, await overviewView(portfolio));
   renderFilterButton();
   refreshDataHealth().catch(() => {}); // sans réseau ; après le portefeuille : les cours sont à jour (D-164)
+  refreshDividends().catch((err) => showMessage(err.message, true)); // sans réseau : déjà connus
   // Après le portefeuille : la courbe finit au cours qui vient d'être mis en cache.
   refreshHistory()
     .catch((err) => {
       $("history-status").textContent = `Évolution indisponible : ${frenchError(err.message)}`;
     })
+    .then(() => refreshDividends()) // arrivés avec l'historique des cours (D-171)
+    .catch((err) => showMessage(err.message, true))
     .then(() => refreshPerformance()) // après l'historique : les clôtures sont déjà à jour
     .catch((err) => {
       $("perf-status").textContent = `Performance indisponible : ${frenchError(err.message)}`;

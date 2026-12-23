@@ -397,6 +397,7 @@ def test_historique_lu_en_pence_avant_la_correction_est_redemande(conn):
             " VALUES (?, ?, ?, 'GBP', 'yahoo')",
             (stock.id, day.isoformat(), close),
         )
+    conn.execute("INSERT INTO dividend_check VALUES (?, '2025-01-01')", (stock.id,))
     server = Yahoo("GBp", [3701.0, 3732.5])
     start = date(2025, 12, 1)
     prices.update_history(conn, [(stock, start)], fake_client(server), today=date(2026, 1, 9))

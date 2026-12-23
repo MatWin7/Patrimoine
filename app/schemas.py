@@ -411,6 +411,37 @@ class RecurringConfirmIn(Entree):
         return TradeIn.pas_dans_le_futur(value)
 
 
+class DividendKeyIn(Entree):
+    """Dividende proposé (D-171) : l'actif, le compte et le jour de détachement."""
+
+    asset_id: int
+    account_id: int
+    ex_date: date
+
+
+class DividendConfirmIn(DividendKeyIn):
+    """Dividende validé, tel que le relevé le montre : jour du versement et montant net reçu."""
+
+    op_date: date
+    amount: Decimal = Field(gt=0, allow_inf_nan=False)
+    tax_withheld: Decimal | None = Field(default=None, ge=0, allow_inf_nan=False)
+
+    @model_validator(mode="after")
+    def dates(self):
+        TradeIn.pas_dans_le_futur(self.op_date)
+        if self.op_date < self.ex_date:
+            raise ValueError("Un dividende est versé après son détachement : vérifie la date.")
+        return self
+
+
+class DividendsConfirmIn(Entree):
+    items: Annotated[list[DividendConfirmIn], Field(min_length=1, max_length=2000)]
+
+
+class DividendsSkipIn(Entree):
+    items: Annotated[list[DividendKeyIn], Field(min_length=1, max_length=2000)]
+
+
 class ValuationIn(Entree):
     """Valeur totale d'une ligne à valeur saisie (D-056), à une date."""
 

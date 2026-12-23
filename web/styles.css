@@ -619,6 +619,9 @@ dialog.import-dialog input[type="checkbox"] { width: auto; }
 .recurring-table td:nth-child(5), .recurring-table td:nth-child(6) { width: 110px; }
 .recurring-table td:nth-child(7) { width: 70px; }
 .recurring-table tr.later td { color: var(--text-3); }
+#dividends-table input { width: 100%; min-width: 0; padding: var(--s-1) var(--s-2); }
+#dividends-table td:nth-child(5) { width: 150px; min-width: 140px; }
+#dividends-table td:nth-child(6), #dividends-table td:nth-child(7) { width: 110px; min-width: 90px; }
 #recurring-pending { margin-bottom: var(--s-4); }
 #recurring-pending[hidden] { display: none; }
 
