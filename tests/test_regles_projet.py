@@ -3,7 +3,10 @@
 import ast
 import re
 import sqlite3
+import subprocess
 from pathlib import Path
+
+import pytest
 
 from app import db
 
@@ -141,3 +144,53 @@ def test_fichiers_de_la_page_tous_charges_dans_l_ordre():
     assert charges[0] == "app.js" and charges[-1] == "app/demarrage.js"
     assert len(charges) == len(set(charges))
     assert set(charges[1:]) == sur_disque
+
+
+# Bases, relevés et secrets : jamais dans le dépôt, public (règles 2, 4 et 5).
+FICHIER_INTERDIT = re.compile(
+    r"\.(db|sqlite3?|db-wal|db-shm|bak|patrimoine|csv|tsv|xlsx?|ods|ofx|qif|pdf)$|(^|/)\.env(\.|$)",
+    re.I,
+)
+FICHIER_ADMIS = re.compile(r"^tests/fixtures/[\w.-]+$|(^|/)\.env\.example$")
+IBAN = re.compile(r"\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){3,7}(?: ?[A-Z0-9]{1,3})?\b")
+
+
+def iban_valide(texte: str) -> bool:
+    """Clé de contrôle d'un IBAN (modulo 97) : écarte ce qui n'en a que l'allure, et les numéros
+    inventés faits d'un seul chiffre répété (FR76 0000…)."""
+    brut = texte.replace(" ", "")
+    if len(set(brut[4:])) == 1:
+        return False
+    return int("".join(str(int(c, 36)) for c in brut[4:] + brut[:4])) % 97 == 1
+
+
+def test_iban_reconnu():
+    """IBAN d'exemple public de la norme, coupé ici pour ne pas déclencher le contrôle suivant."""
+    exemple = "GB82 WEST 1234 " + "5698 7654 32"
+    assert IBAN.fullmatch(exemple) and iban_valide(exemple)
+    assert not iban_valide(exemple.replace("82", "83"))
+
+
+def test_aucune_donnee_reelle_dans_le_depot():
+    """Les hooks de .claude/ ne tournent pas dans les fils d'un projet (D-170) : ce contrôle, en CI
+    et avant chaque push, refuse une base, un relevé, un .env ou un IBAN parmi les fichiers suivis
+    ou sur le point de l'être."""
+    try:
+        liste = subprocess.run(
+            ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+            cwd=RACINE,
+            capture_output=True,
+            check=True,
+        ).stdout.decode("utf-8")
+    except (OSError, subprocess.CalledProcessError):
+        pytest.skip("pas un dépôt git (archive d'une version)")
+    fichiers = [f for f in liste.split("\0") if f and (RACINE / f).is_file()]
+    assert fichiers
+    interdits = [f for f in fichiers if FICHIER_INTERDIT.search(f) and not FICHIER_ADMIS.search(f)]
+    assert interdits == []
+    avec_iban = []
+    for f in fichiers:
+        texte = (RACINE / f).read_bytes().decode("utf-8", errors="ignore")
+        if any(iban_valide(m.group()) for m in IBAN.finditer(texte)):
+            avec_iban.append(f)  # le nom seul : le message d'échec ne recopie pas l'IBAN
+    assert avec_iban == []

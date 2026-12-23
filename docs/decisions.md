@@ -1438,3 +1438,14 @@ Base existante : mise à jour au prochain lancement, copie `avant-migration` d'a
 **Limites connues.** Si SQLCipher ne se charge pas (Smart App Control), la case « Chiffrer » échoue avec le message du serveur : décocher pour continuer ; la page ne sait pas l'annoncer d'avance. Si le chiffrement échoue après la création, le profil existe avec ce mot de passe comme code (message du serveur) mais la liste n'est pas rechargée.
 
 **Non vérifié.** Essais sous Linux (Chromium d'essai : clair, sombre, 390 px). Non essayé sous Windows et macOS : fenêtres WebView2 et WebKit (impression de la clé, `window.print()` peut ne rien faire dans la fenêtre pywebview), lecture de FileVault, libellés exacts des menus du guide pour le disque (Windows 10/11 Famille ou Pro, macOS récent).
+
+## D-170 · 2026-12-23 · Configuration Claude Code revue pour Opus 5.6
+**Pourquoi** : audit de `CLAUDE.md` et de `.claude/` face à « Getting the most out of Opus 5.6 » (21 décembre 2026) et « Rethinking Claude Code best practices » (16 décembre 2026). Il complète D-084 et D-113, dont il remplace les points ci-dessous.
+- **Hooks inactifs dans les fils** : un fil d'un projet claude.ai ne lit pas `.claude/settings.json`. Constaté : une commande que `garde_donnees.py` doit refuser est passée. Le hook reste (session locale) ; ses interdits sont écrits dans `CLAUDE.md`, et `test_aucune_donnee_reelle_dans_le_depot` refuse une base, un relevé, un `.env` ou un IBAN parmi les fichiers du dépôt. Limite : le test protège ce qui est publié, pas ce qu'un fil lit.
+- **`scripts/verifier.sh`** : lint, formatage, syntaxe du front et tests en une commande à sortie courte. Tests en parallèle (`pytest-xdist`, développement seulement) : 1 min 29 s au lieu de 4 min 16 s sur 4 cœurs. La CI garde ses étapes, sans parallélisme.
+- **`verificateur` supprimé** : il s'arrêtait au premier échec (`-x`) et le script rend une sortie aussi courte sans sous-agent.
+- **`capture-ui` remplacé par `scripts/captures.py`** : le sous-agent réécrivait son script à chaque appel et le fil devait revoir ses images. Le script est dans le dépôt, lancé sur le serveur d'essai D-160 (démo fictive, réseau coupé), et le fil regarde lui-même les images.
+- **`CLAUDE.md` allégé** : architecture et modèle dans `docs/architecture.md`, lu au besoin ; restent règles, commandes, pièges invisibles dans le code, façon de travailler, conventions du front.
+- **Section « Vérification »** : Opus 5.6 contrôle davantage de lui-même ; une limite est fixée (suite complète une fois, deux passes sur le visuel), levée pour calculs, migrations, chiffrement et confidentialité.
+- **Skill `avant-pr`** : `disable-model-invocation` retiré, Claude ne pouvait pas la lancer alors que `CLAUDE.md` la demande.
+- Inchangés : `Explore`, `relecteur-calculs`, `gardien-confidentialite`, `analyste-import`, `nouvelle-migration`.
