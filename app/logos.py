@@ -1,6 +1,7 @@
 """Logos des actifs (D-173) : celui d'une crypto vient de CoinGecko, une fois, puis reste dans la
 base du profil ; pour tout actif, l'utilisateur peut déposer une image. Sinon, un logo livré avec
-l'app (app/brands.py, D-193). Sans logo, la page affiche les initiales.
+l'app (app/brands.py, D-193) ; si l'utilisateur l'a accepté, une action que l'app ne connaît pas
+est cherchée une fois chez Wikimedia (D-194). Sans logo, la page affiche les initiales.
 
 Une image reçue du réseau, de la page ou d'une base restaurée n'est servie que si son en-tête est
 celui d'un PNG, d'un JPEG ou d'un WebP : jamais de SVG, qui peut contenir du code. Elle part dans
@@ -9,17 +10,24 @@ une réponse JSON, en `data:` : la page la dessine sans autre requête.
 
 import base64
 import binascii
+import random
 import re
+from datetime import date, timedelta
 
 import httpx2
 
-from app import brands, config, providers, repository
-from app.providers import coingecko
+from app import brands, config, preferences, providers, repository
+from app.providers import coingecko, wikimedia
 
 MAX_BYTES = 100_000  # 128 px de côté pèsent quelques Ko
 MAX_PIXELS = 512  # de côté
 COINGECKO, IMAGE, NONE = "coingecko", "image", "aucun"
 APP = "app"  # livré avec l'app : déduit à la lecture, jamais écrit dans la base
+# Trouvé en ligne : la base écrit « coingecko » pour les deux sources (D-194, pas de migration) ;
+# un actif sans identifiant CoinGecko n'a pu recevoir le sien que de Wikimedia.
+WIKIMEDIA = "wikimedia"
+ONLINE_KEY = "logos-en-ligne"  # préférence du profil : {"active": bool, "cherches": {ISIN: jour}}
+RETRY_DAYS = 90  # logo introuvable : nouvel essai plus tard
 
 
 class LogoError(ValueError):
@@ -100,10 +108,18 @@ def forget(conn, asset_id: int, *, keep_image: bool = False) -> None:
     )
 
 
+def forget_found(conn, asset_id: int) -> None:
+    """ISIN corrigé : le logo trouvé pour l'ancien s'en va, un choix de l'utilisateur reste."""
+    conn.execute("DELETE FROM asset_logo WHERE asset_id = ? AND source = ?", (asset_id, COINGECKO))
+
+
 def all_logos(conn) -> dict[int, dict]:
     """{actif: {source, src}} ; `src` : adresse `data:` prête à afficher, None sans image."""
     out = {}
-    for row in conn.execute("SELECT asset_id, source, data FROM asset_logo"):
+    for row in conn.execute(
+        "SELECT l.asset_id, l.source, l.data, a.coingecko_id FROM asset_logo l"
+        " JOIN asset a ON a.id = l.asset_id"
+    ):
         src = None
         try:
             kind = media_type(base64.b64decode(row["data"] or "", validate=True))
@@ -111,7 +127,10 @@ def all_logos(conn) -> dict[int, dict]:
             kind = None
         if kind:
             src = f"data:{kind};base64,{row['data']}"
-        out[row["asset_id"]] = {"source": row["source"], "src": src}
+        source = row["source"]
+        if source == COINGECKO and not row["coingecko_id"]:
+            source = WIKIMEDIA
+        out[row["asset_id"]] = {"source": source, "src": src}
     return out
 
 
@@ -145,13 +164,89 @@ def fetch(client: httpx2.Client, wanted: dict[int, str]) -> dict[int, bytes | No
     """Images trouvées ; None : CoinGecko a répondu et n'en a pas de lisible. Un actif absent du
     résultat n'a pas eu de réponse : nouvel essai à la prochaine ouverture."""
     urls = coingecko.get_images(client, sorted(set(wanted.values())), config.coingecko_api_key())
-    found: dict[str, bytes | None] = {coin: None for coin in wanted.values() if coin not in urls}
-    for coin, url in urls.items():
+    return _images(wanted, urls, lambda url: providers.get_image(client, url, MAX_BYTES))
+
+
+def _images(
+    wanted: dict[int, str], sources: dict[str, str], get, failures: int = 1
+) -> dict[int, bytes | None]:
+    """{actif: image ou None}, d'après {code: où la prendre} ; un code sans source vaut None.
+    Arrêt après `failures` refus passagers : les demandes suivantes attendraient autant."""
+    found: dict[str, bytes | None] = {c: None for c in wanted.values() if c not in sources}
+    for code, where in sources.items():
         try:
-            data = coingecko.get_image(client, url, MAX_BYTES)
+            data = get(where)
         except providers.Unreachable:
-            break  # source muette ou saturée : les suivantes attendraient autant
+            failures -= 1
+            if failures == 0:
+                break
+            continue
         except providers.ProviderError:  # absente, déplacée ou trop lourde : pas redemandée
             data = b""
-        found[coin] = data if media_type(data) else None
-    return {asset_id: found[coin] for asset_id, coin in wanted.items() if coin in found}
+        found[code] = data if media_type(data) else None
+    return {asset_id: found[code] for asset_id, code in wanted.items() if code in found}
+
+
+# --- Recherche chez Wikimedia (D-194) : coupée tant que l'utilisateur ne l'a pas activée ---------
+
+
+def online(conn) -> bool:
+    return preferences.get(conn, ONLINE_KEY).get("active") is True
+
+
+def set_online(conn, active: bool) -> None:
+    preferences.put(conn, ONLINE_KEY, {**preferences.get(conn, ONLINE_KEY), "active": active})
+
+
+def _searched(conn) -> dict[str, str]:
+    seen = preferences.get(conn, ONLINE_KEY).get("cherches")
+    return seen if isinstance(seen, dict) else {}
+
+
+def _set_searched(conn, seen: dict[str, str]) -> None:
+    preferences.put(conn, ONLINE_KEY, {**preferences.get(conn, ONLINE_KEY), "cherches": seen})
+
+
+def mark_searched(conn, isins: set[str], today: date) -> None:
+    """Sans logo : retenu par ISIN, à part de `asset_logo`, où « aucun » cacherait le logo qu'une
+    version suivante de l'app livrerait."""
+    _set_searched(conn, _searched(conn) | dict.fromkeys(isins, today.isoformat()))
+
+
+def search_again(conn, asset_id: int) -> None:
+    asset = repository.get_asset(conn, asset_id)
+    if asset.isin in (seen := _searched(conn)):
+        _set_searched(conn, {isin: day for isin, day in seen.items() if isin != asset.isin})
+
+
+def missing_shares(conn, today: date) -> dict[int, str]:
+    """{actif: ISIN} des actions à chercher chez Wikimedia ; vide si la recherche est coupée.
+    Jamais un compte ni sa banque : son nom dirait où l'utilisateur a de l'argent."""
+    if not online(conn):
+        return {}
+    known = {row["asset_id"] for row in conn.execute("SELECT asset_id FROM asset_logo")}
+    limit = (today - timedelta(days=RETRY_DAYS)).isoformat()
+    recent = {isin for isin, day in _searched(conn).items() if str(day) > limit}
+    return {
+        a.id: a.isin
+        for a in repository.list_assets(conn)
+        if a.asset_class == "action"
+        and a.id not in known
+        and not a.fictive
+        and not a.coingecko_id
+        and a.isin
+        and a.isin not in recent
+        and re.fullmatch(wikimedia.ISIN, a.isin)
+        and brands.of_asset(a) is None
+    }
+
+
+def fetch_shares(client: httpx2.Client, wanted: dict[int, str]) -> dict[int, bytes | None]:
+    """Comme `fetch`, chez Wikimedia, à partir des ISIN."""
+    files = wikimedia.get_logo_files(client, sorted(set(wanted.values())))
+    # Wikimedia refuse parfois un fichier et sert le suivant ; ordre tiré au sort, pour que les
+    # mêmes fichiers refusés ne bloquent pas les autres à chaque ouverture.
+    files = dict(random.sample(sorted(files.items()), len(files)))
+    return _images(
+        wanted, files, lambda name: wikimedia.get_logo(client, name, MAX_BYTES), failures=3
+    )

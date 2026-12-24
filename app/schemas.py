@@ -114,6 +114,12 @@ class StartPageIn(Entree):
     texte: StrictStr | None = Field(default=None, max_length=400)
 
 
+class LogosOnlineIn(Entree):
+    """Recherche des logos d'actions chez Wikimedia (D-194)."""
+
+    enabled: StrictBool
+
+
 class UpdatesIn(Entree):
     """Réponse à « Prévenir des nouvelles versions ? » (D-129)."""
 

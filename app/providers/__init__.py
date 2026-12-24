@@ -76,6 +76,26 @@ def get_json(client: httpx2.Client, url: str, **kwargs) -> object:
         raise ProviderError("réponse illisible") from err
 
 
+def get_image(client: httpx2.Client, url: str, limit: int) -> bytes:
+    """Image publique, lue morceau par morceau et abandonnée au-delà de `limit` octets. Aucune clé
+    ne part avec."""
+    try:
+        with client.stream("GET", url) as response:
+            response.raise_for_status()
+            data = b""
+            for chunk in response.iter_bytes():
+                data += chunk
+                if len(data) > limit:
+                    raise ProviderError("image trop lourde")
+            return data
+    except httpx2.HTTPStatusError as err:
+        code = err.response.status_code
+        busy = code in (401, 403, 408, 429) or code >= 500  # blocage ou panne : à redemander
+        raise (Unreachable if busy else ProviderError)(f"réponse HTTP {code}") from err
+    except httpx2.HTTPError as err:
+        raise Unreachable(f"source injoignable ({type(err).__name__})") from err
+
+
 def positive_decimal(value: object) -> Decimal:
     if not isinstance(value, Decimal) or not value.is_finite() or value <= 0:
         raise ProviderError(f"prix invalide : {value!r}")

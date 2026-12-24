@@ -1094,7 +1094,7 @@
       </table></div>
     </section>
     <section class="card half" data-card="alertes-et-mises-a-jour">
-      <div class="card-head"><h2>Alertes et mises à jour</h2></div>
+      <div class="card-head"><h2>Alertes, mises à jour et logos</h2></div>
       <h3 class="card-part">Alerte de variation <button type="button" class="tip" data-tip="Message quand le total ou une position varie d'au moins ce seuil sur la dernière séance. La notification du système dit seulement qu'une ligne a fortement varié, sans nom ni chiffre (le système la garde dans son historique) ; le détail est dans le bandeau de l'app. Une fois par jour, et seulement si la page est ouverte. Réglage gardé dans ce navigateur." aria-label="Plus d'infos">?</button></h3>
       <form id="form-alert" class="alert-form" autocomplete="off">
         <label>Seuil de variation du jour, en %
@@ -1109,6 +1109,9 @@
         <button type="button" id="updates-check">Vérifier maintenant</button>
         <a id="updates-releases" class="link-plain" target="_blank" rel="noopener noreferrer">Toutes les versions</a>
       </div>
+      <h3 class="card-part">Logos <button type="button" class="tip" data-tip="Pour une action que l'app ne connaît pas et dont la fiche a un ISIN (code de 12 caractères, comme FR0000120073) : ce code est envoyé à Wikidata, la base de faits de Wikipédia, puis l'image est prise chez Wikimedia Commons et gardée dans ta base. Wikimedia voit donc les titres cherchés et ton adresse IP, jamais un montant, un compte ni sa banque. Introuvable : nouvel essai après 90 jours. Propre à ce profil." aria-label="Plus d'infos">?</button></h3>
+      <label class="check"><input id="logos-online" type="checkbox"> Chercher en ligne les logos manquants</label>
+      <p id="logos-online-state" class="muted small" role="status"></p>
     </section>
     <section class="card" id="card-how" data-card="aide">
       <div class="card-head">
@@ -1552,7 +1555,7 @@
         </span>
       </label>
       <div class="wide logo-pick">
-        <span class="lab">Logo <button type="button" class="tip" data-tip="Montré devant le nom, dans tous les tableaux. Crypto : pris une fois chez CoinGecko. Grande action (par son ISIN ou son ticker) et ETF d'un émetteur connu : fourni avec l'app, sans rien demander en ligne. Sinon, les initiales. Le point à gauche a la couleur des graphiques. Tu peux choisir une image (PNG, JPEG, WebP, SVG), réduite puis gardée dans ta base. Les logos restent les marques de leurs propriétaires." aria-label="Plus d'infos">?</button></span>
+        <span class="lab">Logo <button type="button" class="tip" data-tip="Montré devant le nom, dans tous les tableaux. Crypto : pris une fois chez CoinGecko. Grande action (par son ISIN ou son ticker) et ETF d'un émetteur connu : fourni avec l'app, sans rien demander en ligne ; les autres actions peuvent être cherchées en ligne si tu l'actives dans Réglages. Sinon, les initiales. Le point à gauche a la couleur des graphiques. Tu peux choisir une image (PNG, JPEG, WebP, SVG), réduite puis gardée dans ta base. Les logos restent les marques de leurs propriétaires." aria-label="Plus d'infos">?</button></span>
         <span class="logo big-logo" id="asset-logo" aria-hidden="true"></span>
         <button type="button" class="chip" id="asset-logo-pick">Choisir une image</button>
         <button type="button" class="chip" id="asset-logo-none" hidden>Initiales</button>

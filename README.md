@@ -139,6 +139,9 @@ Seulement des demandes publiques, sans montant ni quantité :
   CoinGecko : l'identifiant ou le symbole de la crypto) ;
 - le logo de vos cryptos, demandé à l'ouverture de la page ou après un ajout, une seule fois chacune
   (CoinGecko : leurs identifiants, ensemble), puis gardé dans votre base ;
+- si vous l'activez (Réglages, Logos ; coupé au départ), le logo des actions que l'app ne connaît
+  pas : leurs ISIN, ensemble, à Wikidata, puis le nom public de chaque image à Wikimedia Commons.
+  Jamais pour un compte ni sa banque ;
 - taux de change de la BCE (Frankfurter) ;
 - indice des prix Eurostat, pour la courbe de l'inflation ;
 - taux de dépôt et d'emprunt publics d'Aave, si vous suivez une ligne Aave (une fois par jour) ;
@@ -146,7 +149,7 @@ Seulement des demandes publiques, sans montant ni quantité :
   dernière version de Patrimoine publiée sur GitHub, une fois par jour. L'app prévient seulement :
   elle ne télécharge ni n'installe rien.
 
-Ces services voient votre adresse IP et le ticker demandé, comme pour toute visite de leur site.
+Ces services voient votre adresse IP et le titre demandé, comme pour toute visite de leur site.
 Dans l'app, Réglages (roue dentée) > Aide > « Ce qui sort de cet ordinateur » reprend cette liste
 avec le nombre de requêtes depuis le lancement ; toute autre adresse est bloquée par l'app.
 L'app n'écoute que sur `127.0.0.1` : elle n'est pas joignable depuis un autre appareil. Sur cet

@@ -1,9 +1,10 @@
-// --- Logos des actifs, comptes et dettes (D-173, D-193) -----------------------------------
+// --- Logos des actifs, comptes et dettes (D-173, D-193, D-194) -----------------------------------
 // Devant un nom : un point de sa couleur dans les graphiques, puis son logo, sinon ses initiales.
-// Les images viennent de l'app ou de la base du profil, jamais d'un autre site.
+// Les images viennent de l'app ou de la base du profil ; la page n'en demande à aucun site.
 
 let logos = {}; // {id de l'actif: {source, src}}
 let shippedLogos = { accounts: {}, debts: {}, assets: new Set() }; // livrés avec l'app
+let logosOnline = false; // recherche chez Wikimedia activée (Réglages)
 let logosStale = true; // à relire : ouverture de la page, logo choisi
 let logosSeen = ""; // noms et codes à la dernière lecture : un changement la refait
 let logoChoice = null; // choix fait dans la fiche ouverte, appliqué à l'enregistrement
@@ -97,12 +98,14 @@ function repaintBadge(el) {
 
 function applyLogos(data) {
   logos = data.logos;
+  logosOnline = data.online;
+  $("logos-online").checked = logosOnline;
   shippedLogos = { accounts: data.accounts, debts: data.debts, assets: new Set(data.shipped) };
   for (const el of document.querySelectorAll(".logo[data-kind]")) repaintBadge(el);
 }
 
 // Lus une fois, puis seulement après un changement. Une crypto sans logo : demandé une fois à
-// CoinGecko ; sans réponse, les initiales restent et l'app réessaie à la prochaine ouverture.
+// CoinGecko (et une action à Wikimedia, si c'est activé) ; sans réponse, les initiales restent et l'app réessaie à la prochaine ouverture.
 async function refreshLogos() {
   const seen = JSON.stringify([
     lists.assets.map((a) => [a.id, a.name, a.asset_class, a.isin, a.ticker, a.coingecko_id]),
@@ -129,11 +132,12 @@ function showLogoChoice() {
   $("asset-logo-none").hidden = !src;
   const none = logoChoice ? logoChoice.kind === "none" : saved?.source === "aucun";
   const shipped = !coin && shippedLogos.assets.has(Number(form.dataset.id));
-  $("asset-logo-auto").hidden = !(coin || shipped) || !(own || none);
-  $("asset-logo-auto").textContent = shipped ? "Logo de l'app" : "Logo CoinGecko";
+  const search = !coin && !shipped && logosOnline && form.asset_class.value === "action" && form.isin.value.trim();
+  $("asset-logo-auto").hidden = !(coin || shipped || search) || !(own || none);
+  $("asset-logo-auto").textContent = shipped ? "Logo de l'app" : coin ? "Logo CoinGecko" : "Chercher en ligne";
   $("asset-logo-note").textContent = logoChoice?.kind === "auto"
-    ? (shipped ? "Remis à l'enregistrement." : "Demandé à CoinGecko à l'enregistrement.")
-    : src && !own ? `Logo : ${saved?.source === "app" ? "fourni avec l'app" : "CoinGecko"}` : "";
+    ? (shipped ? "Remis à l'enregistrement." : `Demandé à ${coin ? "CoinGecko" : "Wikimedia"} à l'enregistrement.`)
+    : src && !own ? `Logo : ${{ app: "fourni avec l'app", wikimedia: "Wikimedia" }[saved?.source] ?? "CoinGecko"}` : "";
 }
 
 function openAssetLogo() {
@@ -193,3 +197,27 @@ $("asset-logo-input").addEventListener("change", async (event) => {
 $("asset-logo-none").addEventListener("click", () => chooseLogo("none"));
 $("asset-logo-auto").addEventListener("click", () => chooseLogo("auto"));
 for (const kind of ["input", "change"]) $("form-asset").addEventListener(kind, () => showLogoChoice());
+
+// Réglages, Logos : rien ne part avant ce choix ; activé, la recherche commence tout de suite.
+$("logos-online").addEventListener("change", async (event) => {
+  const box = event.target;
+  const state = $("logos-online-state");
+  const enabled = box.checked;
+  box.disabled = true;
+  try {
+    let data = await api("/api/logos/online", { method: "PUT", body: JSON.stringify({ enabled }) });
+    applyLogos(data);
+    state.textContent = "";
+    if (enabled && data.missing) {
+      state.textContent = "Recherche en cours…";
+      data = await api("/api/logos/fetch", { method: "POST" });
+      applyLogos(data);
+      state.textContent = data.missing ? "Recherche incomplète, suite à la prochaine ouverture." : "Recherche terminée.";
+    }
+  } catch (err) {
+    box.checked = logosOnline;
+    state.textContent = err.message;
+  } finally {
+    box.disabled = false;
+  }
+});
