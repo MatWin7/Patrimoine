@@ -41,6 +41,9 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version-file: uv.lock # version figée (D-185)
+          enable-cache: false # rien de ce qu'un autre passage a laissé (D-185)
       - name: Installer l'environnement et PyInstaller (versions figées par uv.lock)
         run: uv sync --locked --group build
       - name: Construire dist/Patrimoine.app

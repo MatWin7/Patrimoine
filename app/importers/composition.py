@@ -575,7 +575,7 @@ def read_table(data: bytes) -> tuple[str, list[list[str]]]:
             raise CompositionError("Fichier XML non reconnu : ce n'est pas un classeur Excel.")
         return "xls-xml", read_spreadsheetml(data)
     try:
-        rows = read_rows(decode(data))
+        rows = read_rows(decode(data), limit=MAX_ROWS)
     except CsvError as error:
         raise CompositionError(str(error)) from None
     if len(rows) > MAX_ROWS:

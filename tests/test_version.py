@@ -1,5 +1,6 @@
 """Numéro de version et contrôles de release (D-121)."""
 
+import re
 import tomllib
 
 import pytest
@@ -32,7 +33,8 @@ def test_meme_version_partout():
     assert pyproject["project"]["version"] == __version__
     lock = tomllib.loads((version.ROOT / "uv.lock").read_text(encoding="utf-8"))
     (projet,) = [p for p in lock["package"] if p["name"] == "patrimoine"]
-    assert projet["version"] == __version__
+    # uv écrit une préversion à sa façon : « 0.2.0-rc.1 » devient « 0.2.0rc1 ».
+    assert projet["version"] == re.sub(r"-(a|b|rc)\.?(\d+)$", r"\1\2", __version__)
 
 
 def test_journal_a_une_section_pour_la_version_du_code():

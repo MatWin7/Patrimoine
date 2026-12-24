@@ -804,9 +804,10 @@ def parse(
             if not re.fullmatch(r"[A-Z0-9]{1,20}", symbol):
                 raise ValueError(f"Jeton illisible : « {cell('coin')} »")
             operation = cell("operation")
-            rows.append(
-                Row(number, _time(cell("time")), operation, _plain(operation), symbol, change)
-            )
+            moment = _time(cell("time"))
+            if _day(moment) > _day(datetime.now(UTC)):
+                raise ValueError("Date dans le futur")
+            rows.append(Row(number, moment, operation, _plain(operation), symbol, change))
         except ValueError as err:
             b.lines.append(CsvLine(number, error=str(err)))
     if not rows:

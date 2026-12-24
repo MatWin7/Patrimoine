@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 
 from app import diagnostic, main, outbound, profiles, providers, repository, settings
 from app.main import app
+from app.version import __version__
 
 MONTANT = "4321.98"
 NOMS = ("Gisèle Fictive", "gisele-fictive", "Compte secret fictif", "Ligne secrète", "ZZFAKE")
@@ -79,7 +80,7 @@ def test_rien_qui_decrive_le_patrimoine_ni_la_personne(dossier, monkeypatch):
     for interdit in (*NOMS, MONTANT, "4321", str(dossier), "utilisateur-fictif", "Clé USB"):
         assert interdit.lower() not in text.lower(), interdit
     # Mais de quoi comprendre : version, base, taille par tranche, l'erreur et sa ligne.
-    assert "Patrimoine 0.1.0" in text
+    assert f"Patrimoine {__version__}" in text
     assert "2 profil(s) ; schémas : 2 × v" in text
     assert "comptes 1 à 9, actifs 1 à 9, opérations 1 à 9" in text
     assert "autre disque : réglé" in text

@@ -1,7 +1,7 @@
 """Import Binance, export « Historique des transactions » (D-082). Données FICTIVES."""
 
 import json
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal as D
 
 import httpx2
@@ -505,3 +505,14 @@ def test_apercu_en_flux_identique_avec_des_plans_et_des_decimaux(client):
     events = [json.loads(line) for line in stream.text.splitlines()]
     assert "result" in events[-1], events[-1]
     assert events[-1]["result"] == client.post("/api/import/preview", json={"text": text}).json()
+
+
+def test_operation_datee_du_futur_refusee():
+    """Aujourd'hui passe, dans deux jours non (le jour se compte à Paris) ; le reste est lu."""
+    maintenant = datetime.now(UTC)
+    lignes = [
+        f"{maintenant + timedelta(days=n):%Y-%m-%d %H:%M:%S},Spot,Deposit,EUR,100," for n in (0, 2)
+    ]
+    out = lire(csv(*lignes))
+    assert [x.line for x in out if x.error == "Date dans le futur"] == [3]
+    assert len(out) == 2
