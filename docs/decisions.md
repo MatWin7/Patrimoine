@@ -1592,3 +1592,15 @@ Complète D-121. Publier demandait de pousser une étiquette depuis un terminal,
 **Écarté.** Accepter une release créée à la main sur le site : elle serait publique, sans les applications, pendant toute la construction.
 
 **Limite.** L'étiquette posée par le bouton est « légère » : elle n'a ni auteur ni message, contrairement à `git tag -a`.
+
+## D-188 · 2026-12-24 · Vérifier dans l'app, chercher les bugs avant la PR, écrire les goûts visuels
+
+**Pourquoi.** Comparaison des habitudes du projet avec les conseils publiés par le créateur de Claude Code. Trois manques : rien ne décrivait comment essayer un changement dans l'app, aucune relecture ne cherchait les bugs ordinaires, et les préférences visuelles étaient dispersées, d'où des séries de retouches sur le même écran.
+
+- **Skill `verify`** : refaire le geste de l'utilisateur sur la démo fictive, regarder l'écran, essayer un cas limite. Claude Code reconnaît ce nom et le suit de lui-même avant de valider un changement de code. Il complète `scripts/verifier.sh` (tests), sans le relancer.
+- **`/code-review medium`** dans `avant-pr`, une fois par PR qui touche au code. Les sous-agents `relecteur-calculs` et `gardien-confidentialite` gardent leur sujet.
+- **`docs/DESIGN.md`** : une page de principes, avec des oui et des non. `CLAUDE.md` garde les règles techniques et y renvoie.
+
+**Écarté.** Fusion automatique des PR sans risque : elles sont trop rares pour le gain. Relecture par un service extérieur sur chaque PR : réservée aux offres d'équipe.
+
+**Limite.** Chaque relecture consomme du quota : à retirer si elle ne trouve rien d'utile sur une dizaine de PR.

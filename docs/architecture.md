@@ -76,6 +76,7 @@ tests/e2e/         essais Playwright sur la démo fictive, réseau coupé, marqu
 tests/fixtures/    données FICTIVES uniquement
 data/              ignoré par git : demo.db, demo-grand.db (les vraies données sont dans le dossier des données, D-119)
 LICENSE            GNU GPL v3 ou ultérieure (D-128) ; README.md pour l'utilisateur, SECURITY.md pour signaler une faille
+docs/DESIGN.md     principes d'interface tirés des retours de l'utilisateur
 docs/roadmap.md    jalons ; docs/decisions.md : décisions et pourquoi ; docs/releases.md : sortir une version ; CHANGELOG.md : journal, « Non publié » complété par chaque PR visible
 ```
 

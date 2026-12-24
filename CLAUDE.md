@@ -40,6 +40,7 @@ uv sync --group e2e && uv run playwright install chromium && uv run pytest -m e2
 ## Où chercher
 - `docs/architecture.md` : rôle de chaque fichier et résumé du modèle. Y chercher par `grep -n` avant de toucher une partie inconnue.
 - `docs/decisions.md` (≈ 345 Ko) : pourquoi c'est fait ainsi. Jamais en entier : `grep -n "D-0xx"`, puis la zone. Même chose pour `web/app/` (≈ 355 Ko).
+- `docs/DESIGN.md` : ce que l'utilisateur attend d'un écran, oui et non. À lire avant tout changement de `web/`.
 - `app/schema.sql` : le schéma ; `docs/roadmap.md` : les jalons ; `docs/releases.md` : sortir une version.
 
 ## Pièges invisibles dans le code
@@ -60,7 +61,7 @@ uv sync --group e2e && uv run playwright install chromium && uv run pytest -m e2
 - Demander avant : push, migration de base, suppression de données, dépendance lourde. Le dépôt est public : ce qui est poussé est publié.
 - Les hooks de `.claude/settings.json` (garde-fou des données réelles, ruff) ne tournent pas dans les fils d'un projet claude.ai (D-170). Y respecter soi-même leurs interdits : ne jamais ouvrir une vraie base, une sauvegarde ou `.env`, ni un relevé déposé sans demande de l'utilisateur.
 - Décision de conception : à la fin de `docs/decisions.md`, numéro suivant (`grep -n "^## D-" docs/decisions.md | tail -1`).
-- Schéma modifié : skill `nouvelle-migration`. Avant de pousser : skill `avant-pr`.
+- Schéma modifié : skill `nouvelle-migration`. Changement visible dans l'app : skill `verify`. Avant de pousser : skill `avant-pr`.
 - Sous-agents (`.claude/agents/`, D-084), à appeler sans redemander : `relecteur-calculs` si un calcul financier change ; `gardien-confidentialite` si réseau, import, API ou fixtures changent ; `analyste-import` au début d'un profil de plateforme ; `Explore` pour une recherche large. Ils partent sans le contexte du fil : leur donner fichiers, décision et question précise. Pas de sous-agent pour quelques lectures.
 
 ## Vérification
