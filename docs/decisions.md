@@ -1572,6 +1572,7 @@ Même PR, deux défauts d'import sans lien avec la sécurité : une opération B
 - **Dossiers de test sur le disque de travail** (`--basetemp "$RUNNER_TEMP/pytest"`, `D:` sous Windows) au lieu de `C:`.
 - **Mesuré** sur deux machines Windows, 92 tests : 82 et 92 s avant, 3 à 5 s avec les trois réglages. Le parallèle seul ralentissait (100 à 132 s) : les processus attendaient tous le même disque, et la suite entière a dépassé 25 min.
 - **Démo fabriquée une fois** par processus de test, puis recopiée (`base_demo` dans `tests/conftest.py`), au lieu d'une fois par test qui s'en sert. Chaque test garde sa propre copie.
+- **Cours de la démo** (`demo_complet.quoted`) : une exponentielle par jour, sur des logarithmes calculés une fois, au lieu de deux puissances de `Decimal`. Démo créée en 1,2 s au lieu de 4,3 s, les 37 893 lignes de la base identiques avant et après.
 - **Tests Mac sur `macos-15-intel`** : autre réserve de machines. L'app ne contient pas de code compilé à elle ; seules ses dépendances diffèrent d'un processeur à l'autre.
 - **`app-macos.yml` reste sur puce Apple** : il fabrique l'app livrée. Il peut donc encore être annulé faute de machine ; c'est à relancer, pas un défaut du code.
 

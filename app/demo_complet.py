@@ -116,6 +116,7 @@ class Builder:
         self.today = date.today()
         self.days = list(_weekdays(FIRST_DAY, self.today))
         self.market = _curve(MARKET, self.days)
+        self.market_ln = {d: v.ln() for d, v in self.market.items()}
         self.usd = {d: v.quantize(D("0.0001")) for d, v in _curve(USD, self.days).items()}
         conn.executemany(
             "INSERT OR REPLACE INTO fx_rate (rate_date, currency, rate) VALUES (?, 'USD', ?)",
@@ -150,11 +151,13 @@ class Builder:
         conn = self.conn
         asset = repository.create_asset(conn, name, cls, None, ticker, coingecko_id, currency)
         p0, b, g = D(price), D(beta), D("1") + D(drift)
-        m0 = self.market[_business(start)]
+        # x^y = exp(y × ln x) : un seul calcul lent par jour au lieu de deux puissances (D-186).
+        ln0, ln_g = self.market_ln[_business(start)], g.ln()
         step = D("0.01") if p0 >= 10 else D("0.0001")
         closes = {}
         for n, day in enumerate(d for d in self.days if d >= start):
-            level = (self.market[day] / m0) ** b * g ** (D((day - start).days) / 365)
+            years = D((day - start).days) / 365
+            level = (b * (self.market_ln[day] - ln0) + years * ln_g).exp()
             closes[day] = (p0 * level * (1 + _noise(n, seed) * D(wobble))).quantize(step)
         conn.executemany(
             "INSERT OR REPLACE INTO price_history (asset_id, price_date, close, currency, source)"
