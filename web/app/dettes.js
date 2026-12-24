@@ -37,7 +37,7 @@ function renderDebts() {
     const sub = document.createElement("span");
     sub.className = "muted small block";
     sub.textContent = d.payment
-      ? `${formatDecimal(roundDecimal(d.payment), d.currency)}/mois · fin ${monthLabel(d.end_date.slice(0, 7))}`
+      ? `${formatDecimal(roundDecimal(d.payment), d.currency)}/mois · ${`fin ${monthLabel(d.end_date.slice(0, 7))}`.replaceAll(" ", "\u00a0")}`
       : "sans échéancier";
     money.append(sub);
     const parts = [`Emprunté ${formatDecimal(roundDecimal(d.principal), d.currency)}`];

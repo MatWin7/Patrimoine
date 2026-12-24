@@ -1,5 +1,5 @@
 // --- Logos des actifs, comptes et dettes (D-173, D-193) -----------------------------------
-// Rond devant un nom : son logo, sinon ses initiales, cerclé de sa couleur dans les graphiques.
+// Devant un nom : son logo, sinon ses initiales sur un fond de sa couleur dans les graphiques.
 // Les images viennent de l'app ou de la base du profil, jamais d'un autre site.
 
 let logos = {}; // {id de l'actif: {source, src}}
@@ -17,16 +17,55 @@ function initials(name) {
   return (b ? a[0] + b[0] : a.slice(0, 2)).toUpperCase();
 }
 
+// Un logo noir se perd sur le thème sombre, un blanc sur le clair : la feuille de style leur met
+// alors un fond. Noir : une part visible du dessin est très foncée. Blanc : il l'est presque tout.
+const logoTones = new Map(); // {src: classes}, mesuré une fois par image
+function logoTone(img) {
+  const side = 48;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = side;
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(img, 0, 0, side, side);
+  const { data } = ctx.getImageData(0, 0, side, side);
+  const clear = (x, y) => x < 0 || y < 0 || x >= side || y >= side || data[(y * side + x) * 4 + 3] < 128;
+  let [ink, white, edge, dark] = [0, 0, 0, 0];
+  for (let y = 0; y < side; y += 1) {
+    for (let x = 0; x < side; x += 1) {
+      if (clear(x, y)) continue;
+      const i = (y * side + x) * 4;
+      // Clarté perçue (approchée, gamma 2,2) : un rouge vif reste lisible sur fond noir, pas un bleu nuit.
+      const [r, g, b] = [data[i], data[i + 1], data[i + 2]].map((v) => (v / 255) ** 2.2);
+      const light = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      ink += 1;
+      if (light > 0.75) white += 1;
+      if (clear(x - 1, y) || clear(x + 1, y) || clear(x, y - 1) || clear(x, y + 1)) {
+        edge += 1; // seul le bord touche la page : du noir au milieu d'un logo bleu reste lisible
+        if (light < 0.1) dark += 1;
+      }
+    }
+  }
+  return [dark > edge * 0.2 && "tone-dark", white > ink * 0.6 && ink < side * side && "tone-light"].filter(Boolean);
+}
+
+function paintTone(el, img, src) {
+  if (!logoTones.has(src)) logoTones.set(src, logoTone(img));
+  if (el.contains(img)) el.classList.add(...logoTones.get(src));
+}
+
 function paintBadge(el, name, color, src) {
   el.style.setProperty("--tint", color);
   // Initiales hors du texte de la page (attribut lu par la feuille de style) : ni le tri, ni la
   // copie, ni un lecteur d'écran ne les ajoutent au nom.
   el.dataset.initials = src ? "" : initials(name);
   el.classList.toggle("has-image", Boolean(src));
+  el.classList.remove("tone-dark", "tone-light");
   const img = document.createElement("img");
   img.alt = "";
-  if (src) img.src = src;
   el.replaceChildren(...(src ? [img] : []));
+  if (!src) return;
+  img.addEventListener("load", () => paintTone(el, img, src));
+  img.src = src;
+  if (logoTones.has(src)) paintTone(el, img, src);
 }
 
 function badge(kind, name, id = "") {

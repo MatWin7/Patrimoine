@@ -1688,6 +1688,7 @@ Complète D-133, D-150 et D-169. Retours de l'utilisateur sur Mac : un bouton «
 - **Source : Wikimedia Commons**, domaine public (logo trop simple pour le droit d'auteur) ou licence libre, notée pour chaque fichier dans `SOURCES.md`. Chaque image a été regardée : les recherches par nom donnaient aussi un manège, un rhum et une banque marocaine. `scripts/marques.py` refait les images ; `crop` ne garde que le symbole quand le nom serait illisible à 22 px.
 - **Marques** : libre de droit d'auteur ne veut pas dire libre de marque. Usage limité à désigner la société, mention dans le README, retrait sur demande. Pas d'avis juridique pris.
 - **Écarté** : Brandfetch (copie locale interdite sans contrat), Logo.dev (clé secrète par utilisateur), logoapi.sh (presque aucune banque française), noms trop longs pour rester lisibles (Berkshire Hathaway, Volkswagen Group...) : initiales.
+- **Sans rond** (demandé par James, revient sur le cercle coloré de D-173) : le logo est posé à même la page et occupe tout son carré, donc plus lisible. Un fond n'apparaît que s'il s'y perdrait : blanc sous un logo noir en sombre, noir sous un logo blanc en clair. `logos.js` le mesure sur l'image (bord très foncé, dessin presque tout blanc), ce qui vaut aussi pour CoinGecko et les images choisies. Les initiales gardent un fond de la couleur des graphiques ; un logo ne la montre plus.
 - **Démo** : une « Banque fictive », dessinée ici ; aucun vrai titre n'y est reconnu (D-140).
 
 **Limites.** Un logo change : la liste vieillit entre deux versions. Non vérifié : Windows et Mac.

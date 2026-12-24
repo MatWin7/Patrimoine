@@ -15,6 +15,7 @@ Creative Commons, et regarder l'image obtenue : le même nom désigne parfois to
 """
 
 import io
+import itertools
 import json
 import re
 import sys
@@ -65,28 +66,21 @@ def describe(title: str) -> dict:
 
 
 def square(data: bytes, crop: list[float] | None) -> bytes:
-    """Logo rogné à son contenu, aussi grand que possible dans le rond où il s'affiche."""
+    """Logo rogné à son contenu, aussi grand que possible dans un carré transparent."""
     image = Image.open(io.BytesIO(data)).convert("RGBA")
     if crop:
         (w, h), (left, top, right, bottom) = image.size, crop
         image = image.crop((round(left * w), round(top * h), round(right * w), round(bottom * h)))
     image = image.crop(image.getchannel("A").getbbox())
+    # Dessin livré sur un fond blanc plein : tout le carré devient blanc, sans bande autour.
+    corners = itertools.product((0, image.width - 1), (0, image.height - 1))
+    filled = all(min(image.getpixel(corner)) > 245 for corner in corners)
     w, h = image.size
-    alpha = image.resize((60, max(1, round(60 * h / w)))).getchannel("A")
-    ink = [
-        (x - alpha.width / 2 + 0.5, y - alpha.height / 2 + 0.5)
-        for y in range(alpha.height)
-        for x in range(alpha.width)
-        if alpha.getpixel((x, y)) > 60
-    ]
-    radius = max((x * x + y * y) ** 0.5 for x, y in ink) * w / 60
-    # Un carré plein remplit le rond, coins coupés ; les autres y tiennent en entier.
-    solid = 0.8 < w / h < 1.25 and len(ink) > 0.93 * alpha.width * alpha.height
-    scale = SIDE / max(w, h) * 0.9 if solid else SIDE * 0.48 / radius
+    scale = SIDE / max(w, h)
     image = image.resize(
         (max(1, round(w * scale)), max(1, round(h * scale))), Image.Resampling.LANCZOS
     )
-    out = Image.new("RGBA", (SIDE, SIDE), (255, 255, 255, 0))
+    out = Image.new("RGBA", (SIDE, SIDE), (255, 255, 255, 255 if filled else 0))
     out.paste(image, ((SIDE - image.width) // 2, (SIDE - image.height) // 2))
     buffer = io.BytesIO()
     out.quantize(64, method=Image.Quantize.FASTOCTREE).save(buffer, "PNG", optimize=True)

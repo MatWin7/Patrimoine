@@ -208,6 +208,52 @@ def test_logo_de_la_banque_des_que_l_etablissement_change(page):
     expect(ligne.locator(".logo img")).to_have_attribute("src", re.compile("^data:image/png"))
 
 
+def test_logo_noir_ou_blanc_garde_un_fond_lisible(page, tmp_path):
+    """D-193 : pas de rond ; un fond seulement sous un logo qui se perdrait dans le thème."""
+    page.goto(f"{page.adresse}/#gerer")
+    page.locator("#assets-list tr", has_text="Énergie Bêta").get_by_role(
+        "button", name="Modifier"
+    ).click()
+    fonds = {}
+    for couleur in ("white", "black", "orange"):
+        fichier = tmp_path / f"{couleur}.svg"
+        fichier.write_text(
+            "<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100'>"
+            f"<circle cx='50' cy='50' r='40' fill='{couleur}'/></svg>",
+            encoding="utf-8",
+        )
+        avant = page.locator("#asset-logo img").get_attribute("src") if fonds else ""
+        page.locator("#asset-logo-input").set_input_files(fichier)
+        expect(page.locator("#asset-logo img")).not_to_have_attribute("src", avant)
+        page.wait_for_timeout(200)  # image décodée, fond posé
+        for theme in ("light", "dark"):
+            fonds[couleur, theme] = page.evaluate(
+                """(theme) => {
+                  document.documentElement.dataset.theme = theme;
+                  return getComputedStyle(document.getElementById("asset-logo")).backgroundColor;
+                }""",
+                theme,
+            )
+    rien = "rgba(0, 0, 0, 0)"
+    assert fonds == {
+        ("white", "light"): "rgb(24, 24, 27)",
+        ("white", "dark"): rien,
+        ("black", "light"): rien,
+        ("black", "dark"): "rgb(255, 255, 255)",
+        ("orange", "light"): rien,
+        ("orange", "dark"): rien,
+    }
+
+
+def test_boutons_des_dettes_entiers(page):
+    page.goto(f"{page.adresse}/#gerer")
+    expect(page.locator("#debts-list tr").first).to_be_visible()
+    cadre = page.locator(".table-scroll", has=page.locator("#debts-list"))
+    for largeur in (1440, 1280, 390):
+        page.set_viewport_size({"width": largeur, "height": 900})
+        assert cadre.evaluate("(e) => e.scrollWidth <= e.clientWidth"), largeur
+
+
 def test_logo_choisi_dans_la_fiche(page, tmp_path):
     """D-173 : image réduite par la page, montrée partout après « Enregistrer », puis retirée."""
     fichier = tmp_path / "logo.svg"
