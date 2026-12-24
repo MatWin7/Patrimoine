@@ -1,0 +1,50 @@
+# TEMPORAIRE : compare les réglages sur la même machine, retiré avant la fusion.
+name: Mesure Windows
+on:
+  pull_request:
+permissions:
+  contents: read
+env:
+  UV_MANAGED_PYTHON: "1"
+jobs:
+  mesure:
+    strategy:
+      fail-fast: false
+      matrix:
+        essai: [1, 2]
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version-file: uv.lock # version figée (D-185)
+      - run: uv sync --locked
+      - name: Mesurer
+        run: |
+          mkdir -p "$RUNNER_TEMP/greffon" /d/essai
+          cat > "$RUNNER_TEMP/greffon/sans_flush.py" <<'PY'
+          from app import db
+          _vrai = db.connect
+          def connect(*a, **k):
+              conn = _vrai(*a, **k)
+              conn.execute("PRAGMA synchronous = OFF")
+              return conn
+          db.connect = connect
+          PY
+          export PYTHONPATH="$(cygpath -w "$RUNNER_TEMP/greffon");$(cygpath -w "$PWD")"
+          echo "TEMP=$TEMP coeurs=$NUMBER_OF_PROCESSORS"
+          mesure() { # disque n flush
+            local extra=""; [ "$3" = sans ] && extra="-p sans_flush"
+            local base="C:/essai-$RANDOM"; [ "$1" = D ] && base="D:/essai/$RANDOM"
+            local r; r=$(uv run pytest -q -n "$2" $extra --basetemp "$base" tests/test_api_saisie.py tests/test_reglages.py tests/test_accueil.py | tail -1)
+            echo "RESULTAT disque=$1 n=$2 flush=$3 : $r"
+          }
+          mesure C 0 avec; mesure C 4 avec; mesure D 0 avec; mesure D 4 avec
+          mesure C 0 sans; mesure C 4 sans; mesure D 0 sans; mesure D 4 sans
+          mesure C 4 avec; mesure D 4 sans
