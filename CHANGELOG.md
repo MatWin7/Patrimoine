@@ -129,6 +129,7 @@ la page de la release sur GitHub.
 
 ### Publication
 
+- Une version se publie depuis un bouton de GitHub, sans terminal (D-187).
 - Publication d'une version : plus aucun paquet installé dans l'étape qui peut écrire dans le dépôt ; `uv` et `setuptools` figés pour construire l'app (D-185).
 - Code ouvert sous licence GNU GPL v3 ou ultérieure ; `Patrimoine.exe` livré avec sa licence et
   celles des composants qu'il embarque (`LICENCES-TIERCES.txt`). README pour un nouvel

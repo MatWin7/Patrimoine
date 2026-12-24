@@ -1,7 +1,7 @@
 # Sortir une version
 
-Une **étiquette** (tag) est un nom fixe posé sur un commit, par exemple `v0.2.0`. Quand elle
-arrive sur GitHub, le workflow `.github/workflows/release.yml` publie la **release** : une page
+Une **étiquette** (tag) est un nom fixe posé sur un commit, par exemple `v0.2.0`. Le workflow
+`.github/workflows/release.yml`, lancé par un bouton, la pose et publie la **release** : une page
 GitHub avec les notes du journal, l'archive du code, `Patrimoine-X.Y.Z-windows.zip` (le dossier de
 `Patrimoine.exe`, construit et essayé sous Windows par `exe-windows.yml`, D-126),
 `Patrimoine-X.Y.Z-macos.dmg` (`Patrimoine.app`, construite et essayée sous macOS par
@@ -18,7 +18,17 @@ Sur une branche, dans une PR comme les autres :
 3. Dans `CHANGELOG.md`, renommer `## Non publié` en `## X.Y.Z` (date facultative :
    `## X.Y.Z - 2026-12-01`) et remettre un `## Non publié` vide au-dessus.
 
-## 2. Étiquette, après la fusion
+## 2. Publier, après la fusion
+
+Sur GitHub, dans un navigateur : onglet **Actions**, workflow **Release** à gauche, bouton **Run
+workflow**, laisser la branche `main`, confirmer (D-187). Le numéro est celui de `app/version.py`.
+L'étiquette n'est posée qu'à la fin, en même temps que la release : si un contrôle échoue, rien
+n'est publié et il n'y a rien à supprimer. Une version déjà étiquetée est refusée.
+
+Ne pas passer par « Draft a new release » : le workflow trouverait la release déjà créée et
+échouerait, sans y joindre les applications.
+
+Même résultat depuis un terminal, en poussant l'étiquette soi-même :
 
 ```bash
 git switch main && git pull
@@ -28,7 +38,7 @@ git push origin v0.2.0
 
 Le workflow refuse l'étiquette si elle ne correspond pas à `app/version.py`, si le journal n'a pas
 de section pour cette version, si le commit n'est pas sur `main`, ou si tests et lint échouent.
-Dans ce cas, aucune release n'est créée : supprimer l'étiquette (`git push --delete origin v0.2.0`
+Dans ce cas, aucune release n'est créée. Étiquette poussée depuis un terminal : la supprimer l'étiquette (`git push --delete origin v0.2.0`
 puis `git tag -d v0.2.0`), corriger par une PR, recommencer.
 
 Préversion pour essayer avant de publier : `v0.2.0-rc.1` (même numéro dans `app/version.py`),
