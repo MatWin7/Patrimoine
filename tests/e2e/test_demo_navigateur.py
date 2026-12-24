@@ -412,3 +412,92 @@ def test_changer_un_livret_en_pea_ne_perd_pas_son_solde(page):
     )
     assert avant in livrets
     page.problemes[:] = [p for p in page.problemes if "status of 422" not in p]
+
+
+FOCUS_CLAVIER = """() => {
+  const defauts = [];
+  const vus = [...document.querySelectorAll('button, a.button, a.icon-button, .tabs a')]
+    .filter((b) => b.checkVisibility({ visibilityProperty: true }) && !b.disabled);
+  const apparence = (b) => {
+    const s = getComputedStyle(b);
+    return [s.backgroundColor, s.boxShadow, s.textDecorationLine].join('|');
+  };
+  for (const b of vus) {
+    const nom = b.id || b.className || b.textContent.trim().slice(0, 30);
+    document.activeElement?.blur();
+    const repos = apparence(b);
+    b.focus();
+    if (!b.matches(':focus-visible')) { defauts.push(`${nom} : focus clavier absent`); continue; }
+    const s = getComputedStyle(b);
+    const visible = s.outlineStyle !== 'none' && s.outlineColor !== 'rgba(0, 0, 0, 0)';
+    if (visible) defauts.push(`${nom} : contour`);
+    if (apparence(b) === repos) defauts.push(`${nom} : aucun repère`);
+  }
+  return { nombre: vus.length, defauts };
+}"""
+
+
+@pytest.mark.parametrize("onglet", ["apercu", "gerer", "reglages"])
+def test_bouton_au_clavier_sans_contour(page, onglet):
+    """Au clavier, un bouton change de ton, sans contour d'une autre couleur (D-192)."""
+    page.emulate_media(reduced_motion="reduce")  # pas de fondu : la couleur finale tout de suite
+    page.goto(f"{page.adresse}/#{onglet}")
+    expect(page.locator(f'[data-page="{onglet}"]')).to_be_visible()
+    page.wait_for_load_state("networkidle")
+    page.keyboard.press("Tab")
+    bilan = page.evaluate(FOCUS_CLAVIER)
+    assert bilan["nombre"] > 10
+    assert bilan["defauts"] == []
+
+
+def test_bouton_supprimer_sans_trait_bleu(page):
+    """Le bouton rouge d'une confirmation n'a rien de la couleur d'action, focus compris (D-192)."""
+    page.goto(page.adresse)
+    page.wait_for_load_state("networkidle")
+    page.keyboard.press("Tab")
+    page.evaluate("() => { askConfirm('Supprimer cet essai ?'); }")
+    bouton = page.locator("#ask-ok")
+    expect(bouton).to_be_focused()
+    page.wait_for_timeout(300)  # fin du fondu
+    ombres = "el => { const o = getComputedStyle(el).boxShadow; el.blur(); return o; }"
+    au_clavier = bouton.evaluate(ombres)
+    page.wait_for_timeout(300)
+    au_repos = bouton.evaluate(ombres)
+    bleu = page.evaluate(
+        "() => { const e = document.createElement('i'); e.style.color = 'var(--accent)';"
+        " document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c; }"
+    )
+    assert bleu not in au_clavier
+    assert bleu not in au_repos
+
+
+def test_guide_du_disque_du_systeme_utilise(page):
+    """Réglages, Sécurité : seulement l'explication du système utilisé (D-192)."""
+    etat = {"platform": "mac", "encrypted": False, "guides": ["mac"]}
+    page.route("**/api/security", lambda route: route.fulfill(json=etat))
+    page.goto(f"{page.adresse}/#reglages")
+    expect(page.locator("#security-disk-state")).to_have_text("FileVault inactif")
+    page.locator("#security-disk summary").click()
+    guides = page.locator("[data-disk-guide]:visible")
+    expect(guides).to_have_count(1)
+    expect(guides).to_contain_text("FileVault")
+
+
+def test_clic_a_cote_ne_ferme_aucune_fenetre(page):
+    """Seuls la croix, « Annuler » ou Échap ferment une fenêtre ; Échap ne ferme pas celles qui
+    portent `data-hold` (tutoriel, clé de secours) (D-192)."""
+    page.goto(page.adresse)
+    page.wait_for_load_state("networkidle")
+    fenetres = page.locator("dialog").evaluate_all("els => els.map((d) => d.id)")
+    assert len(fenetres) > 10
+    for nom in fenetres:
+        fenetre = page.locator(f"#{nom}")
+        fenetre.evaluate("d => d.showModal()")
+        page.mouse.click(3, 3)
+        assert fenetre.evaluate("d => d.open"), f"{nom} : fermée par un clic à côté"
+        page.keyboard.press("Escape")
+        page.keyboard.press("Escape")
+        tenue = fenetre.evaluate("d => 'hold' in d.dataset")
+        assert fenetre.evaluate("d => d.open") == tenue, nom
+        fenetre.evaluate("d => d.close()")
+    assert page.locator("dialog[data-hold]").count() == 2

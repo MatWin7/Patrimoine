@@ -1666,6 +1666,20 @@ Complète D-121. Publier demandait de pousser une étiquette depuis un terminal,
 
 **Limite.** Changer la devise d'un actif convertit ses opérations (D-083) : sur un compte dans l'ancienne devise, hors crypto, elles ne comptent plus dans les espèces (D-041). Le solde est à ressaisir.
 
+## D-192 · 2026-12-24 · Boutons sans contour, fenêtres qui restent, guide du disque propre au système
+
+Complète D-133, D-150 et D-169. Retours de l'utilisateur sur Mac : un bouton « Supprimer » cerclé de bleu, déjà refusé, et un guide de chiffrement qui explique tous les systèmes.
+
+- **Deux causes au cercle bleu.** L'ombre des boutons pleins (`--shadow-accent`) porte un trait de 1 px de la couleur d'action : un bouton rouge gardait donc un trait bleu en permanence. Et le repère de focus (l'élément qui recevra la touche Entrée) était un contour bleu, posé par le navigateur quand une fenêtre de confirmation s'ouvre.
+- **Bouton rouge** : une seule règle, avec sa propre ombre (`--shadow-danger`) et un survol rouge ; les deux copies de cette règle disparaissent.
+- **Focus au clavier** : un voile sur la surface du bouton (`--focus-veil`), un lien souligné, une pastille active éclaircie. Même règle pour tous les boutons et les onglets. Les champs gardent leur halo : il dit où l'on écrit.
+- **Fenêtres** : plus aucune ne se ferme par un clic à côté (revient sur D-040 pour « Agrandir »). La clé de secours, montrée une seule fois, se fermait ainsi sans avoir été notée. `data-hold` (tutoriel, clé de secours) bloque aussi Échap ; ailleurs, Échap reste une fermeture voulue. Les menus Filtres et profil gardent le clic ailleurs : on n'y saisit rien à perdre.
+- **Guide du disque** : `/api/security` renvoie `guides`. Windows 10 et 11 se distinguent par leur numéro de construction. Sous WSL, le disque est celui de Windows, dont la version ne se lit pas de là : les deux guides de Windows. Système inconnu : tous.
+
+**Écarté.** Retirer tout repère : au clavier, on ne saurait plus quel bouton Entrée va activer, y compris « Supprimer ».
+
+**Limite.** Vérifié dans Chromium, pas dans la fenêtre Mac (WebKit).
+
 ## D-193 · 2026-12-24 · Logos livrés avec l'app : actions, émetteurs d'ETF, banques
 **Pourquoi** : James veut de vrais logos pour les actions, les ETF et les comptes, sans rien dire de ce qu'il possède. Choix fait par lui : dans l'app d'abord, puis (autre PR) une recherche en ligne coupée par défaut.
 - **Livrés, pas demandés** : chercher un logo dit à un tiers quel titre on détient, ou dans quelle banque on est. Les images sont dans `app/marques/`, la reconnaissance se fait sur la machine (`app/brands.py`), rien n'est écrit dans la base : aucune migration, et une mise à jour de l'app corrige un logo.

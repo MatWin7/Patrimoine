@@ -1,8 +1,9 @@
 # Logos livrés avec Patrimoine
 
-Images de Wikimedia Commons, réduites à 96 px et parfois rognées à leur symbole. Chaque logo
-reste la marque de son propriétaire ; il sert seulement à reconnaître un titre ou un compte.
-Les images sous licence Creative Commons BY-SA gardent cette licence une fois réduites.
+Images de Wikimedia Commons, réduites à 96 px et parfois rognées à leur symbole.
+Chaque logo reste la marque de son propriétaire ; il sert seulement à reconnaître
+un titre ou un compte. Les images sous licence CC BY-SA gardent cette licence une fois
+réduites.
 
 Fichier fabriqué par `scripts/marques.py`.
 

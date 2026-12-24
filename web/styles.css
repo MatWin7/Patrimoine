@@ -31,6 +31,7 @@
   --on-accent: #ffffff;
   --ok: #17803d;
   --ko: #c8322f;
+  --ko-hover: #d14a47;
   --warn: #9a6700;
   --accent-soft: color-mix(in srgb, var(--accent) 10%, var(--surface));
   --accent-soft-hover: color-mix(in srgb, var(--accent) 18%, var(--surface));
@@ -45,6 +46,9 @@
   --shadow-lg: 0 0 0 1px rgb(9 9 11 / 5%), 0 8px 16px rgb(0 0 0 / 22%);
   --shadow-button: 0 0 0 1px rgb(9 9 11 / 9%), 0 1px 2px rgb(9 9 11 / 10%);
   --shadow-accent: inset 0 1px 0 rgb(255 255 255 / 16%), 0 0 0 1px var(--accent), 0 1px 2px rgb(9 9 11 / 24%);
+  --shadow-danger: inset 0 1px 0 rgb(255 255 255 / 16%), 0 0 0 1px var(--ko), 0 1px 2px rgb(9 9 11 / 24%);
+  --focus-veil: rgb(9 9 11 / 20%); /* bouton atteint au clavier : sa surface change de ton, sans contour (D-192) */
+  --focus-veil-full: rgb(9 9 11 / 24%); /* le même sur un bouton plein, foncé dans les deux thèmes : le texte blanc reste lisible */
   /* Espacement : grille de 4 px, sept pas. */
   --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --s-6: 32px; --s-7: 48px;
   /* Typographie : sept tailles (12, 13, 14, 16, 18, 24, 40 px), trois graisses (400, 500, 600). */
@@ -97,6 +101,7 @@
   --on-accent: #ffffff;
   --ok: #3fb96a;
   --ko: #ef6b67;
+  --ko-hover: #f17e7a;
   --warn: #d6a33a;
   --overlay: rgb(0 0 0 / 60%);
   --shadow-xs: 0 0.5px 1px rgb(0 0 0 / 26%);
@@ -105,6 +110,8 @@
   --shadow-lg: 0 0 0 1px var(--border-strong), 0 8px 16px rgb(0 0 0 / 60%);
   --shadow-button: 0 0 0 1px var(--border-strong), 0 1px 2px rgb(0 0 0 / 40%);
   --shadow-accent: 0 0 0 1px var(--accent), 0 1px 2px rgb(0 0 0 / 50%);
+  --shadow-danger: 0 0 0 1px var(--ko), 0 1px 2px rgb(0 0 0 / 50%);
+  --focus-veil: rgb(255 255 255 / 22%);
   --series-1: #3987e5;
   --series-1-fill: rgb(57 135 229 / 14%);
   --series-2: #d95926;
@@ -327,7 +334,7 @@ button[aria-busy="true"], .busy button:disabled { cursor: progress; }
 /* Champ non modifiable (réglage fixé par .env, D-130 ; « Vers » sans autre compte) : grisé. */
 input:disabled, select:disabled { background: var(--surface-2); color: var(--text-3); cursor: not-allowed; box-shadow: none; }
 /* Bouton d'action : bleu plein. Un bouton sans classe est un bouton d'action. */
-button:not([class]), button[class=""], a.button, button.primary, form button[type="submit"] { background: var(--accent); color: var(--on-accent); box-shadow: var(--shadow-accent); }
+button:not([class]), button[class=""], a.button, button.primary, form button[type="submit"] { --veil: var(--focus-veil-full); --focus-text: var(--on-accent); background: var(--accent); color: var(--on-accent); box-shadow: var(--shadow-accent); }
 button:not([class]):hover, button[class=""]:hover, a.button:hover, button.primary:hover, form button[type="submit"]:hover { background: var(--accent-hover); }
 /* Bouton d'accompagnement : bleu teinté, pour qu'à côté d'un bouton plein l'action principale
    reste évidente. Annuler, Fermer, Retour, aide dans un formulaire (Tester le cours), puce,
@@ -336,7 +343,7 @@ button.secondary, button.chip, button[data-cancel]:not(.link), button[data-close
 form button[type="button"]:not([class]), form button[type="button"][class=""],
 .form-actions button[type="button"]:not([class]), .window-actions button,
 .help-actions button:not([class]) {
-  background: var(--accent-soft); color: var(--accent); box-shadow: none;
+  --veil: var(--focus-veil); --focus-text: var(--text); background: var(--accent-soft); color: var(--accent); box-shadow: none;
 }
 button.secondary:hover, button.chip:hover, button[data-cancel]:not(.link):hover, button[data-close]:not(.icon):hover,
 form button[type="button"]:not([class]):hover, form button[type="button"][class=""]:hover,
@@ -411,8 +418,8 @@ label.inline input { padding: var(--s-2) var(--s-2); }
 /* Puce : petit bouton teinté ; choisie, elle devient pleine. Dans le filtre des lignes, où tout
    est coché au départ, la puce cochée reste teintée et la puce décochée devient grise et barrée. */
 .chip { padding: var(--s-1) var(--s-3); border-radius: var(--radius); font-size: var(--t-sm); }
-button.chip.active { background: var(--accent); color: var(--on-accent); box-shadow: var(--shadow-accent); }
-.filter-panel button.chip.active { background: var(--accent-soft); color: var(--accent); box-shadow: none; }
+button.chip.active { --veil: var(--focus-veil-full); --focus-text: var(--on-accent); background: var(--accent); color: var(--on-accent); box-shadow: var(--shadow-accent); }
+.filter-panel button.chip.active { --veil: var(--focus-veil); --focus-text: var(--text); background: var(--accent-soft); color: var(--accent); box-shadow: none; }
 .filter-panel button.chip.off { background: var(--surface-2); color: var(--text-3); }
 /* Lignes prises en compte (D-094) : bouton de la barre du haut et panneau par-dessus la page. */
 .filter-toggle.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
@@ -446,7 +453,6 @@ th button.sort {
   font: inherit; color: inherit; text-transform: inherit; letter-spacing: inherit;
 }
 th button.sort:hover { color: var(--text); }
-th button.sort:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r-sm); }
 th button.sort::after { content: "↕"; opacity: 0.35; font-size: 0.85em; }
 th[aria-sort="ascending"] button.sort::after { content: "↑"; opacity: 1; color: var(--accent); }
 th[aria-sort="descending"] button.sort::after { content: "↓"; opacity: 1; color: var(--accent); }
@@ -523,10 +529,9 @@ label.inline select { padding: var(--s-2) var(--s-2); font: inherit; font-size: 
 button.icon { padding: var(--s-1) var(--s-2); font-size: var(--t-md); line-height: 1.4; color: var(--text-2); align-self: center; background: none; box-shadow: none; }
 button.icon:hover { color: var(--text); background: var(--hover); }
 /* Croix et double flèche dessinées en SVG (D-150) : le caractère « ⤢ » ou « ✕ » vient d'une police de
-   secours, minuscule sur Mac. Au clavier, le repère est un fond (comme au survol), pas un contour bleu. */
+   secours, minuscule sur Mac. */
 button.icon { display: inline-flex; align-items: center; justify-content: center; }
 button.icon .ic { width: 18px; height: 18px; }
-button.icon:focus-visible { outline: none; color: var(--text); background: var(--hover); }
 
 /* Fenêtre « agrandir » (élément <dialog> natif) */
 dialog#zoom {
@@ -687,7 +692,6 @@ td.grip { width: 1%; padding-left: 0; padding-right: var(--s-1); }
   font-size: var(--t-xl); line-height: 1; padding: var(--s-1) var(--s-1); border-radius: var(--r-sm);
 }
 .drag-handle:hover { color: var(--text); }
-.drag-handle:focus-visible { outline: 2px solid var(--accent); }
 
 /* « Réorganiser » appliqué aux onglets (D-073) : déplaçables, case pour les masquer. */
 /* Pendant « Réorganiser », chaque onglet porte une case : la rangée passe sous la barre. */
@@ -711,7 +715,9 @@ td.grip { width: 1%; padding-left: 0; padding-right: var(--s-1); }
 .delete-choice { border: none; padding: 0; margin: 0; display: grid; gap: var(--s-2); }
 .delete-choice legend { font-weight: 600; margin-bottom: var(--s-2); }
 .delete-choice select { margin-left: var(--s-5); max-width: calc(100% - 24px); }
-form button.danger[type="submit"] { background: var(--ko); border-color: var(--ko); }
+/* Suppression : l'ombre d'un bouton plein porte un trait de sa couleur, donc rouge ici, jamais bleu (D-192). */
+form button.danger[type="submit"] { background: var(--ko); box-shadow: var(--shadow-danger); }
+form button.danger[type="submit"]:hover { background: var(--ko-hover); }
 form button[type="submit"]:disabled { opacity: 0.5; cursor: not-allowed; filter: none; }
 .delete-choice label.inline { display: flex; align-items: center; gap: var(--s-2); justify-content: flex-start; text-align: left; }
 .delete-choice input[type="radio"] { width: auto; height: auto; padding: 0; margin: 0; flex: none; box-shadow: none; }
@@ -847,8 +853,7 @@ button.tip {
   width: 20px; height: 20px; margin-left: var(--s-2); border: 1px solid var(--border); border-radius: 50%;
   color: var(--text-3); font-size: var(--t-xs); font-weight: 500; line-height: 1; vertical-align: middle;
 }
-button.tip:hover, button.tip:focus-visible { color: var(--text); background: var(--surface-2); }
-button.tip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button.tip:hover { color: var(--text); background: var(--surface-2); }
 #tip-pop {
   margin: 0; inset: auto; max-width: min(320px, calc(100vw - 16px)); padding: var(--s-3) var(--s-4); border-radius: var(--radius);
   border: 0; background: var(--floating); color: var(--text);
@@ -972,7 +977,6 @@ button.reveal-toggle {
   color: var(--text-3); background: none; border: none; box-shadow: none; border-radius: var(--radius);
 }
 button.reveal-toggle:hover { color: var(--text); background: none; }
-button.reveal-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; }
 button.reveal-toggle .ic { width: 18px; height: 18px; }
 /* Verrouiller (D-161) : en bas du menu du profil, séparé des autres profils. */
 .profile-lock-row { display: flex; justify-content: flex-end; padding-top: var(--s-3); border-top: 1px solid var(--border); }
@@ -999,7 +1003,6 @@ label.crop-zoom { display: flex; flex-direction: row; align-items: center; gap: 
 @media (max-width: 480px) { .profile-inline .picker-actions .link { flex-basis: 100%; text-align: left; } }
 .profile-row-actions { display: flex; gap: var(--s-3); margin-left: auto; }
 .profile-inline { display: flex; flex-direction: column; gap: var(--s-3); margin: 0 0 var(--s-3); padding: var(--s-3) var(--s-4); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
-.profile-inline button.danger { background: var(--ko); border-color: var(--ko); color: var(--on-accent); }
 #profile-demo-add { margin-top: var(--s-4); align-self: start; }
 /* Avis (profil Démo, mise à jour) : petits cadres en bas à gauche, par-dessus la page (D-133). */
 .notices { position: fixed; left: var(--s-4); bottom: var(--s-4); z-index: 6; display: grid; gap: var(--s-2); max-width: min(440px, calc(100vw - 32px)); }
@@ -1027,7 +1030,7 @@ dialog.tutorial #tutorial-text { margin: 0 0 var(--s-4); }
 .tutorial-choice > div:first-child { flex: 1 1 200px; min-width: 0; }
 .tutorial-choice h3, .tutorial-choice p { margin: 0; overflow-wrap: anywhere; }
 .tutorial-inline { display: flex; flex: 1 1 100%; gap: var(--s-2); }
-.tutorial-inline button[type="submit"].secondary { background: var(--accent-soft); color: var(--accent); box-shadow: none; }
+.tutorial-inline button[type="submit"].secondary { --veil: var(--focus-veil); --focus-text: var(--text); background: var(--accent-soft); color: var(--accent); box-shadow: none; }
 .tutorial-inline button[type="submit"].secondary:hover { background: var(--accent-soft-hover); }
 .tutorial-inline input { flex: 1; min-width: 0; }
 .tutorial-answers { display: flex; gap: var(--s-2); }
@@ -1087,6 +1090,18 @@ html:has(.profile-picker:not([hidden])) { scrollbar-gutter: auto; overflow: hidd
    ------------------------------------------------------------------------------------------ */
 body { font-size: var(--t-md); line-height: 1.5; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+:is(.segmented, .fond-choice) button { --veil: var(--focus-veil); --focus-text: var(--text); }
+/* Bouton ou onglet atteint au clavier (D-192) : un voile sur sa surface, bordure comprise (sinon un
+   liseré apparaît), jamais un contour. Le trait transparent reste invisible, sauf en contraste élevé
+   de Windows, qui le colore lui-même. */
+:is(button, a.button, a.icon-button, .tabs a):focus-visible { outline: 2px solid transparent !important; }
+:is(button, a.button, a.icon-button, .tabs a):not(.link, .link-plain):focus-visible {
+  color: var(--focus-text, var(--text)) !important; border-color: var(--veil, var(--focus-veil)) !important;
+  box-shadow: inset 0 0 0 100vmax var(--veil, var(--focus-veil)) !important;
+}
+:is(button.link, button.link-plain):focus-visible { text-decoration: underline; }
+/* Pastille du choix actif : son fond est déjà au plus foncé (ou au plus clair en sombre). */
+:is(.segmented button, .tabs a, a.icon-button, .fond-choice button).active:focus-visible { color: var(--on-inverse) !important; border-color: transparent !important; box-shadow: none !important; background: color-mix(in srgb, var(--inverse) 72%, var(--bg)); }
 
 button, a.button, input, select { min-height: var(--control); }
 button.link, button.link-plain, button.icon, button.tip, .segmented button, th button.sort, .drag-handle, input[type="checkbox"], input[type="radio"], input[type="color"] { min-height: 0; }
@@ -1199,8 +1214,6 @@ td { padding: var(--s-2) var(--s-3); font-size: var(--t-sm); }
 #security-copies-table td.check, #security-copies-table th:first-child { width: 1%; }
 #security-copies-table input { width: auto; }
 #form-security-copies { margin-top: var(--s-3); }
-#form-security-copies button.danger { background: var(--ko); border-color: var(--ko); color: var(--on-accent); box-shadow: none; outline: none; }
-#form-security-copies button.danger:focus-visible { outline: 2px solid var(--ko); outline-offset: 2px; }
 /* Impression de la clé de secours : seule la fenêtre sort, sans boutons. */
 @media print {
   body:has(#dlg-recovery[open]) > *:not(#dlg-recovery) { display: none !important; }

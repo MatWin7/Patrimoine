@@ -471,7 +471,7 @@
     }
   }
 
-  // Croix, Échap ou « Terminer » : le tutoriel ne reviendra plus seul. À l'accueil, il n'y a pas
+  // Croix ou « Terminer » : le tutoriel ne reviendra plus seul. À l'accueil, il n'y a pas
   // encore de profil où le retenir : il reviendra au prochain lancement.
   async function quit() {
     dialog.close();
@@ -521,10 +521,7 @@
   $("tutorial-open").addEventListener("click", start);
   $("demo-leave").addEventListener("click", start); // bandeau du profil Démo : créer son vrai profil
   dialog.querySelector("[data-close]").addEventListener("click", quit);
-  dialog.addEventListener("cancel", (e) => {
-    e.preventDefault();
-    quit();
-  });
+  dialog.addEventListener("cancel", (e) => e.preventDefault()); // Échap sans effet (data-hold, D-192)
 
   // --- Carte « Pour bien démarrer » (Vue d'ensemble) -----------------------------------------
   // Deux cases cochées d'après les données, qui rouvrent l'étape du tutoriel. Elle disparaît quand

@@ -274,10 +274,19 @@ def test_recette_emporte_les_fichiers_lus_par_l_app():
         if p.is_file() and p.suffix not in (".py", ".pyc")
     }
     attendus = {"schema.sql"} | {
-        f"migrations/{p.name}" for p in (RACINE / "app/migrations").iterdir()
+        f"{dossier}/{p.name}"
+        for dossier in ("migrations", "marques")
+        for p in (RACINE / "app" / dossier).iterdir()
     }
     assert autres == attendus, "ajouter le fichier aux datas de packaging/patrimoine.spec"
-    for morceau in ('"web"', '"schema.sql"', '"migrations"', '"CHANGELOG.md"', '"app.main"'):
+    for morceau in (
+        '"web"',
+        '"schema.sql"',
+        '"migrations"',
+        '"marques"',
+        '"CHANGELOG.md"',
+        '"app.main"',
+    ):
         assert morceau in RECETTE
     assert re.search(r"console=False", RECETTE)
 

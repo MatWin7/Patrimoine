@@ -455,10 +455,6 @@ for (const b of document.querySelectorAll("[data-zoom]")) {
   });
 }
 $("zoom").querySelector("[data-close]").addEventListener("click", () => $("zoom").close());
-// Clic sur le fond sombre (hors de la fenêtre) : on ferme aussi.
-$("zoom").addEventListener("click", (e) => {
-  if (e.target === $("zoom")) $("zoom").close();
-});
 
 // Taux d'inflation après le dernier mois publié par Eurostat (D-067), gardé avec le profil.
 const INFLATION_KEY = "inflation";

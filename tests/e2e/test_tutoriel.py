@@ -72,14 +72,14 @@ def test_toutes_les_etapes_se_passent(tutoriel):
     titre(page, "Tes placements")
 
 
-@pytest.mark.parametrize("geste", ["croix", "echap"])
-def test_quitter_ne_revient_pas_seul(tutoriel, geste):
+def test_seule_la_croix_quitte_et_il_ne_revient_pas(tutoriel):
     page = tutoriel
+    page.mouse.click(5, 5)
+    for _ in range(3):  # au second appui, le navigateur se passe de l'accord de la page
+        page.keyboard.press("Escape")
+    expect(page.locator("#dlg-tutorial")).to_be_visible()
     with page.expect_response(lambda r: r.request.method == "PATCH"):
-        if geste == "croix":
-            cliquer(page, "Fermer")
-        else:
-            page.keyboard.press("Escape")
+        cliquer(page, "Fermer")
     page.reload()
     expect(page.locator("#card-start")).to_be_visible()
     expect(page.locator("#dlg-tutorial")).to_be_hidden()
