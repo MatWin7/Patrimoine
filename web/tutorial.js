@@ -1,15 +1,11 @@
-// Tutoriel de premier lancement (D-099) : cinq étapes dans une fenêtre, sur les vrais formulaires.
-// Il se lance seul quand le profil ouvert est vide et que le tutoriel n'a pas été fini ou passé ;
-// l'étape cochée se déduit des données (compte, actif, opération existants), rien d'autre n'est
-// retenu en route. Compte, actif et opération se passent un par un (D-190) : ce qui manque reste
-// proposé par la carte « Pour bien démarrer ». « Passé » ou « terminé » est gardé dans le profil (profils.json), ou dans ce
-// navigateur quand l'app n'a pas de profils. Aucune donnée saisie ne passe par ici.
+// Tutoriel de premier lancement (D-099, refait en D-190) : l'accueil crée le profil, puis quatre
+// étapes sur les vrais formulaires : comptes, placements, protection, la suite. Il se lance seul
+// quand le profil ouvert est vide et que le tutoriel n'a été ni fini ni quitté ; ce qui est fait se
+// déduit des données, rien d'autre n'est retenu en route. « Fini » ou « quitté » est gardé dans le
+// profil (profils.json). La carte « Pour bien démarrer » reprend ce qui manque.
 (() => {
   const $ = (id) => document.getElementById(id);
   const dialog = $("dlg-tutorial");
-  const DONE_KEY = "patrimoine.tutoriel"; // sans profils seulement
-  const RESUME_KEY = "patrimoine.tutoriel-reprise"; // après la création du profil, la page se recharge
-
   const store = {
     get(storage, key) {
       try {
@@ -30,13 +26,12 @@
 
   const profile = () => window.patrimoineProfile ?? null;
   const isEmpty = () => !lists.accounts.length && !lists.assets.length && !lists.operations.length;
-  const isDone = () => (profile() ? Boolean(profile().tutorial_done) : store.get("localStorage", DONE_KEY) === "1");
   // Premier lancement (aucun profil encore), ou depuis le profil Démo : on crée alors le vrai profil.
   const inDemo = () => Boolean(profile()?.demo);
   const canCreateProfile = () => (!profile() && isEmpty()) || inDemo();
 
   async function markDone() {
-    if (!profile()) return store.set("localStorage", DONE_KEY, "1");
+    if (!profile() || profile().tutorial_done) return;
     const updated = await api(`/api/profiles/${encodeURIComponent(profile().id)}`, {
       method: "PATCH",
       body: JSON.stringify({ tutorial_done: true }),
@@ -59,23 +54,9 @@
     return button;
   }
 
-  const done = (text) => el("p", { className: "ok small" }, `✓ ${text}`);
-
   // --- Étapes -----------------------------------------------------------------------------
-  // Chaque étape : titre, une ligne, une infobulle pour le détail, et sa zone d'action.
-
-  const TOUR = {
-    apercu: "Le total, la répartition et les gains du jour.",
-    performance: "Ce que rapporte le patrimoine, par jour, mois ou année.",
-    visualisations: "Carte du portefeuille, calendrier des rendements, listes de suivi.",
-    comparaison: "Ton parcours face à des indices et des livrets.",
-    projection: "Où tu seras plus tard, et ton allocation cible.",
-    revenus: "Dividendes reçus et frais payés.",
-    fiscalite: "Repères sur les plafonds et les impôts, en estimation.",
-    crypto: "Récompenses, frais et dépôts Aave.",
-    positions: "Chaque ligne par compte, et toutes les opérations.",
-    gerer: "Comptes, actifs, imports, achats programmés.",
-  };
+  // Chaque étape : titre, une ligne, une infobulle pour le détail, et sa zone d'action. `body`
+  // rend le bouton principal ({ label, action } ou { label, submit }) ; `optional` : « Passer l'étape ».
 
   // Ferme le tutoriel le temps d'utiliser un vrai formulaire, le rouvre quand celui-ci se ferme.
   function useDialog(id, open) {
@@ -84,184 +65,270 @@
     open();
   }
 
-  // Lien qui ouvre un vrai formulaire depuis une étape (compte ou actif qui manque).
-  function addLink(label, id, open) {
-    const link = el("button", { type: "button", className: "link-plain", textContent: label });
-    link.addEventListener("click", () => useDialog(id, open));
-    return link;
-  }
+  const linkButton = (label, action) => {
+    const button = el("button", { type: "button", className: "link-plain", textContent: label });
+    button.addEventListener("click", action);
+    return button;
+  };
 
+  const sideButton = (label, action) => {
+    const button = el("button", { type: "button", className: "secondary", textContent: label });
+    button.addEventListener("click", action);
+    return button;
+  };
+
+  // Un choix de l'étape : ce que c'est, une ligne, et ses boutons à droite.
+  const choice = (title, text, ...actions) =>
+    el("section", { className: "tutorial-choice" }, el("div", {}, el("h3", {}, ...[title].flat()), el("p", { className: "muted small" }, text)), ...actions);
+
+  const openDemo = async () => {
+    try {
+      const created = await api("/api/profiles/demo", { method: "POST" });
+      await api(`/api/profiles/${encodeURIComponent(created.id)}/open`, { method: "POST", body: "{}" });
+      location.reload();
+    } catch (err) {
+      showMessage(err.message, true);
+    }
+  };
+
+  // Accueil : seulement quand il y a un profil à créer.
+  const WELCOME = {
+    title: "Bienvenue",
+    text: "Tes données restent sur cet ordinateur, et l'app ne peut passer aucun ordre.",
+    tip: "Sur Internet, l'app ne demande que des informations publiques (cours, taux, indices), sans montant, quantité ni adresse. Elle est en lecture seule : elle ne peut rien acheter ni virer.",
+    body(box) {
+      const form = el("form", { id: "form-tutorial-profile", className: "tutorial-form" });
+      const encrypt = el("input", { name: "encrypt", type: "checkbox", checked: true });
+      const secretTip = tip("Le code évite les regards curieux dans l'app. Il ne chiffre pas les données : le fichier de la base reste lisible sur l'ordinateur. Code oublié : celui qui a installé l'app le retire dans le terminal.");
+      const secretLabel = el("span", { className: "lab" }, "Code (facultatif)", secretTip);
+      const secret = el("input", { name: "code", type: "password", minLength: 4, maxLength: 64, autocomplete: "new-password" });
+      const again = el("input", { name: "confirm", type: "password", minLength: 12, maxLength: 64, autocomplete: "new-password" });
+      const againLabel = el("label", {}, "Confirmer le mot de passe", again);
+      // Chiffré par défaut (D-169) : mot de passe de 12 caractères au moins, clé de secours à noter.
+      const sync = () => {
+        const on = encrypt.checked;
+        secretLabel.firstChild.textContent = on ? "Mot de passe (12 caractères au moins)" : "Code (facultatif)";
+        secret.minLength = on ? 12 : 4;
+        secret.required = on;
+        again.required = on;
+        againLabel.hidden = !on;
+        secretTip.hidden = on;
+      };
+      encrypt.addEventListener("change", sync);
+      const error = el("p", { className: "ko small", hidden: true, role: "alert" });
+      form.append(
+        el("label", {}, "Ton prénom", el("input", { name: "name", required: true, maxLength: 40, autocomplete: "given-name" })),
+        el("label", { className: "check" }, encrypt, "Chiffrer mes données", tip("La base est chiffrée (AES-256) : sans le mot de passe, le fichier ne se lit pas, même copié ailleurs. Une clé de secours à noter te sera donnée ; sans mot de passe ni clé, les données sont perdues. Décoché, le fichier reste en clair, avec un code facultatif contre les regards curieux.")),
+        el("label", {}, secretLabel, secret),
+        againLabel,
+        error,
+      );
+      sync();
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        if (encrypt.checked && secret.value !== again.value) {
+          error.textContent = "Les deux mots de passe sont différents.";
+          error.hidden = false;
+          again.select();
+          return;
+        }
+        try {
+          const created = await api("/api/profiles", {
+            method: "POST",
+            body: JSON.stringify({ name: form.name.value, code: secret.value || null, adopt_empty: !inDemo(), encrypt: encrypt.checked }),
+          });
+          // Clé de secours : notée avant que la page ne se recharge (elle ne sera plus montrée).
+          if (created.recovery_key) await window.patrimoineProfils.showRecoveryKey(created.recovery_key, created.name);
+          if (inDemo()) {
+            // Depuis la démo, le nouveau profil est à côté : on l'ouvre (le code saisi sert ici).
+            await api(`/api/profiles/${encodeURIComponent(created.id)}/open`, {
+              method: "POST",
+              body: JSON.stringify({ code: secret.value || "" }),
+            });
+          }
+          location.reload(); // la page repart sur le nouveau profil, vide : les étapes s'ouvrent
+        } catch (err) {
+          error.textContent = frenchError(err.message);
+          error.hidden = false;
+        }
+      });
+      box.append(form);
+      if (!inDemo()) box.append(linkButton("Essayer d'abord avec des données fictives", openDemo));
+      return { submit: form, label: "Créer mon profil" };
+    },
+  };
+
+  // --- Comptes et placements : ce qui est fait, ce qui manque -------------------------------
+
+  // Actif sans aucune opération : créé, mais on ne sait pas encore combien il en détient.
+  const pendingAsset = () => lists.assets.findLast((a) => !lists.operations.some((op) => op.asset_id === a.id));
+  const heldAssets = () => lists.assets.filter((a) => lists.operations.some((op) => op.asset_id === a.id));
   // Un livret n'a ni actif ni achat : son solde se saisit avec le compte.
   const onlySavings = () => lists.accounts.length > 0 && lists.accounts.every((a) => a.kind === "livret");
+  // Le compte peut-il contenir cette classe d'actif ? `accepts` vient du serveur quand il le donne (D-189).
+  const canHold = (account, assetClass) => {
+    if (account.accepts) return account.accepts.includes(assetClass);
+    return account.kind !== "livret" && (CLASSES_BY_KIND[account.kind]?.includes(assetClass) ?? true);
+  };
+  const accountFor = (asset) => lists.accounts.find((a) => canHold(a, asset.asset_class));
 
-  const STEPS = [
-    {
-      title: "Bienvenue",
-      text: "Ici, tes données restent sur cet ordinateur et l'app ne peut passer aucun ordre.",
-      tip: "Sur Internet, l'app ne demande que des cours, des taux de change et des indices publics, sans montant, quantité ni adresse. Elle est en lecture seule : elle ne peut rien acheter ni virer.",
-      body(box, next) {
-        if (!canCreateProfile()) return next("Commencer");
-        const form = el("form", { id: "form-tutorial-profile", className: "tutorial-form" });
-        const encrypt = el("input", { name: "encrypt", type: "checkbox", checked: true });
-        const secretTip = tip("Le code évite les regards curieux dans l'app. Il ne chiffre pas les données : le fichier de la base reste lisible sur l'ordinateur. Code oublié : celui qui a installé l'app le retire dans le terminal.");
-        const secretLabel = el("span", { className: "lab" }, "Code (facultatif)", secretTip);
-        const secret = el("input", { name: "code", type: "password", minLength: 4, maxLength: 64, autocomplete: "new-password" });
-        const again = el("input", { name: "confirm", type: "password", minLength: 12, maxLength: 64, autocomplete: "new-password" });
-        const codeLabel = el("label", {}, secretLabel, secret);
-        const againLabel = el("label", {}, "Confirmer le mot de passe", again);
-        // Chiffré par défaut (D-169) : mot de passe de 12 caractères au moins, clé de secours à noter.
-        const sync = () => {
-          const on = encrypt.checked;
-          secretLabel.firstChild.textContent = on ? "Mot de passe (12 caractères au moins)" : "Code (facultatif)";
-          secret.minLength = on ? 12 : 4;
-          secret.required = on;
-          again.required = on;
-          againLabel.hidden = !on;
-          secretTip.hidden = on;
-        };
-        encrypt.addEventListener("change", sync);
-        form.append(
-          el("label", {}, "Ton prénom", el("input", { name: "name", required: true, maxLength: 40, autocomplete: "given-name" })),
-          el("label", { className: "check" }, encrypt, "Chiffrer mes données", tip("La base est chiffrée (AES-256) : sans le mot de passe, le fichier ne se lit pas, même copié ailleurs. Une clé de secours à noter te sera donnée ; sans mot de passe ni clé, les données sont perdues. Décoché, le fichier reste en clair, avec un code facultatif contre les regards curieux.")),
-          codeLabel,
-          againLabel,
-        );
-        sync();
-        const error = el("p", { className: "ko small", hidden: true, role: "alert" });
-        form.append(error);
-        form.addEventListener("submit", async (e) => {
-          e.preventDefault();
-          if (encrypt.checked && secret.value !== again.value) {
-            error.textContent = "Les deux mots de passe sont différents.";
-            error.hidden = false;
-            again.select();
-            return;
-          }
-          try {
-            const created = await api("/api/profiles", {
-              method: "POST",
-              body: JSON.stringify({ name: form.name.value, code: secret.value || null, adopt_empty: !inDemo(), encrypt: encrypt.checked }),
-            });
-            // Clé de secours : notée avant que la page ne se recharge (elle ne sera plus montrée).
-            if (created.recovery_key) await window.patrimoineProfils.showRecoveryKey(created.recovery_key, created.name);
-            if (inDemo()) {
-              // Depuis la démo, le nouveau profil est à côté : on l'ouvre (le code saisi sert ici).
-              await api(`/api/profiles/${encodeURIComponent(created.id)}/open`, {
-                method: "POST",
-                body: JSON.stringify({ code: secret.value || "" }),
-              });
-            }
-            store.set("sessionStorage", RESUME_KEY, "1");
-            location.reload(); // la page repart sur le nouveau profil, puis reprend à l'étape 2
-          } catch (err) {
-            error.textContent = frenchError(err.message);
-            error.hidden = false;
-          }
-        });
-        box.append(form);
-        const demo = el("button", { type: "button", className: "link-plain", textContent: "Explorer avec la démo (données fictives)" });
-        demo.addEventListener("click", async () => {
-          try {
-            const created = await api("/api/profiles/demo", { method: "POST" });
-            await api(`/api/profiles/${encodeURIComponent(created.id)}/open`, { method: "POST", body: "{}" });
-            location.reload();
-          } catch (err) {
-            error.textContent = frenchError(err.message);
-            error.hidden = false;
-          }
-        });
-        if (!inDemo()) box.append(demo);
-        return { submit: form, label: "Commencer" };
-      },
-    },
-    {
-      title: "Comment ça marche",
-      text: "Quatre repères avant de commencer.",
-      tip: "Ils restent dans Réglages (roue dentée), carte « Aide », avec la liste de ce qui sort de cet ordinateur.",
-      body(box, next) {
-        const blocks = el("div", { className: "how-grid" }, el("p", { className: "muted small" }, "Chargement…"));
-        fillHow(blocks);
-        box.append(blocks, outboundLink());
-        return next("Suivant");
-      },
-    },
-    {
-      title: "Un compte par enveloppe",
-      text: "Un compte, c'est une enveloppe : PEA, assurance-vie, livret, wallet crypto...",
-      tip: "Crée un compte par enveloppe, comme chez ta banque ou ton courtier. Le type règle les champs utiles (versements d'un PEA, espèces d'un livret) et les repères fiscaux.",
-      body(box, next) {
-        if (lists.accounts.length) {
-          box.append(done(`Compte « ${lists.accounts[0].name} » créé`));
-          return next("Suivant");
-        }
-        return { action: () => useDialog("dlg-account", () => openAccount()), label: "Ajouter un compte", optional: true };
-      },
-    },
-    {
-      title: "Un actif par ligne",
-      text: "Un actif, c'est une ligne que tu détiens : un ETF, une action, une crypto, un fonds euros.",
-      tip: "Avec un ticker ou un identifiant CoinGecko, le cours est trouvé tout seul. Sans, c'est une valeur saisie à la main (fonds euros, immobilier) : tu en donnes la valeur de temps en temps.",
-      body(box, next) {
-        if (lists.assets.length) {
-          box.append(done(`Actif « ${lists.assets[0].name} » créé`));
-          return next("Suivant");
-        }
-        if (onlySavings()) box.append(el("p", { className: "muted small" }, "Un livret n'a pas besoin d'actif : tu peux passer cette étape."));
+  const importStatement = () => {
+    goTo("import", lists.accounts.length ? "Choisis le compte et ton fichier : l'aperçu te guide." : "Sans compte, seuls les relevés Trade Republic et Binance s'importent. Pour un autre fichier, ajoute d'abord un compte.");
+  };
+
+  // Saisie de ce qui est détenu aujourd'hui, le compte et l'actif déjà choisis.
+  function enterHolding(asset) {
+    goTo("saisie", `Indique ce que tu détiens de « ${asset.name} », puis enregistre : le tutoriel revient.`);
+    const form = newOperation;
+    const choose = (name, value) => {
+      form.elements[name].value = value;
+      form.elements[name].dispatchEvent(new Event("change"));
+    };
+    choose("account_id", accountFor(asset).id);
+    choose("op_type", "solde_initial");
+    choose("asset_id", asset.id);
+  }
+
+  function manualChoice() {
+    const asset = pendingAsset();
+    const addAsset = (label) => sideButton(label, () => useDialog("dlg-asset", () => openAsset()));
+    const addAccount = () => show(STEPS.indexOf(ACCOUNTS));
+    if (!lists.accounts.some((a) => a.kind !== "livret")) {
+      return choice("Saisir à la main", "Il faut d'abord un compte qui peut contenir des placements.", sideButton("Ajouter un compte", addAccount));
+    }
+    if (asset && !accountFor(asset)) {
+      return choice("Saisir à la main", `Aucun de tes comptes ne peut contenir « ${asset.name} ».`, sideButton("Ajouter un compte", addAccount), addAsset("Autre actif"));
+    }
+    if (asset) return choice("Saisir à la main", `Reste à dire combien tu détiens de « ${asset.name} ».`, sideButton("Indiquer", () => enterHolding(asset)), addAsset("Autre actif"));
+    return choice("Saisir à la main", "Un actif (ETF, action, crypto, fonds euros…), puis combien tu en détiens.", addAsset("Ajouter un actif"));
+  }
+
+  // Deux comptes ne portent pas le même nom : « Livret », puis « Livret 2 ».
+  function freeName(label) {
+    const taken = new Set(lists.accounts.map((a) => a.name));
+    let name = label;
+    for (let n = 2; taken.has(name); n += 1) name = `${label} ${n}`;
+    return name;
+  }
+
+  const QUICK_KINDS = ["pea", "cto", "assurance_vie", "per", "livret", "crypto", "immobilier", "autre"];
+
+  const ACCOUNTS = {
+    title: "Tes comptes",
+    text: "Ajoute chaque enveloppe que tu possèdes, comme chez ta banque ou ton courtier.",
+    tip: "Le type du compte règle les champs utiles et les repères fiscaux. Pour un livret, le solde suffit.",
+    body(box, next) {
+      if (lists.accounts.length) {
         box.append(
-          el("button", { type: "button", className: "link-plain", textContent: "J'ai un relevé : l'importer plutôt" }),
+          el("ul", { className: "start-list" }, ...lists.accounts.map((a) =>
+            el("li", {}, el("span", { className: "ok", textContent: "✓" }), el("span", { textContent: a.name }), el("span", { className: "muted small", textContent: a.name === KINDS[a.kind] ? "" : KINDS[a.kind] ?? "" }), linkButton("Modifier", () => useDialog("dlg-account", () => openAccount(a)))))),
         );
-        box.lastChild.addEventListener("click", () => goTo("card-import", lists.accounts.length ? "Choisis le compte et ton fichier : l'aperçu te guide." : "Sans compte, seuls les relevés Trade Republic et Binance s'importent. Pour un autre fichier, ajoute d'abord un compte."));
-        return { action: () => useDialog("dlg-asset", () => openAsset()), label: "Ajouter un actif", optional: true };
-      },
+      }
+      box.append(el("div", { className: "presets", role: "group", ariaLabel: "Ajouter un compte" }, ...QUICK_KINDS.map((kind) => {
+        const button = el("button", { type: "button", className: "chip", textContent: `+ ${KINDS[kind]}` });
+        button.addEventListener("click", () => useDialog("dlg-account", () => openAccount(null, { kind, name: kind === "autre" ? "" : freeName(KINDS[kind]) })));
+        return button;
+      })));
+      return lists.accounts.length ? next() : null;
     },
-    {
-      title: "Une première opération",
-      text: "Une opération, c'est un achat, une vente, un dividende ou un versement.",
-      tip: "L'app calcule tout à partir des opérations : quantités, prix de revient (PRU), plus-values, espèces. Seules les valeurs sans cours public se saisissent à la main.",
-      body(box, next) {
-        if (lists.operations.length) {
-          box.append(done("Première opération enregistrée"));
-          return next("Suivant");
-        }
-        // Étapes passées : on dit ce qui manque et on l'ajoute d'ici, sans revenir en arrière.
-        const noAccount = !lists.accounts.length || onlySavings();
-        const noAsset = !lists.assets.length;
-        if (noAccount || noAsset) {
-          const missing = noAccount && noAsset ? "un compte et un actif" : noAccount ? "un compte" : "un actif";
-          const text = onlySavings() ? "Ton livret est prêt : son solde suffit. Un achat se fait sur un autre compte." : `Pour saisir un achat, il faut d'abord ${missing}.`;
-          const links = el("div", { className: "tutorial-links" });
-          if (noAccount) links.append(addLink("Ajouter un compte", "dlg-account", () => openAccount()));
-          if (noAsset) links.append(addLink("Ajouter un actif", "dlg-asset", () => openAsset()));
-          box.append(el("p", { className: "muted small" }, text), links);
-          return next("Suivant");
-        }
-        box.append(el("p", { className: "muted small" }, "Cette fenêtre revient dès que l'opération est enregistrée."));
-        return {
-          action: () => {
-            waiting = true;
-            goToPurchase();
-          },
-          label: "Saisir un achat",
-          optional: true,
-        };
-      },
+  };
+
+  const HOLDINGS = {
+    title: "Tes placements",
+    text: "Importe un relevé, ou saisis ce que tu détiens aujourd'hui.",
+    tip: "Ce que tu détiens aujourd'hui suffit pour suivre la valeur. Avec l'historique complet des achats, importé ou saisi, l'app calcule aussi la performance passée et les plus-values.",
+    body(box, next) {
+      const held = heldAssets();
+      if (held.length) {
+        const names = held.slice(0, 3).map((a) => a.name).join(", ");
+        box.append(el("p", { className: "small" }, el("span", { className: "ok", textContent: "✓ " }), held.length > 3 ? `${names} et ${held.length - 3} de plus` : names));
+      } else if (onlySavings()) {
+        box.append(el("p", { className: "small" }, el("span", { className: "ok", textContent: "✓ " }), "Un livret n'a besoin que de son solde : rien d'autre à saisir."));
+      }
+      box.append(
+        choice("Importer un relevé", "Le fichier CSV de ton courtier ou de ta plateforme crypto.", sideButton("Importer", importStatement)),
+        manualChoice(),
+      );
+      return held.length || onlySavings() ? next() : null;
     },
-    {
-      title: "Le tour des onglets",
-      text: "Voilà ce que tu trouveras, une fois tes lignes en place.",
-      tip: "Les onglets se masquent et se réorganisent avec « Réorganiser » (Vue d'ensemble). Ce tutoriel se rouvre depuis Réglages (roue dentée), carte « Aide ».",
-      body(box) {
-        const list = el("dl", { className: "tutorial-tour" });
-        for (const tab of document.querySelectorAll("#tabs [data-tab]")) {
-          if (tab.hidden || !TOUR[tab.dataset.tab]) continue;
-          list.append(el("dt", {}, tab.firstChild.textContent.trim()), el("dd", {}, TOUR[tab.dataset.tab]));
-        }
-        box.append(list);
-        if (startCardWanted()) box.append(el("p", { className: "muted small" }, "Ce que tu as passé t'attend dans « Pour bien démarrer », sur la Vue d'ensemble."));
-        return { action: finish, label: "Terminer" };
-      },
+  };
+
+  const PROTECT = {
+    title: "Protéger tes données",
+    text: "L'app garde une copie par jour d'utilisation, sur cet ordinateur.",
+    tip: "Ces copies protègent d'une erreur, pas d'une panne ou d'un vol de l'ordinateur : pour cela, il en faut une ailleurs.",
+    body(box, next) {
+      const zone = el("div", { className: "tutorial-body" }, el("p", { className: "muted small" }, "Chargement…"));
+      box.append(zone, linkButton("Ce qui sort de cet ordinateur", openOutbound));
+      fillProtect(zone);
+      return next();
     },
-  ];
+  };
+
+  async function fillProtect(zone) {
+    let info;
+    try {
+      info = await api("/api/about");
+    } catch {
+      zone.replaceChildren(el("p", { className: "muted small" }, "Ces choix se font aussi dans Réglages."));
+      return;
+    }
+    zone.replaceChildren(copyChoice(info.backups, zone), updatesChoice(info.updates));
+  }
+
+  function copyChoice(backups, zone) {
+    const title = ["Copie sur un autre disque", tip("Un dossier sur une clé USB ou un disque externe. Écris son chemin complet : /Volumes/MaCle/Patrimoine sur Mac, D:\\Patrimoine sous Windows. Il se change dans Réglages, carte « Général ».")];
+    if (backups.copy_dir) return choice([title[0]], `✓ ${backups.copy_dir}`);
+    const form = el("form", { className: "tutorial-inline" });
+    const input = el("input", { name: "folder", required: true, maxLength: 400, autocomplete: "off", spellcheck: false, placeholder: "Chemin du dossier", ariaLabel: "Dossier de la copie" });
+    const error = el("p", { className: "ko small", hidden: true, role: "alert" });
+    form.append(input, el("button", { type: "submit", className: "secondary", textContent: "Copier ici" }));
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        renderSettings(await api("/api/settings", { method: "PUT", body: JSON.stringify({ backup_copy_dir: input.value.trim() }) }));
+        await fillProtect(zone);
+      } catch (err) {
+        error.textContent = frenchError(err.message);
+        error.hidden = false;
+      }
+    });
+    const section = choice(title, backups.copy_error ?? "Pour retrouver tes données si l'ordinateur tombe en panne.");
+    section.append(form, error);
+    return section;
+  }
+
+  function updatesChoice(enabled) {
+    const title = ["Nouvelles versions", tip("Une fois par jour au plus, l'app demande à GitHub le numéro de la dernière version, sans rien envoyer d'autre. Elle prévient seulement : c'est toi qui télécharges.")];
+    if (enabled !== null) return choice([title[0]], enabled ? "✓ L'app te préviendra." : "✓ Aucun avis. Ce choix se change dans Réglages.");
+    // Seul ce choix se redessine : un chemin en cours de saisie au-dessus est gardé.
+    const answer = (yes) => async () => {
+      await chooseUpdates(yes);
+      const info = await api("/api/about").catch(() => null);
+      if (info) section.replaceWith(updatesChoice(info.updates));
+    };
+    const section = choice(title, "Te prévenir quand une nouvelle version sort ?", el("div", { className: "tutorial-answers" }, sideButton("Oui", answer(true)), sideButton("Non", answer(false))));
+    return section;
+  }
+
+  const NEXT = {
+    title: "Et maintenant ?",
+    text: "Ce qui te servira au fil des mois.",
+    tip: "Ce tutoriel se rouvre depuis Réglages (roue dentée), carte « Aide ».",
+    body(box) {
+      const lines = [
+        ["Gérer", "Ajoute tes nouveaux achats et versements, ou programme ceux qui reviennent chaque mois."],
+        ["Santé des données", "Le cœur en haut à droite signale ce qui fausse un calcul, et où le corriger."],
+        ["Réorganiser", "En bas de la Vue d'ensemble : masque les onglets et déplace les cartes."],
+      ];
+      if (lists.assets.some(isManual)) lines.splice(1, 0, ["Valeurs sans cours", "Fonds euros, immobilier : mets leur valeur à jour de temps en temps, dans Gérer."]);
+      box.append(el("dl", { className: "tutorial-tour" }, ...lines.flatMap(([name, text]) => [el("dt", {}, name), el("dd", {}, text)])));
+      if (startCardWanted()) box.append(el("p", { className: "muted small" }, "Ce que tu as passé t'attend dans « Pour bien démarrer », sur la Vue d'ensemble."));
+      return { action: finish, label: "Terminer" };
+    },
+  };
+
+  const STEPS = [ACCOUNTS, HOLDINGS, PROTECT, NEXT];
 
   // --- Comment ça marche et Ce qui sort de cet ordinateur (D-131) ---------------------------
   // Lu sur cet ordinateur par /api/about, sans réseau : dossier des données, sauvegardes du
@@ -330,12 +397,6 @@
     }
   }
 
-  function outboundLink() {
-    const link = el("button", { type: "button", className: "link-plain", textContent: "Ce qui sort de cet ordinateur" });
-    link.addEventListener("click", openOutbound);
-    return link;
-  }
-
   let sortBound = false;
   async function openOutbound() {
     let info;
@@ -382,38 +443,28 @@
 
   // --- Fenêtre ----------------------------------------------------------------------------
 
-  let index = 0;
-  let shown = ""; // nombre de comptes/actifs/opérations au dernier affichage
-  const counts = () => `${lists.accounts.length}/${lists.assets.length}/${lists.operations.length}`;
-  let waiting = false; // l'opération se saisit hors de la fenêtre
+  let index = 0; // -1 : accueil
+  let shown = ""; // ce que la fenêtre montre des données, au dernier affichage
+  const snapshot = () => JSON.stringify([lists.accounts.map((a) => [a.id, a.name, a.kind]), lists.assets.map((a) => [a.id, a.name, a.asset_class]), lists.operations.length]);
+  let waiting = null; // nombre d'opérations avant une saisie ou un import, faits hors de la fenêtre
 
-  function goTo(cardId, hint) {
+  // Ferme la fenêtre et amène sur la saisie ou l'import de « Gérer ».
+  function goTo(mode, hint) {
+    waiting = lists.operations.length;
     dialog.close();
     location.hash = "#gerer";
     requestAnimationFrame(() => {
-      // « Ajouter des opérations » (D-135) : une carte, deux panneaux ; on ouvre le bon.
-      if (cardId === "card-import" || cardId === "card-operation") {
-        document.dispatchEvent(new CustomEvent("operationmode", { detail: cardId === "card-import" ? "import" : "saisie" }));
-        cardId = "card-operation";
-      }
-      $(cardId)?.scrollIntoView({ behavior: "smooth", block: "start" });
+      document.dispatchEvent(new CustomEvent("operationmode", { detail: mode }));
       showMessage(hint, "info");
     });
   }
 
-  // Saisie d'un achat, jamais sur un livret resté choisi dans le formulaire.
-  function goToPurchase() {
-    goTo("card-operation", "Saisis un achat : compte, actif, date, quantité et prix.");
-    const form = document.querySelector("#card-operation .op-form");
-    const chosen = lists.accounts.find((a) => String(a.id) === form.account_id.value);
-    const other = lists.accounts.find((a) => a.kind !== "livret");
-    if (chosen?.kind === "livret" && other) form.account_id.value = other.id;
-    form.op_type.value = "achat";
-    form.account_id.dispatchEvent(new Event("change", { bubbles: true }));
-  }
+  // Parti ailleurs sans rien enregistrer : une opération saisie plus tard ne rouvre pas la fenêtre.
+  window.addEventListener("hashchange", () => {
+    if (location.hash !== "#gerer") waiting = null;
+  });
 
-  // Proposition de la démo (D-153) : à la fin du tutoriel comme quand on le passe, tant que le
-  // profil est vide et qu'aucun profil Démo n'existe, pour avoir de quoi parcourir l'app.
+  // La démo se propose tant que le profil est vide et qu'elle n'existe pas (D-153).
   async function demoWanted() {
     if (inDemo() || !isEmpty()) return false;
     try {
@@ -424,134 +475,87 @@
     }
   }
 
-  function showDemoOffer() {
-    const error = el("p", { className: "error", hidden: true });
-    const create = el("button", { type: "button", className: "primary", textContent: "Créer le profil Démo" });
-    create.addEventListener("click", async () => {
-      create.disabled = true;
-      try {
-        const created = await api("/api/profiles/demo", { method: "POST" });
-        await api(`/api/profiles/${encodeURIComponent(created.id)}/open`, { method: "POST", body: "{}" });
-        location.reload();
-      } catch (err) {
-        create.disabled = false;
-        error.textContent = frenchError(err.message);
-        error.hidden = false;
-      }
-    });
-    const later = el("button", { type: "button", textContent: "Plus tard" });
-    later.addEventListener("click", () => dialog.close());
-    $("tutorial-title").textContent = "Parcourir avec des données fictives ?";
-    $("tutorial-text").replaceChildren("Le profil Démo remplit l'app d'exemples pour la découvrir.", " ", tip("Il reste à côté de ton profil, sans le toucher. Tu peux le supprimer à tout moment depuis Réglages, carte « Profils »."));
-    $("tutorial-step").replaceChildren();
-    $("tutorial-content").replaceChildren(error, el("div", { className: "form-actions tutorial-actions" }, later, create));
-  }
-
-  // Ferme le tutoriel, ou propose la démo si elle a du sens.
-  async function closeOrOfferDemo() {
-    if (await demoWanted()) showDemoOffer();
-    else dialog.close();
+  // Croix, Échap ou « Terminer » : le tutoriel ne reviendra plus seul. À l'accueil, il n'y a pas
+  // encore de profil où le retenir : il reviendra au prochain lancement.
+  async function quit() {
+    dialog.close();
+    if (index >= 0) await markDone().catch((err) => showMessage(err.message, true));
   }
 
   async function finish() {
-    try {
-      await markDone();
-    } catch (err) {
-      showMessage(err.message, true);
-    }
     location.hash = "#apercu";
-    await closeOrOfferDemo();
+    await quit();
   }
 
   function show(i) {
     index = i;
-    shown = counts();
-    const step = STEPS[i];
+    shown = snapshot();
+    waiting = null;
+    const step = i < 0 ? WELCOME : STEPS[i];
     const box = el("div", { className: "tutorial-body" });
-    let primary = null;
-    const next = (label) => {
-      primary = { action: () => show(i + 1), label };
-      return primary;
-    };
-    primary = step.body(box, next);
+    const goNext = () => show(i + 1);
+    const primary = step.body(box, () => ({ action: goNext, label: "Suivant" }));
 
-    const dots = el("p", { className: "muted small" }, `Étape ${i + 1} sur ${STEPS.length}`);
     const footer = el("div", { className: "form-actions tutorial-actions" });
-    const skip = el("button", { type: "button", textContent: i === STEPS.length - 1 ? "Fermer" : "Tout passer" });
-    skip.addEventListener("click", async () => {
-      if (i < STEPS.length - 1) await markDone().catch((err) => showMessage(err.message, true));
-      if (i < STEPS.length - 1) await closeOrOfferDemo();
-      else dialog.close();
-    });
-    footer.append(skip);
     if (i > 0) {
       const back = el("button", { type: "button", textContent: "Précédent" });
       back.addEventListener("click", () => show(i - 1));
       footer.append(back);
     }
-    if (primary.optional) {
-      const later = el("button", { type: "button", textContent: "Passer l'étape" });
-      later.addEventListener("click", () => show(i + 1));
-      footer.append(later);
+    if (primary) {
+      const go = el("button", { type: primary.submit ? "submit" : "button", className: "primary", textContent: primary.label });
+      if (primary.submit) go.setAttribute("form", primary.submit.id);
+      else go.addEventListener("click", primary.action);
+      footer.append(go);
+    } else {
+      const skip = el("button", { type: "button", textContent: "Passer l'étape" });
+      skip.addEventListener("click", goNext);
+      footer.append(skip);
     }
-    const go = el("button", { type: primary.submit ? "submit" : "button", className: "primary", textContent: primary.label });
-    if (primary.submit) go.setAttribute("form", primary.submit.id);
-    else go.addEventListener("click", primary.action);
-    footer.append(go);
 
     $("tutorial-title").textContent = step.title;
     $("tutorial-text").replaceChildren(step.text, " ", tip(step.tip));
-    $("tutorial-step").replaceChildren(dots);
+    $("tutorial-step").textContent = i < 0 ? "" : `Étape ${i + 1} sur ${STEPS.length}`;
     $("tutorial-content").replaceChildren(box, footer);
     if (!dialog.open) dialog.showModal();
   }
 
-  function start() {
-    waiting = false;
-    const resume = store.get("sessionStorage", RESUME_KEY) === "1";
-    store.set("sessionStorage", RESUME_KEY, null);
-    show(resume ? 1 : 0);
-  }
+  const start = () => show(canCreateProfile() ? -1 : 0);
 
   $("tutorial-open").addEventListener("click", start);
   $("demo-leave").addEventListener("click", start); // bandeau du profil Démo : créer son vrai profil
-  dialog.querySelector("[data-close]").addEventListener("click", () => dialog.close());
+  dialog.querySelector("[data-close]").addEventListener("click", quit);
+  dialog.addEventListener("cancel", (e) => {
+    e.preventDefault();
+    quit();
+  });
 
   // --- Carte « Pour bien démarrer » (Vue d'ensemble) -----------------------------------------
-  // Trois cases cochées d'après les données. Elle disparaît quand elles le sont toutes, ou par
-  // « Masquer » (gardé dans ce navigateur, par profil). Jamais dans le profil Démo.
+  // Deux cases cochées d'après les données, qui rouvrent l'étape du tutoriel. Elle disparaît quand
+  // elles le sont toutes, ou par « Masquer » (gardé dans ce navigateur, par profil). Jamais dans le
+  // profil Démo.
   const HIDE_KEY = "demarrer-masque";
   const hideKey = () => `${window.patrimoinePrefPrefix ?? "patrimoine."}${HIDE_KEY}`;
 
   const startCardWanted = () =>
     !inDemo() &&
     !onlySavings() && // un livret seul est complet : rien à réclamer
-    !(lists.accounts.length && lists.assets.length && lists.operations.length) &&
+    !(lists.accounts.length && heldAssets().length) &&
     store.get("localStorage", hideKey()) !== "1";
 
   function renderStartCard() {
     const card = $("card-start");
     const steps = [
-      { label: "Un compte", done: lists.accounts.length > 0, open: () => openAccount(), action: "Ajouter" },
-      { label: "Un actif", done: lists.assets.length > 0, open: () => openAsset(), action: "Ajouter" },
-      {
-        label: "Une première opération",
-        done: lists.operations.length > 0,
-        ready: lists.accounts.length > 0 && lists.assets.length > 0,
-        open: () => goToPurchase(),
-        action: "Saisir",
-      },
+      { label: "Tes comptes", done: lists.accounts.length > 0, step: ACCOUNTS },
+      { label: "Tes placements", done: heldAssets().length > 0, step: HOLDINGS },
     ];
     card.hidden = !startCardWanted();
     if (card.hidden) return;
+    demoWanted().then((wanted) => { $("start-demo").hidden = !wanted; });
     $("start-list").replaceChildren(
       ...steps.map((s) => {
         const li = el("li", { className: s.done ? "done" : "" }, el("span", { className: s.done ? "ok" : "muted", textContent: s.done ? "✓" : "○" }), el("span", { textContent: s.label }));
-        if (!s.done && s.ready !== false) {
-          const go = el("button", { type: "button", className: "link-plain", textContent: s.action });
-          go.addEventListener("click", s.open);
-          li.append(go);
-        }
+        if (!s.done) li.append(linkButton("Reprendre", () => show(canCreateProfile() ? -1 : STEPS.indexOf(s.step))));
         return li;
       }),
     );
@@ -560,6 +564,7 @@
     store.set("localStorage", hideKey(), "1");
     $("card-start").hidden = true;
   });
+  $("start-demo").addEventListener("click", openDemo);
   document.addEventListener("patrimoine:data", renderStartCard);
 
   // Premier chargement des données : lancement automatique si le profil est vide.
@@ -567,15 +572,12 @@
   document.addEventListener("patrimoine:data", () => {
     if (first) {
       first = false;
-      if (!isDone() && isEmpty() && !dialog.open) start();
+      if (!profile()?.tutorial_done && isEmpty() && !dialog.open) start();
       return;
     }
     // Un formulaire vient d'enregistrer : la fenêtre, déjà rouverte, se met à jour.
-    if (dialog.open && counts() !== shown) return show(index);
-    // Opération enregistrée pendant que la fenêtre était fermée : on passe à la suite.
-    if (waiting && lists.operations.length) {
-      waiting = false;
-      show(STEPS.length - 1);
-    }
+    if (dialog.open && snapshot() !== shown) return show(index);
+    // Opération saisie ou importée pendant que la fenêtre était fermée : retour aux placements.
+    if (waiting !== null && !dialog.open && lists.operations.length > waiting) show(STEPS.indexOf(HOLDINGS));
   });
 })();

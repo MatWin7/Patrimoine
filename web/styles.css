@@ -331,16 +331,16 @@ button:not([class]), button[class=""], a.button, button.primary, form button[typ
 button:not([class]):hover, button[class=""]:hover, a.button:hover, button.primary:hover, form button[type="submit"]:hover { background: var(--accent-hover); }
 /* Bouton d'accompagnement : bleu teinté, pour qu'à côté d'un bouton plein l'action principale
    reste évidente. Annuler, Fermer, Retour, aide dans un formulaire (Tester le cours), puce,
-   ligne du menu « Fenêtre », « Passer » du tutoriel, boutons de la carte Aide ; `class="secondary"` pour tout autre cas. */
+   ligne du menu « Fenêtre », « Précédent » du tutoriel, boutons de la carte Aide ; `class="secondary"` pour tout autre cas. */
 button.secondary, button.chip, button[data-cancel]:not(.link), button[data-close]:not(.icon),
 form button[type="button"]:not([class]), form button[type="button"][class=""],
-.form-actions button[type="button"]:not([class]), .window-actions button, .tutorial-actions button:first-child,
+.form-actions button[type="button"]:not([class]), .window-actions button,
 .help-actions button:not([class]) {
   background: var(--accent-soft); color: var(--accent); box-shadow: none;
 }
 button.secondary:hover, button.chip:hover, button[data-cancel]:not(.link):hover, button[data-close]:not(.icon):hover,
 form button[type="button"]:not([class]):hover, form button[type="button"][class=""]:hover,
-.form-actions button[type="button"]:not([class]):hover, .window-actions button:hover, .tutorial-actions button:first-child:hover,
+.form-actions button[type="button"]:not([class]):hover, .window-actions button:hover,
 .help-actions button:not([class]):hover {
   background: var(--accent-soft-hover);
 }
@@ -1017,14 +1017,23 @@ main:has(.notice:not([hidden])) { padding-bottom: 160px; }
 
 /* Tutoriel de premier lancement (D-099) */
 dialog.tutorial { width: min(580px, calc(100vw - 32px)); }
-dialog.tutorial #tutorial-step { margin: 0 0 var(--s-2); }
+dialog.tutorial #tutorial-step { margin: 0 0 var(--s-2); color: var(--text-2); font-size: var(--t-sm); }
+dialog.tutorial #tutorial-step:empty { display: none; }
 dialog.tutorial #tutorial-text { margin: 0 0 var(--s-4); }
 .tutorial-body { display: grid; gap: var(--s-3); }
 .tutorial-body > p { margin: 0; }
 .tutorial-form { display: grid; gap: var(--s-3); grid-template-columns: 1fr; }
-.tutorial-links { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-4); }
+.tutorial-choice { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); background: var(--surface-2); border-radius: var(--radius); padding: var(--s-3) var(--s-4); }
+.tutorial-choice > div:first-child { flex: 1 1 200px; min-width: 0; }
+.tutorial-choice h3, .tutorial-choice p { margin: 0; overflow-wrap: anywhere; }
+.tutorial-inline { display: flex; flex: 1 1 100%; gap: var(--s-2); }
+.tutorial-inline button[type="submit"].secondary { background: var(--accent-soft); color: var(--accent); box-shadow: none; }
+.tutorial-inline button[type="submit"].secondary:hover { background: var(--accent-soft-hover); }
+.tutorial-inline input { flex: 1; min-width: 0; }
+.tutorial-answers { display: flex; gap: var(--s-2); }
+#start-demo { margin-top: var(--s-3); }
 .tutorial-actions { display: flex; flex-wrap: wrap; gap: var(--s-2); justify-content: flex-end; margin-top: var(--s-4); }
-.tutorial-actions button:first-child { margin-right: auto; }
+.tutorial-actions button:first-child:not(:last-child) { margin-right: auto; }
 .tutorial-tour { display: grid; grid-template-columns: max-content 1fr; gap: var(--s-1) var(--s-4); margin: 0; }
 .tutorial-tour dt { font-weight: 600; }
 .tutorial-tour dd { margin: 0; color: var(--text-2, var(--text)); }

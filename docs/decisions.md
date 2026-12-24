@@ -1605,12 +1605,18 @@ Complète D-121. Publier demandait de pousser une étiquette depuis un terminal,
 
 **Limite.** Chaque relecture consomme du quota : à retirer si elle ne trouve rien d'utile sur une dizaine de PR.
 
-## D-190 · 2026-12-24 · Tutoriel : passer une étape sans rien créer
+## D-190 · 2026-12-24 · Tutoriel refait : quatre étapes facultatives, autour de ce que l'on possède déjà
 
-**Pourquoi.** Premier essai sur Mac : l'étape « compte » n'avait qu'un bouton, « Ajouter un compte ». Pour voir la suite, il fallait en créer un, ou quitter tout le tutoriel.
+**Pourquoi.** Premier essai sur Mac : impossible d'avancer sans créer un compte, puis un achat. L'utilisateur a demandé une refonte entière : garder l'utile, supprimer le reste, ajouter ce qui manque. Le tutoriel faisait créer un compte, un actif et un achat, alors que celui qui installe l'app a déjà plusieurs comptes et des placements.
 
-- **« Passer l'étape »** sur les étapes compte, actif et opération. « Passer le tutoriel » devient « Tout passer », pour que les deux ne se confondent pas.
-- **Étape opération** : s'il manque un compte ou un actif, elle dit lequel et permet de l'ajouter sur place. Avec un livret seul, elle ne propose pas d'achat : son solde se saisit avec le compte.
-- **Rien n'est retenu** des étapes passées : la dernière étape renvoie à la carte « Pour bien démarrer » (D-100), qui liste déjà ce qui manque.
+- **Accueil** (sans numéro) : seulement s'il y a un profil à créer.
+- **Tes comptes** : une puce par type, le formulaire s'ouvre prérempli ; on en ajoute autant qu'on veut et on corrige sur place.
+- **Tes placements** : importer un relevé, ou saisir à la main ce que l'on détient aujourd'hui (« Titres déjà détenus », et non un achat). Le compte proposé peut contenir l'actif : `accepts` (D-189) s'il est fourni, sinon `CLASSES_BY_KIND`. La fenêtre revient après la saisie ou l'import. Un livret seul est complet.
+- **Protéger tes données**, nouveau : dossier de copie sur un autre disque (D-114) et avis de nouvelle version (D-129), réglés sur place.
+- **Et maintenant ?** : ce qui sert ensuite (Gérer, valeurs sans cours, Santé des données, Réorganiser).
 
-**Non passable** : la création du profil (prénom, chiffrement), car tout ce qui suit s'y enregistre. « Tout passer » et la démo restent possibles à cette étape.
+**Supprimé.** « Comment ça marche » (à lire sans rien faire ; reste dans Réglages, carte Aide). Le tour des onglets (il répétait leur nom). « Passer le tutoriel » : la croix fait la même chose. La fenêtre qui proposait la démo à la fin (D-153) : la proposition est à l'accueil et dans « Pour bien démarrer ».
+
+**« Pour bien démarrer »** (D-100) : deux lignes, qui rouvrent l'étape du tutoriel.
+
+**Limite.** Le dossier de copie s'écrit à la main, comme dans Réglages : une page web ne peut pas lire le chemin d'un dossier choisi. Quitter à l'accueil n'est pas retenu, faute de profil : il revient au lancement suivant tant que l'app est vide.

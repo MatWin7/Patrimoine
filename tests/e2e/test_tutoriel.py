@@ -1,4 +1,4 @@
-"""Tutoriel de premier lancement : chaque étape se passe sans rien créer (D-190)."""
+"""Tutoriel de premier lancement (D-190) : tout se passe, tout se reprend, rien d'impossible."""
 
 import pytest
 
@@ -12,7 +12,7 @@ pytestmark = pytest.mark.e2e
 
 @pytest.fixture
 def tutoriel(navigateur, tmp_path):
-    """Premier lancement, profil fictif créé sans chiffrement : tutoriel ouvert à l'étape 2."""
+    """Premier lancement, profil fictif créé sans chiffrement : tutoriel ouvert sur les comptes."""
     with lancer(tmp_path, vide=True) as (url, secret, port):
         ctx = navigateur.new_context(viewport={"width": 1440, "height": 900}, locale="fr-FR")
         ctx.add_cookies([{"name": acces.cookie_name(port), "value": secret, "url": url}])
@@ -23,8 +23,8 @@ def tutoriel(navigateur, tmp_path):
         form = page.locator("#form-tutorial-profile")
         form.locator("[name=name]").fill("Camille")
         form.locator("[name=encrypt]").uncheck()
-        page.get_by_role("button", name="Commencer", exact=True).click()
-        expect(page.locator("#tutorial-title")).to_have_text("Comment ça marche")
+        cliquer(page, "Créer mon profil")
+        titre(page, "Tes comptes")
         yield page
         assert page.problemes == []
         ctx.close()
@@ -34,80 +34,164 @@ def cliquer(page, nom):
     page.locator("#dlg-tutorial").get_by_role("button", name=nom, exact=True).click()
 
 
-def ajouter_compte(page, nom, type_):
-    form = page.locator("#form-account")
-    form.locator("[name=name]").fill(nom)
-    form.locator("[name=kind]").select_option(type_)
-    form.get_by_role("button", name="Enregistrer").click()
+def titre(page, texte):
+    expect(page.locator("#tutorial-title")).to_have_text(texte)
 
 
-def test_toutes_les_etapes_se_passent(tutoriel):
-    page = tutoriel
-    titre = page.locator("#tutorial-title")
-    contenu = page.locator("#tutorial-content")
-    cliquer(page, "Suivant")
-    expect(titre).to_have_text("Un compte par enveloppe")
-    cliquer(page, "Passer l'étape")
-    expect(titre).to_have_text("Un actif par ligne")
-    cliquer(page, "Passer l'étape")
-    expect(titre).to_have_text("Une première opération")
-    expect(contenu).to_contain_text("il faut d'abord un compte et un actif")
-    expect(contenu.get_by_role("button", name="Passer l'étape")).to_have_count(0)
-    cliquer(page, "Suivant")
-    expect(titre).to_have_text("Le tour des onglets")
-    expect(contenu).to_contain_text("Pour bien démarrer")
-    cliquer(page, "Terminer")
-    cliquer(page, "Plus tard")  # la démo est proposée tant que le profil est vide
-    expect(page.locator("#card-start")).to_be_visible()
-    page.reload()
-    expect(page.locator("#card-start")).to_be_visible()
-    expect(page.locator("#dlg-tutorial")).to_be_hidden()  # ne revient pas tout seul
+def ajouter_compte(page, type_):
+    """Puce du type : le formulaire s'ouvre déjà rempli."""
+    cliquer(page, f"+ {type_}")
+    page.locator("#form-account").get_by_role("button", name="Enregistrer").click()
+    expect(page.locator("#tutorial-content .start-list")).to_contain_text(type_)
 
 
 def ajouter_etf(page):
+    cliquer(page, "Ajouter un actif")
     form = page.locator("#form-asset")
     form.locator("[name=ticker]").fill("FICTIF.PA")
     form.locator("[name=name]").fill("ETF fictif")
     form.get_by_role("button", name="Enregistrer").click()
 
 
-def test_ce_qui_manque_s_ajoute_depuis_l_etape_operation(tutoriel):
+def test_toutes_les_etapes_se_passent(tutoriel):
+    page = tutoriel
+    cliquer(page, "Passer l'étape")
+    titre(page, "Tes placements")
+    expect(page.locator("#tutorial-content")).to_contain_text("Il faut d'abord un compte")
+    cliquer(page, "Passer l'étape")
+    titre(page, "Protéger tes données")
+    cliquer(page, "Suivant")
+    cliquer(page, "Terminer")
+    carte = page.locator("#card-start")
+    expect(carte).to_be_visible()
+    expect(carte.get_by_role("button", name="données fictives")).to_be_visible()
+    page.reload()
+    expect(carte).to_be_visible()
+    expect(page.locator("#dlg-tutorial")).to_be_hidden()  # ne revient pas tout seul
+    carte.get_by_role("button", name="Reprendre").last.click()
+    titre(page, "Tes placements")
+
+
+@pytest.mark.parametrize("geste", ["croix", "echap"])
+def test_quitter_ne_revient_pas_seul(tutoriel, geste):
+    page = tutoriel
+    with page.expect_response(lambda r: r.request.method == "PATCH"):
+        if geste == "croix":
+            cliquer(page, "Fermer")
+        else:
+            page.keyboard.press("Escape")
+    page.reload()
+    expect(page.locator("#card-start")).to_be_visible()
+    expect(page.locator("#dlg-tutorial")).to_be_hidden()
+
+
+def test_plusieurs_comptes_puis_ce_que_je_detiens(tutoriel):
+    """Livret et PEA : l'ETF arrive sur le PEA, en « Titres déjà détenus »."""
     page = tutoriel
     contenu = page.locator("#tutorial-content")
+    ajouter_compte(page, "Livret")
+    ajouter_compte(page, "PEA")
     cliquer(page, "Suivant")
-    cliquer(page, "Passer l'étape")
-    cliquer(page, "Passer l'étape")
-    cliquer(page, "Ajouter un compte")
-    ajouter_compte(page, "PEA fictif", "pea")
-    expect(contenu).to_contain_text("il faut d'abord un actif")
-    cliquer(page, "Ajouter un actif")
     ajouter_etf(page)
-    expect(contenu.get_by_role("button", name="Saisir un achat")).to_be_visible()
-    cliquer(page, "Passer l'étape")
-    expect(page.locator("#tutorial-title")).to_have_text("Le tour des onglets")
-
-
-def test_livret_seul_ne_propose_pas_d_achat(tutoriel):
-    page = tutoriel
-    contenu = page.locator("#tutorial-content")
+    expect(contenu).to_contain_text("combien tu détiens de « ETF fictif »")
+    cliquer(page, "Indiquer")
+    form = page.locator("#new-operation .op-form")
+    expect(form.locator("[name=account_id] option:checked")).to_have_text("PEA")
+    expect(form.locator("[name=op_type]")).to_have_value("solde_initial")
+    expect(form.locator("[name=asset_id] option:checked")).to_contain_text("ETF fictif")
+    form.locator("[name=quantity]").fill("10")
+    form.locator("[name=unit_price]").fill("100")
+    form.get_by_role("button", name="Enregistrer").click()
+    titre(page, "Tes placements")  # la fenêtre revient seule
+    expect(contenu).to_contain_text("ETF fictif")
     cliquer(page, "Suivant")
-    cliquer(page, "Ajouter un compte")
-    ajouter_compte(page, "Livret fictif", "livret")
-    cliquer(page, "Suivant")
-    expect(contenu).to_contain_text("Un livret n'a pas besoin d'actif")
-    cliquer(page, "Passer l'étape")
-    expect(contenu).to_contain_text("Ton livret est prêt")
-    expect(contenu.get_by_role("button", name="Saisir un achat")).to_have_count(0)
     cliquer(page, "Suivant")
     expect(contenu).not_to_contain_text("Pour bien démarrer")
-    # Un PEA et un ETF ajoutés ensuite : l'achat s'ouvre sur le PEA, pas sur le livret.
-    cliquer(page, "Précédent")
-    cliquer(page, "Ajouter un compte")
-    ajouter_compte(page, "PEA fictif", "pea")
-    cliquer(page, "Ajouter un actif")
+    cliquer(page, "Terminer")
+    expect(page.locator("#card-start")).to_be_hidden()
+
+
+def test_livret_seul_est_complet(tutoriel):
+    page = tutoriel
+    ajouter_compte(page, "Livret")
+    cliquer(page, "Suivant")
+    contenu = page.locator("#tutorial-content")
+    expect(contenu).to_contain_text("rien d'autre à saisir")
+    expect(contenu.get_by_role("button", name="Ajouter un actif")).to_have_count(0)
+    cliquer(page, "Suivant")
+    cliquer(page, "Suivant")
+    cliquer(page, "Terminer")
+    expect(page.locator("#card-start")).to_be_hidden()
+
+
+def test_actif_sans_compte_qui_l_accepte(tutoriel):
+    page = tutoriel
+    ajouter_compte(page, "Crypto")
+    cliquer(page, "Suivant")
     ajouter_etf(page)
-    cliquer(page, "Saisir un achat")
-    form = page.locator("#card-operation .op-form")
-    expect(form.locator("[name=account_id] option:checked")).to_have_text("PEA fictif")
-    expect(form.locator("[name=op_type]")).to_have_value("achat")
-    expect(form.locator("[name=asset_id] option:checked")).to_contain_text("ETF fictif")
+    contenu = page.locator("#tutorial-content")
+    expect(contenu).to_contain_text("Aucun de tes comptes ne peut contenir « ETF fictif »")
+    # L'actif en attente n'empêche pas d'en ajouter un autre.
+    expect(contenu.get_by_role("button", name="Autre actif")).to_be_visible()
+    cliquer(page, "Ajouter un compte")
+    titre(page, "Tes comptes")
+
+
+def test_proteger_ses_donnees(tutoriel, tmp_path_factory):
+    """Copie ailleurs et avis de mise à jour se règlent sans quitter le tutoriel."""
+    page = tutoriel
+    contenu = page.locator("#tutorial-content")
+    cliquer(page, "Passer l'étape")
+    cliquer(page, "Passer l'étape")
+    dossier = tmp_path_factory.mktemp("cle-usb")
+    contenu.locator("[name=folder]").fill("pas-un-chemin-complet")
+    cliquer(page, "Copier ici")
+    expect(contenu.get_by_role("alert")).to_be_visible()
+    contenu.locator("[name=folder]").fill(str(dossier))
+    cliquer(page, "Copier ici")
+    expect(contenu).to_contain_text(f"✓ {dossier}")
+    cliquer(page, "Suivant")
+    cliquer(page, "Précédent")
+    expect(contenu).to_contain_text(f"✓ {dossier}")
+    cliquer(page, "Non")
+    expect(contenu).to_contain_text("Aucun avis")
+    expect(page.locator("#update-ask")).to_be_hidden()
+
+
+def test_reponse_aux_versions_garde_le_chemin_saisi(tutoriel):
+    page = tutoriel
+    cliquer(page, "Passer l'étape")
+    cliquer(page, "Passer l'étape")
+    page.locator("#tutorial-content [name=folder]").fill("/Volumes/Fictif")
+    cliquer(page, "Non")
+    expect(page.locator("#tutorial-content")).to_contain_text("Aucun avis")
+    expect(page.locator("#tutorial-content [name=folder]")).to_have_value("/Volumes/Fictif")
+
+
+def test_deux_livrets_et_un_nom_corrige(tutoriel):
+    page = tutoriel
+    liste = page.locator("#tutorial-content .start-list")
+    ajouter_compte(page, "Livret")
+    ajouter_compte(page, "Livret")
+    expect(liste).to_contain_text("Livret 2")
+    page.locator("#tutorial-content").get_by_role("button", name="Modifier").last.click()
+    form = page.locator("#form-account")
+    form.locator("[name=name]").fill("LDDS fictif")
+    form.get_by_role("button", name="Enregistrer").click()
+    expect(liste).to_contain_text("LDDS fictif")
+    page.mouse.click(5, 5)  # à côté de la fenêtre : elle reste
+    titre(page, "Tes comptes")
+
+
+def test_reprendre_sans_profil_ramene_a_l_accueil(navigateur, tmp_path):
+    """Accueil quitté : « Reprendre » crée d'abord le profil, pas de base en clair."""
+    with lancer(tmp_path, vide=True) as (url, secret, port):
+        ctx = navigateur.new_context(viewport={"width": 1440, "height": 900}, locale="fr-FR")
+        ctx.add_cookies([{"name": acces.cookie_name(port), "value": secret, "url": url}])
+        page = ctx.new_page()
+        page.goto(url)
+        titre(page, "Bienvenue")
+        cliquer(page, "Fermer")
+        page.locator("#card-start").get_by_role("button", name="Reprendre").first.click()
+        titre(page, "Bienvenue")
+        ctx.close()
