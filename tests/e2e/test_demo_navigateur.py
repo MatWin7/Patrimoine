@@ -269,6 +269,23 @@ def test_boutons_des_dettes_entiers(page):
         assert cadre.evaluate("(e) => e.scrollWidth <= e.clientWidth"), largeur
 
 
+def test_recherche_de_logos_en_ligne_coupee_puis_activee(page):
+    """D-194 : rien n'est coché au départ, et le choix est retenu. Réseau coupé pendant l'essai."""
+    page.goto(f"{page.adresse}/#reglages")
+    case = page.locator("#logos-online")
+    expect(page.locator("body")).to_be_visible()
+    expect(case).not_to_be_checked()
+    with page.expect_response("**/api/logos/online"):
+        case.check()
+    page.reload()
+    expect(case).to_be_checked()
+    with page.expect_response("**/api/logos/online"):
+        case.uncheck()
+    page.reload()
+    page.wait_for_load_state("networkidle")
+    expect(case).not_to_be_checked()
+
+
 def test_logo_choisi_dans_la_fiche(page, tmp_path):
     """D-173 : image réduite par la page, montrée partout après « Enregistrer », puis retirée."""
     fichier = tmp_path / "logo.svg"

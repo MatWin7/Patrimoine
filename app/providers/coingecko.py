@@ -10,7 +10,7 @@ from decimal import Decimal
 
 import httpx2
 
-from app.providers import Price, ProviderError, Unreachable, get_json, last_day, positive_decimal
+from app.providers import Price, ProviderError, get_json, last_day, positive_decimal
 
 URL = "https://api.coingecko.com/api/v3/simple/price"
 MARKETS_URL = "https://api.coingecko.com/api/v3/coins/markets"
@@ -133,23 +133,3 @@ def get_images(
             if isinstance(url, str) and re.fullmatch(IMAGE_URL, url) and ".." not in url:
                 out[str(coin.get("id"))] = url.replace("/large/", "/small/")
     return {coin: url for coin, url in out.items() if coin in coin_ids}
-
-
-def get_image(client: httpx2.Client, url: str, limit: int) -> bytes:
-    """Image d'un jeton, lue morceau par morceau et abandonnée au-delà de `limit` octets. La clé
-    CoinGecko ne part pas avec."""
-    try:
-        with client.stream("GET", url) as response:
-            response.raise_for_status()
-            data = b""
-            for chunk in response.iter_bytes():
-                data += chunk
-                if len(data) > limit:
-                    raise ProviderError("image trop lourde")
-            return data
-    except httpx2.HTTPStatusError as err:
-        code = err.response.status_code
-        busy = code == 429 or code >= 500  # passager : à redemander plus tard
-        raise (Unreachable if busy else ProviderError)(f"réponse HTTP {code}") from err
-    except httpx2.HTTPError as err:
-        raise Unreachable(f"source injoignable ({type(err).__name__})") from err

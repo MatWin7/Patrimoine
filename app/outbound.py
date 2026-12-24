@@ -107,6 +107,21 @@ SERVICES: tuple[Service, ...] = (
         stop="Ne suivre aucune ligne Aave.",
     ),
     Service(
+        key="wikimedia",
+        name="Wikimedia (Wikidata et Commons)",
+        hosts=("query.wikidata.org", "upload.wikimedia.org"),
+        purpose="Logo des actions que l'app ne connaît pas, gardé ensuite dans ta base.",
+        sent=(
+            "L'ISIN de ces actions, ensemble, puis le nom public de chaque image. Jamais un "
+            "compte ni sa banque."
+        ),
+        when=(
+            "Seulement si tu l'as activé, à l'ouverture de la page ou après l'ajout d'une action ; "
+            "un logo trouvé n'est plus redemandé, un logo introuvable l'est après 90 jours."
+        ),
+        stop="Décocher « Chercher en ligne les logos manquants » (Réglages, Logos).",
+    ),
+    Service(
         key="github",
         name="GitHub",
         hosts=("api.github.com",),

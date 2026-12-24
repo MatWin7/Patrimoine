@@ -1692,3 +1692,14 @@ Complète D-133, D-150 et D-169. Retours de l'utilisateur sur Mac : un bouton «
 - **Démo** : une « Banque fictive », dessinée ici ; aucun vrai titre n'y est reconnu (D-140).
 
 **Limites.** Un logo change : la liste vieillit entre deux versions. Non vérifié : Windows et Mac.
+
+## D-194 · 2026-12-24 · Logos manquants cherchés chez Wikimedia, seulement si c'est activé
+**Pourquoi** : suite de D-193. James veut un vrai logo aussi pour une action que l'app ne connaît pas, en ligne seulement s'il l'active. La règle 3 du CLAUDE.md est élargie avec son accord.
+- **Coupé au départ, par profil** (préférence `logos-en-ligne`, dans la base) : demander un logo dit à Wikimedia quel titre on suit, jamais combien. Rien ne part avant la case cochée.
+- **Actions avec ISIN seulement.** Pas les fonds (l'émetteur est déjà reconnu, D-193). Jamais un compte, une dette ni leur banque ; l'action d'une banque cotée est une action comme une autre.
+- **Deux temps, aucune clé** : Wikidata donne le fichier du logo de la société qui porte l'ISIN (une requête pour tous) ; `upload.wikimedia.org` donne l'image en 250 px. L'adresse se calcule d'après le nom du fichier, ce qui évite un troisième service. Mêmes contrôles d'image que CoinGecko, jamais de SVG. Un logo daté comme abandonné est écarté ; sinon le préféré de Wikidata, puis le plus récent.
+- **Introuvable** : retenu par ISIN dans la préférence, redemandé après 90 jours. Pas « aucun » dans `asset_logo`, qui cacherait le logo livré par une version suivante.
+- **Pas de migration** : la table n'admet que « coingecko », « image » et « aucun ». Un logo trouvé en ligne y est écrit « coingecko », et l'actif sans identifiant CoinGecko dit que sa source est Wikimedia. À nommer proprement à la prochaine migration de cette table.
+- **Licence** : tout Commons est libre ; l'image reste dans la base de l'utilisateur, l'app ne la redistribue pas.
+
+**Limites.** Wikidata ne connaît pas toutes les sociétés, ni toujours leur logo récent. Wikimedia limite le débit et refuse parfois une image (429) : trois refus arrêtent la recherche, le reste vient à l'ouverture suivante. Changer l'en-tête des requêtes n'y a rien changé à l'essai.

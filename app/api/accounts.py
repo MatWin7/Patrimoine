@@ -283,6 +283,7 @@ def update_asset(asset_id: int, body: AssetIn, client: HttpClient) -> dict:
             if asset is None:
                 raise HTTPException(status_code=404, detail="Actif introuvable. Recharge la page.")
             changed, old_coin = body.currency != asset.currency, asset.coingecko_id
+            old_isin = asset.isin
             if changed:
                 _convert_asset(conn, asset, body.currency, client)
             asset = repository.update_asset(
@@ -298,6 +299,8 @@ def update_asset(asset_id: int, body: AssetIn, client: HttpClient) -> dict:
             )
             if body.coingecko_id != old_coin:
                 logos.forget(conn, asset_id, keep_image=True)  # logo d'une autre crypto (D-173)
+            elif body.isin != old_isin and not body.coingecko_id:
+                logos.forget_found(conn, asset_id)  # logo d'une autre société (D-194)
             repository.set_asset_ter(conn, asset_id, body.ter)
             repository.set_asset_category(conn, asset_id, body.category)
             if body.countries is not None:

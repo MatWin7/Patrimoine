@@ -41,7 +41,7 @@ app/income.py      dividendes reçus, frais payés, coût des frais courants (TE
 app/coherence.py   opérations possibles ou non (D-189) : classes admises par type de compte, situations impossibles, `guard` autour de chaque écriture de l'API ; `keep_cash`, espèces gardées au changement de type ou de devise (D-191)
 app/sante.py       santé des données (D-164) : contrôles (cours périmés, taux manquant, transfert sans arrivée, division probable, échéance en retard, sans catégorie, solde à recaler), fonctions pures ; `GET /api/sante` (app/api/sante.py), page `#sante` (web/app/sante.js) hors des onglets, icône du haut
 app/dividends.py   dividendes publiés, proposés à valider (D-171) : part de chaque compte la veille du détachement, rapprochement avec ceux déjà saisis ou importés (`match`) ; fonctions pures ; rythme et année de versements d'un titre (`summarize`, D-172)
-app/logos.py       logos des actifs (D-173) : CoinGecko une fois, image déposée, initiales ; type vérifié à la lecture et à l'écriture
+app/logos.py       logos des actifs (D-173) : CoinGecko une fois, image déposée, initiales ; action inconnue de l'app cherchée chez Wikimedia si c'est activé (D-194) ; type vérifié à la lecture et à l'écriture
 app/brands.py      logos livrés avec l'app (D-193) : reconnaît une action (ISIN, ticker), l'émetteur d'un fonds, la banque d'un compte, sans requête
 app/marques/       les images, marques.json (codes, mots, source, licence) et SOURCES.md, fabriqués par scripts/marques.py
 app/splits.py      divisions d'actions (D-163) : opérations lues ajustées (`adjust`), division probable d'après les prix saisis (`probable_splits`, reprise par D-164) ; fonctions pures
@@ -59,7 +59,7 @@ app/prices.py      cache des prix et taux dans SQLite (un seul cours en ligne ga
 app/demo.py        remplit data/demo.db (démo complète) et data/demo-grand.db ; app/demo_complet.py : sept ans fictifs sur toutes les enveloppes, cours générés, tickers `DEMO~` jamais demandés en ligne (D-140)
 app/valuations.py  valeurs saisies à la main (actifs sans cours public), conversion montant -> parts
 app/backup.py      sauvegarde de la base (API backup de SQLite), du jour au lancement puis chaque heure, relue, rotation 14 j + 12 mois + 1/an, profils.json, copie hors de WSL (BACKUP_COPY_DIR, D-114)
-app/providers/     une source par fichier (yahoo, coingecko, frankfurter, eurostat, aave), get_price(client, id) -> Price
+app/providers/     une source par fichier (yahoo, coingecko, frankfurter, eurostat, aave ; wikimedia pour les logos), get_price(client, id) -> Price
 app/crypto_tickers.py ticker Yahoo d'une crypto (table vérifiée, D-111)
 app/tickers.py     ticker Yahoo d'un ISIN : table locale, puis recherche Yahoo à la saisie d'un nouvel actif ou sur « Remplir » (/api/tickers, D-083)
 app/importers/     import CSV : csv_generique (lecture, correspondance des colonnes), preparation (comptes, actifs, doublons), un profil par plateforme reconnu aux en-têtes (trade_republic D-071, binance D-082) ; /api/import/preview puis /api/import (D-053) ; composition : fichier de positions d'un ETF (CSV, xlsx, xls XML) -> parts par pays, /api/geo/composition (D-158)
