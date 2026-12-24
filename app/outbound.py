@@ -52,19 +52,21 @@ SERVICES: tuple[Service, ...] = (
     Service(
         key="coingecko",
         name="CoinGecko",
-        hosts=("api.coingecko.com",),
+        hosts=("api.coingecko.com", "coin-images.coingecko.com"),
         purpose=(
             "Cours du jour des cryptos qui ont un identifiant CoinGecko (Yahoo pour leurs "
             "clôtures quotidiennes et en repli), listes de suivi ; cours passés à l'import "
-            "Binance et aux dépôts Aave."
+            "Binance et aux dépôts Aave ; logo des cryptos, gardé ensuite dans ta base."
         ),
         sent=(
-            "L'identifiant du jeton (bitcoin) ou le texte saisi à sa place, et la devise ; ta clé "
+            "L'identifiant du jeton (bitcoin), ceux de plusieurs jetons ensemble pour les logos, "
+            "ou le texte saisi à sa place, et la devise ; ta clé "
             "CoinGecko si tu en as enregistré une."
         ),
         when=(
             "Comme Yahoo, pour les cryptos qui ont un identifiant CoinGecko ; chiffres clés quand "
-            "tu ouvres leur fiche ou saisis leur identifiant."
+            "tu ouvres leur fiche ou saisis leur identifiant ; logo de tes cryptos à "
+            "l'ouverture de la page ou après l'ajout de l'une d'elles, une seule fois chacune."
         ),
         stop="Ne pas donner d'identifiant CoinGecko à l'actif.",
     ),

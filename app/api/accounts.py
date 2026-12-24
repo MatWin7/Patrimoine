@@ -9,7 +9,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query
 
-from app import custody, db, prices, reconcile, repository, valuations
+from app import custody, db, logos, prices, reconcile, repository, valuations
 from app.api.common import account_out, asset_out, backup_before_delete, conflict, reorder
 from app.api.deps import HttpClient
 from app.models import CASH_ENTERED, Account, Asset
@@ -264,7 +264,7 @@ def update_asset(asset_id: int, body: AssetIn, client: HttpClient) -> dict:
             asset = repository.get_asset(conn, asset_id)
             if asset is None:
                 raise HTTPException(status_code=404, detail="Actif introuvable. Recharge la page.")
-            changed = body.currency != asset.currency
+            changed, old_coin = body.currency != asset.currency, asset.coingecko_id
             if changed:
                 _convert_asset(conn, asset, body.currency, client)
             asset = repository.update_asset(
@@ -278,6 +278,8 @@ def update_asset(asset_id: int, body: AssetIn, client: HttpClient) -> dict:
                 body.currency,
                 body.color,
             )
+            if body.coingecko_id != old_coin:
+                logos.forget(conn, asset_id, keep_image=True)  # logo d'une autre crypto (D-173)
             repository.set_asset_ter(conn, asset_id, body.ter)
             repository.set_asset_category(conn, asset_id, body.category)
             if body.countries is not None:

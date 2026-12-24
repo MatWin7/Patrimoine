@@ -37,7 +37,7 @@ function renderReconcileLines(lines) {
     }
     const gap = document.createElement("td");
     gap.dataset.gap = l.asset_id;
-    return rowOf(clipCell(l.asset, "clip"), cell(formatDecimal(l.app), "num"), bank, gap);
+    return rowOf(assetCell(l.asset), cell(formatDecimal(l.app), "num"), bank, gap);
   }), "Aucune ligne sur ce compte : seules les espèces se vérifient.");
 }
 
@@ -174,6 +174,7 @@ function openAsset(asset = null, preset = {}) {
   showPickedColor();
   syncAssetForm();
   openAssetFacts(asset); // repères (D-172)
+  openAssetLogo(); // logo ou initiales (D-173)
   openAssetGeo(form.dataset.id); // répartition par pays (D-156), chargée sans bloquer
   $("dlg-asset-title").textContent = asset ? `Modifier « ${asset.name} »` : "Ajouter un actif";
   $("dlg-asset").showModal();
@@ -224,18 +225,21 @@ function showPickedColor() {
 $("form-asset").color.addEventListener("change", showPickedColor);
 
 // Branche un formulaire de fenêtre : POST si nouveau, PATCH sinon ; toBody nettoie les champs.
-function bindDialogForm(formId, dialogId, path, noun, toBody, force = false) {
+function bindDialogForm(formId, dialogId, path, noun, toBody, force = false, after = null) {
   const form = $(formId);
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const id = form.dataset.id;
     try {
-      await api(id ? `${path}/${id}` : path, {
+      const saved = await api(id ? `${path}/${id}` : path, {
         method: id ? "PATCH" : "POST",
         body: JSON.stringify(toBody(Object.fromEntries(new FormData(form)))),
       });
       $(dialogId).close();
-      showMessage(`${noun} ${id ? "modifié" : "créé"}.`);
+      // Suite facultative (logo) : son échec ne dit pas que l'actif n'est pas enregistré.
+      const failed = await after?.(saved.id).catch((err) => err.message);
+      if (failed) showMessage(`${noun} enregistré, mais pas son logo : ${failed}`, true);
+      else showMessage(`${noun} ${id ? "modifié" : "créé"}.`);
       await refresh(force); // nouveau ticker : cours rechargé tout de suite
     } catch (err) {
       showMessage(err.message, true);
@@ -270,7 +274,7 @@ bindDialogForm("form-asset", "dlg-asset", "/api/assets", "Actif", (f) => ({
   category: orNull(f.category),
   countries: assetGeoBody(),
   sectors: assetSectorBody(),
-}), true);
+}), true, (id) => saveAssetLogo(id)); // défini dans logos.js, chargé après
 
 // Compte ou actif avec des opérations (D-074) : une fenêtre d'avertissement demande d'abord
 // de les déplacer vers un autre compte ou actif de même devise, ou de les supprimer aussi.

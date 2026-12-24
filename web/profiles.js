@@ -160,6 +160,7 @@
     "app/revenus.js",
     "app/dividendes.js",
     "app/fiche.js",
+    "app/logos.js",
     "app/crypto.js",
     "app/cibles.js",
     "app/fiscalite.js",

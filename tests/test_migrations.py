@@ -435,3 +435,30 @@ def test_migration_v22_douze_couleurs(tmp_path, monkeypatch):
         conn.execute("UPDATE asset SET color = 12")
         with pytest.raises(sqlite3.IntegrityError):
             conn.execute("UPDATE asset SET color = 13")
+
+
+def test_migration_v28_logos(tmp_path, monkeypatch):
+    """v27 -> v28 (D-173) : table asset_logo ajoutée, actifs et opérations gardés."""
+    db_file = tmp_path / "test.db"
+    monkeypatch.setenv("PATRIMOINE_DB", str(db_file))
+    db.init_db(db_file)
+    conn = sqlite3.connect(db_file)
+    conn.executescript(
+        """
+        DROP TABLE asset_logo;
+        INSERT INTO account (id, name, kind) VALUES (1, 'Compte fictif', 'crypto');
+        INSERT INTO asset (id, name, asset_class, coingecko_id, currency)
+            VALUES (1, 'Jeton fictif', 'crypto', 'jeton-fictif', 'USD');
+        INSERT INTO operation (id, account_id, asset_id, op_date, op_type, quantity, unit_price,
+            currency) VALUES (1, 1, 1, '2025-01-02', 'achat', '10', '1', 'USD');
+        PRAGMA user_version = 27;
+        """
+    )
+    conn.close()
+    assert db.migrate() == (27, db.SCHEMA_VERSION)
+    with db.connect() as conn:
+        assert conn.execute("SELECT name FROM asset").fetchall()[0][0] == "Jeton fictif"
+        assert conn.execute("SELECT quantity FROM operation").fetchall()[0][0] == "10"
+        conn.execute("INSERT INTO asset_logo VALUES (1, 'aucun', NULL)")
+        with pytest.raises(sqlite3.IntegrityError):
+            conn.execute("UPDATE asset_logo SET source = 'image'")  # sans image

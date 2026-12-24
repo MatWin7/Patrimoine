@@ -1550,6 +1550,15 @@
           </select>
         </span>
       </label>
+      <div class="wide logo-pick">
+        <span class="lab">Logo <button type="button" class="tip" data-tip="Montré devant le nom, dans tous les tableaux, cerclé de la couleur des graphiques. Crypto : pris une fois chez CoinGecko. Autres actifs : leurs initiales, ou une image que tu choisis (PNG, JPEG, WebP, SVG), réduite puis gardée dans ta base." aria-label="Plus d'infos">?</button></span>
+        <span class="logo big-logo" id="asset-logo" aria-hidden="true"></span>
+        <button type="button" class="chip" id="asset-logo-pick">Choisir une image</button>
+        <button type="button" class="chip" id="asset-logo-none" hidden>Initiales</button>
+        <button type="button" class="chip" id="asset-logo-auto" hidden>Logo CoinGecko</button>
+        <span class="muted small" id="asset-logo-note"></span>
+        <input type="file" id="asset-logo-input" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden>
+      </div>
       <label><span class="lab">Exposition géographique <button type="button" class="tip" data-tip="Pays où l'actif est investi, pour la carte de l'onglet Visualisations. Automatique : l'app devine d'après l'ISIN ou la place de cotation (action), l'indice dans le nom (ETF), la devise (stablecoin) ; France pour l'immobilier et les fonds euros. Les modèles d'indices viennent des positions SPDR et des fiches MSCI et STOXX de fin 2026 ; ils ne se mettent pas à jour seuls. « Fichier de l'émetteur », en bas : le fichier « Positions », « Holdings » ou « Composition » téléchargé sur le site de l'émetteur (iShares, Amundi, Xtrackers, SPDR…) remplit la répartition réelle, et le nom, l'ISIN et la devise quand il les donne ; il est lu sur cet ordinateur puis oublié. ETF synthétique (la plupart des ETF PEA sur le MSCI World ou le S&amp;P 500) : son fichier ne décrit que les titres détenus, l'app prend alors le modèle de l'indice." aria-label="Plus d'infos">?</button></span>
         <select id="asset-geo-model"></select>
       </label>

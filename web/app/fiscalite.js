@@ -145,7 +145,7 @@ let lastTax = null;
 const saleRow = (v) => rowOf(
   cell(frDate(v.date)),
   cell(v.account),
-  clipCell(v.asset, "clip"),
+  assetCell(v.asset),
   cell(formatDecimal(v.proceeds, v.currency), "num"),
   cell(formatDecimal(v.cost, v.currency), "num"),
   cell(formatDecimal(signed(v.gain_eur), "EUR"), signClass(v.gain_eur)),
@@ -292,7 +292,7 @@ function renderCryptoTax(k) {
     if (v.estimated) value.title = "Estimée : saisis la vraie valeur sur la vente pour la remplacer";
     return rowOf(
       cell(frDate(v.date)),
-      clipCell(v.asset, "clip"),
+      assetCell(v.asset),
       value,
       cell(formatDecimal(v.gross, "EUR"), "num"),
       cell(formatDecimal(v.fees, "EUR"), "num"),

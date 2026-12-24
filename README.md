@@ -137,6 +137,8 @@ Seulement des demandes publiques, sans montant ni quantité :
 - quand vous saisissez le ticker, l'ISIN ou l'identifiant d'un nouvel actif (ou sur « Remplir »),
   et quand vous ouvrez la fiche d'une crypto suivie, sa fiche publique (Yahoo Finance : le ticker, ou l'ISIN puis le nom public du titre trouvé ;
   CoinGecko : l'identifiant ou le symbole de la crypto) ;
+- le logo de vos cryptos, demandé à l'ouverture de la page ou après un ajout, une seule fois chacune
+  (CoinGecko : leurs identifiants, ensemble), puis gardé dans votre base ;
 - taux de change de la BCE (Frankfurter) ;
 - indice des prix Eurostat, pour la courbe de l'inflation ;
 - taux de dépôt et d'emprunt publics d'Aave, si vous suivez une ligne Aave (une fois par jour) ;

@@ -10,7 +10,7 @@ from decimal import Decimal
 
 import httpx2
 
-from app.providers import Price, ProviderError, get_json, last_day, positive_decimal
+from app.providers import Price, ProviderError, Unreachable, get_json, last_day, positive_decimal
 
 URL = "https://api.coingecko.com/api/v3/simple/price"
 MARKETS_URL = "https://api.coingecko.com/api/v3/coins/markets"
@@ -109,3 +109,47 @@ def search(client: httpx2.Client, text: str, api_key: str | None = None) -> list
     # Symbole exact d'abord : « BTC » propose Bitcoin avant les jetons qui le citent.
     found.sort(key=lambda c: c["symbol"].upper() != text.upper())
     return found[:6]
+
+
+# Images des jetons : seule forme d'adresse suivie, sur le seul hôte déclaré (D-173).
+IMAGE_BASE = "https://coin-images.coingecko.com/coins/images/"
+IMAGE_URL = re.escape(IMAGE_BASE) + r"[\w./-]{1,150}(\?\d{1,20})?"
+
+
+def get_images(
+    client: httpx2.Client, coin_ids: list[str], api_key: str | None = None
+) -> dict[str, str]:
+    """{id: adresse de son logo, petit format}. Seuls les ids partent."""
+    headers = {"x-cg-demo-api-key": api_key} if api_key else {}
+    out = {}
+    for start in range(0, len(coin_ids), 100):
+        ids = ",".join(coin_ids[start : start + 100])
+        params = {"vs_currency": "eur", "ids": ids, "per_page": "100"}
+        data = get_json(client, MARKETS_URL, params=params, headers=headers)
+        if not isinstance(data, list):
+            raise ProviderError("réponse CoinGecko inattendue")
+        for coin in data:
+            url = coin.get("image") if isinstance(coin, dict) else None
+            if isinstance(url, str) and re.fullmatch(IMAGE_URL, url) and ".." not in url:
+                out[str(coin.get("id"))] = url.replace("/large/", "/small/")
+    return {coin: url for coin, url in out.items() if coin in coin_ids}
+
+
+def get_image(client: httpx2.Client, url: str, limit: int) -> bytes:
+    """Image d'un jeton, lue morceau par morceau et abandonnée au-delà de `limit` octets. La clé
+    CoinGecko ne part pas avec."""
+    try:
+        with client.stream("GET", url) as response:
+            response.raise_for_status()
+            data = b""
+            for chunk in response.iter_bytes():
+                data += chunk
+                if len(data) > limit:
+                    raise ProviderError("image trop lourde")
+            return data
+    except httpx2.HTTPStatusError as err:
+        code = err.response.status_code
+        busy = code == 429 or code >= 500  # passager : à redemander plus tard
+        raise (Unreachable if busy else ProviderError)(f"réponse HTTP {code}") from err
+    except httpx2.HTTPError as err:
+        raise Unreachable(f"source injoignable ({type(err).__name__})") from err

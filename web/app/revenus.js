@@ -101,7 +101,7 @@ async function refreshIncome() {
     },
   });
   fillSortable("income-lines-table", data.lines, (l) => rowOf(
-    clipCell(l.asset, "clip"),
+    assetCell(l.asset),
     cell(formatDecimal(l.total, "EUR"), "num"),
     cell(formatDecimal(l.last_12m, "EUR"), "num"),
     cell(pctText(l.yield_pct), "num"),

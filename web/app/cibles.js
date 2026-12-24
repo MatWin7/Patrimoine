@@ -54,7 +54,7 @@ async function refreshTargets() {
         buy.append(on);
       }
     } else {
-      first = assetCell({ asset: r.asset });
+      first = assetCell(r.asset);
     }
     return rowOf(
       first,

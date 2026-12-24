@@ -35,6 +35,7 @@ FREE = {
     "defi_reserve": {"market", "token"},
     "asset_country": {"country"},
     "asset_sector": {"sector"},
+    "asset_logo": {"source", "data"},  # image relue à l'affichage (D-173)
     "split": {"status", "source"},
     "dividend": {"currency"},
     "preference": {"key", "value"},

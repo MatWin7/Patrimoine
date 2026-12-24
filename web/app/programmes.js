@@ -81,7 +81,7 @@ function pendingRow(p, oldest) {
   // Mois de l'échéance (mensuel, trimestriel) ; date exacte en hebdomadaire ou bimensuel.
   const [y, m] = p.due_date.split("-");
   const month = cell(WEEKLY.includes(p.frequency) ? frDate(p.due_date) : `${MONTHS[Number(m) - 1]} ${y}`);
-  const asset = clipCell(p.asset, "clip");
+  const asset = assetCell(p.asset);
   const detail = document.createElement("span");
   detail.className = "muted small block";
   detail.textContent = p.account;

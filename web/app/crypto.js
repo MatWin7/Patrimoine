@@ -287,7 +287,7 @@ async function refreshRewards() {
   const idle = d.idle.map((i) => ({ ...i, share_pct: all ? (Number(i.value) / all) * 100 : null }));
   fillSortable("idle-table", idle, (i) => rowOf(
     clipCell(i.account, "clip"),
-    clipCell(i.asset, "clip"),
+    assetCell(i.asset),
     cell(qtyText(i.held), "num"),
     cell(formatDecimal(i.value, "EUR"), "num"),
     cell(i.share_pct === null ? "–" : pctText(i.share_pct.toFixed(2)), "num"),
@@ -301,7 +301,7 @@ async function refreshRewards() {
   fillSortable("rewards-recent-table", recent, (r) => rowOf(
     cell(frDate(r.date)),
     clipCell(r.account, "clip"),
-    clipCell(r.asset, "clip"),
+    assetCell(r.asset),
     cell(r.label),
     cell(qtyText(r.quantity), "num"),
     cell(r.value === null ? "–" : formatDecimal(r.value, "EUR"), "num"),
@@ -374,7 +374,7 @@ function renderDividendCalendar(cal) {
   const max = Math.max(0, ...cal.rows.flatMap((r) => r.cells.map((c) => Number(c ?? 0))));
   const rows = cal.rows.map((r) => ({ ...r, ...Object.fromEntries(r.cells.map((c, i) => [`m${i}`, c])) }));
   fillSortable("income-calendar-table", rows, (r) => rowOf(
-    clipCell(r.asset, "clip"),
+    assetCell(r.asset),
     ...r.cells.map((c) => {
       const td = cell(c === null ? "" : formatDecimal(c, "EUR"), "num heat");
       if (c !== null && max > 0) td.style.setProperty("--heat", `${Math.round(10 + 45 * Number(c) / max)}%`);
@@ -394,7 +394,7 @@ function renderTer(t) {
   );
   const tableId = "ter-lines-table";
   const toRow = (l) => rowOf(
-    clipCell(l.asset, "clip"),
+    assetCell(l.asset),
     cell(formatDecimal(l.value, "EUR"), "num"),
     cell(`${formatDecimal(l.ter)} %/an`, "num"),
     cell(formatDecimal(l.first_year, "EUR"), "num"),

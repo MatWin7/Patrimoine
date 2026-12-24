@@ -16,6 +16,7 @@ from app.api import (
     dividends,
     geo,
     imports,
+    logos,
     machine,
     operations,
     performance,
@@ -287,6 +288,7 @@ for routes in (
     splits,
     dividends,
     sante,
+    logos,
 ):
     app.include_router(routes.router)
 
