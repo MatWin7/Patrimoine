@@ -987,11 +987,11 @@
         <details class="note">
           <summary>Comment chiffrer le disque</summary>
           <div class="note-body">
-            <p><strong>Mac (FileVault)</strong> : Réglages Système, Confidentialité et sécurité, FileVault, « Activer ». Choisis la clé de récupération Apple ou ton compte iCloud, et garde-la hors du Mac. Le chiffrement se fait en arrière-plan.</p>
-            <p><strong>Windows 11</strong> : Paramètres, Confidentialité et sécurité, « Chiffrement de l'appareil » (éditions Famille et Pro, si l'ordinateur le permet : puce TPM et compte Microsoft). Sinon, avec Windows Pro, « Chiffrement de lecteur BitLocker » depuis le Panneau de configuration. Sauvegarde la clé de récupération hors de l'ordinateur.</p>
-            <p><strong>Windows 10 Famille</strong> : « Chiffrement de l'appareil » seulement s'il apparaît dans Paramètres, Mise à jour et sécurité ; sinon BitLocker n'est pas proposé.</p>
-            <p><strong>Linux</strong> : le chiffrement LUKS se choisit à l'installation de la distribution.</p>
-            <p>Sans la clé de récupération du disque, un oubli de mot de passe rend ses données illisibles pour toujours. Ces étapes changent un peu selon la version du système : vérifie sur la page d'aide de Microsoft ou d'Apple.</p>
+            <p data-disk-guide="mac"><strong>Mac (FileVault)</strong> : Réglages Système, Confidentialité et sécurité, FileVault, « Activer ». Choisis la clé de récupération Apple ou ton compte iCloud, et garde-la hors du Mac. Le chiffrement se fait en arrière-plan.</p>
+            <p data-disk-guide="windows-11"><strong>Windows 11</strong> : Paramètres, Confidentialité et sécurité, « Chiffrement de l'appareil » (éditions Famille et Pro, si l'ordinateur le permet : puce TPM et compte Microsoft). Sinon, avec Windows Pro, « Chiffrement de lecteur BitLocker » depuis le Panneau de configuration. Sauvegarde la clé de récupération hors de l'ordinateur.</p>
+            <p data-disk-guide="windows-10"><strong>Windows 10</strong> : Paramètres, Mise à jour et sécurité, « Chiffrement de l'appareil », s'il apparaît. Sinon, avec Windows Pro, « Chiffrement de lecteur BitLocker » depuis le Panneau de configuration ; l'édition Famille ne le propose pas. Sauvegarde la clé de récupération hors de l'ordinateur.</p>
+            <p data-disk-guide="linux"><strong>Linux</strong> : le chiffrement LUKS se choisit à l'installation de la distribution.</p>
+            <p>Sans la clé de récupération du disque, un oubli de mot de passe rend ses données illisibles pour toujours. Ces étapes changent un peu selon la version du système : vérifie dans son aide.</p>
           </div>
         </details>
       </div>
@@ -1180,7 +1180,7 @@
   </dialog>
 
   <!-- Clé de secours (D-169) : montrée une seule fois, jamais fermée sans que la personne l'ait notée. -->
-  <dialog id="dlg-recovery" class="form-dialog recovery-dialog" aria-labelledby="recovery-title">
+  <dialog id="dlg-recovery" data-hold class="form-dialog recovery-dialog" aria-labelledby="recovery-title">
     <h2 id="recovery-title">Clé de secours</h2>
     <p class="small">Elle rouvre <strong id="recovery-profile"></strong> si tu oublies ton mot de passe. Note-la ou imprime-la, loin de cet ordinateur : elle ne sera plus montrée. <button type="button" class="tip" data-tip="Sans le mot de passe ni cette clé, les données du profil sont perdues : personne ne peut les récupérer, ni l'app ni son auteur. Ne la garde pas dans un fichier de cet ordinateur ; un papier rangé en lieu sûr suffit." aria-label="Plus d'infos">?</button></p>
     <p class="recovery-key"><code id="recovery-code"></code></p>
@@ -1373,7 +1373,7 @@
   </dialog>
 
   <!-- Tutoriel de premier lancement (D-099) : rempli par tutorial.js. -->
-  <dialog id="dlg-tutorial" class="form-dialog tutorial" aria-labelledby="tutorial-title">
+  <dialog id="dlg-tutorial" data-hold class="form-dialog tutorial" aria-labelledby="tutorial-title">
     <div class="card-head">
       <h2 id="tutorial-title">Tutoriel</h2>
       <button type="button" class="icon" data-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>

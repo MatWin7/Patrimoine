@@ -76,6 +76,15 @@
     return lock;
   }
 
+  // Fenêtre `data-hold` (tutoriel, clé de secours) : Échap ne la ferme pas (D-192). Bloquer « cancel »
+  // ne suffit pas, le navigateur ferme quand même au second appui. Une fenêtre ouverte par-dessus
+  // garde son Échap.
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    const open = [...document.querySelectorAll("dialog[open]")];
+    if (open.length && open.every((d) => "hold" in d.dataset)) e.preventDefault();
+  });
+
   // Clé de secours (D-169) : montrée une seule fois, dans une fenêtre qu'on ne ferme pas sans
   // l'avoir notée (la touche Échap est sans effet) ; pour le vérifier, on retape l'un de ses huit
   // groupes. Rendue une fois la clé notée : la page peut alors se recharger. La clé n'est gardée

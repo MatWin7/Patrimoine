@@ -191,6 +191,10 @@ function decryptForm(row, profile) {
 // --- Disque ------------------------------------------------------------------------------
 
 function renderSecurityDisk(data) {
+  // Seulement le guide du système utilisé (D-192) ; système inconnu : tous.
+  for (const guide of document.querySelectorAll("[data-disk-guide]")) {
+    guide.hidden = data.guides.length > 0 && !data.guides.includes(guide.dataset.diskGuide);
+  }
   const pill = $("security-disk-state");
   if (data.platform === "mac" && data.encrypted === true) {
     pill.className = "pill ok";
@@ -204,8 +208,8 @@ function renderSecurityDisk(data) {
   } else {
     pill.className = "pill";
     pill.textContent = "Disque : état non lu par l'app";
-    pill.title = data.platform === "windows"
-      ? "Windows ne l'indique qu'à un administrateur : vérifie dans Paramètres, Confidentialité et sécurité."
+    pill.title = ["windows", "wsl"].includes(data.platform)
+      ? "Windows ne l'indique qu'à un administrateur : vérifie dans ses Paramètres."
       : "Vérifie-le dans les réglages de ton système.";
   }
 }

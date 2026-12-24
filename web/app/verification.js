@@ -368,14 +368,10 @@ async function deleteItem(path, item, label, noun) {
 
 document.querySelector('[data-add="account"]').addEventListener("click", () => openAccount());
 document.querySelector('[data-add="asset"]').addEventListener("click", () => openAsset());
-// Croix ✕ et clic sur le fond sombre : ferment la fenêtre (Échap aussi, nativement). L'import
-// ne se ferme qu'avec la croix ou Échap : un clic à côté ferait perdre l'aperçu et ses réglages ; le tutoriel aussi, pour ne pas le quitter par erreur.
+// Croix ✕ et « Annuler » ferment la fenêtre (Échap aussi, nativement). Jamais un clic à côté : il
+// ferait perdre la saisie par erreur (D-192).
 for (const dialog of document.querySelectorAll("dialog.form-dialog")) {
   for (const close of dialog.querySelectorAll("[data-close]")) close.addEventListener("click", () => dialog.close());
-  if (dialog.id === "dlg-import" || dialog.id === "dlg-tutorial") continue;
-  dialog.addEventListener("click", (e) => {
-    if (e.target === dialog) dialog.close();
-  });
 }
 
 makeReorderable($("accounts-list"), "tr[data-id]", ".drag-handle", (rows, moved) => saveOrder("accounts", rows, moved));

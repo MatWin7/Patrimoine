@@ -34,6 +34,11 @@ En une phrase : **un tableau de bord sobre, où l'on trouve le chiffre cherché 
 - **Rouge = perte ou erreur**, vert = gain ou succès, jaune = alerte, bleu = consigne neutre. Une courbe sans rapport avec une perte n'est ni rouge ni orange à côté du rouge.
 - **Bandeaux** : texte de la couleur normale du texte, cadre de la couleur du sens.
 - Dans l'infobulle d'un graphique, les carrés de couleur ne se touchent pas, et disparaissent quand la barre dit déjà la même chose.
+- **Aucun contour d'une autre couleur autour d'un bouton**, même atteint au clavier : il change de ton. Demandé deux fois.
+
+## Fenêtres
+
+- **Un clic à côté ne ferme jamais une fenêtre** : seulement sa croix, « Annuler » ou Échap. Le tutoriel ignore aussi Échap. Les menus (Filtres, profil) se ferment, eux, en cliquant ailleurs.
 
 ## Chiffres
 
