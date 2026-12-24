@@ -1016,11 +1016,13 @@ main:has(.notice:not([hidden])) { padding-bottom: 160px; }
 }
 
 /* Tutoriel de premier lancement (D-099) */
-dialog.tutorial { width: min(520px, calc(100vw - 32px)); }
+dialog.tutorial { width: min(580px, calc(100vw - 32px)); }
 dialog.tutorial #tutorial-step { margin: 0 0 var(--s-2); }
 dialog.tutorial #tutorial-text { margin: 0 0 var(--s-4); }
 .tutorial-body { display: grid; gap: var(--s-3); }
+.tutorial-body > p { margin: 0; }
 .tutorial-form { display: grid; gap: var(--s-3); grid-template-columns: 1fr; }
+.tutorial-links { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-4); }
 .tutorial-actions { display: flex; flex-wrap: wrap; gap: var(--s-2); justify-content: flex-end; margin-top: var(--s-4); }
 .tutorial-actions button:first-child { margin-right: auto; }
 .tutorial-tour { display: grid; grid-template-columns: max-content 1fr; gap: var(--s-1) var(--s-4); margin: 0; }

@@ -1604,3 +1604,13 @@ Complète D-121. Publier demandait de pousser une étiquette depuis un terminal,
 **Écarté.** Fusion automatique des PR sans risque : elles sont trop rares pour le gain. Relecture par un service extérieur sur chaque PR : réservée aux offres d'équipe.
 
 **Limite.** Chaque relecture consomme du quota : à retirer si elle ne trouve rien d'utile sur une dizaine de PR.
+
+## D-190 · 2026-12-24 · Tutoriel : passer une étape sans rien créer
+
+**Pourquoi.** Premier essai sur Mac : l'étape « compte » n'avait qu'un bouton, « Ajouter un compte ». Pour voir la suite, il fallait en créer un, ou quitter tout le tutoriel.
+
+- **« Passer l'étape »** sur les étapes compte, actif et opération. « Passer le tutoriel » devient « Tout passer », pour que les deux ne se confondent pas.
+- **Étape opération** : s'il manque un compte ou un actif, elle dit lequel et permet de l'ajouter sur place. Avec un livret seul, elle ne propose pas d'achat : son solde se saisit avec le compte.
+- **Rien n'est retenu** des étapes passées : la dernière étape renvoie à la carte « Pour bien démarrer » (D-100), qui liste déjà ce qui manque.
+
+**Non passable** : la création du profil (prénom, chiffrement), car tout ce qui suit s'y enregistre. « Tout passer » et la démo restent possibles à cette étape.

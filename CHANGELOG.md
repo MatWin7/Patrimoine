@@ -12,6 +12,7 @@ la page de la release sur GitHub.
 
 ### Application
 
+- Tutoriel : les étapes compte, actif et opération se passent une par une (« Passer l'étape »), sans rien créer ; l'étape opération dit ce qui manque et permet de l'ajouter, et le reste t'attend dans « Pour bien démarrer » (D-190).
 - Profil Démo : créé ou recréé environ trois fois plus vite.
 - Logos : chaque actif a un rond devant son nom, dans tous les tableaux, cerclé de sa couleur dans les graphiques : le logo de CoinGecko pour une crypto (demandé une fois, gardé dans ta base), sinon ses initiales ; la fiche d'un actif permet de choisir une image (PNG, JPEG, WebP, SVG) ou de revenir aux initiales (schéma v28, D-173).
 - Imports : une opération Binance datée du futur est refusée, comme dans les autres imports ; le fichier CSV d'un émetteur peut avoir jusqu'à 20 000 lignes (5 000 avant), assez pour un ETF mondial (D-185).

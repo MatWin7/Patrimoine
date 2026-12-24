@@ -1,7 +1,8 @@
 // Tutoriel de premier lancement (D-099) : cinq étapes dans une fenêtre, sur les vrais formulaires.
 // Il se lance seul quand le profil ouvert est vide et que le tutoriel n'a pas été fini ou passé ;
 // l'étape cochée se déduit des données (compte, actif, opération existants), rien d'autre n'est
-// retenu en route. « Passé » ou « terminé » est gardé dans le profil (profils.json), ou dans ce
+// retenu en route. Compte, actif et opération se passent un par un (D-190) : ce qui manque reste
+// proposé par la carte « Pour bien démarrer ». « Passé » ou « terminé » est gardé dans le profil (profils.json), ou dans ce
 // navigateur quand l'app n'a pas de profils. Aucune donnée saisie ne passe par ici.
 (() => {
   const $ = (id) => document.getElementById(id);
@@ -82,6 +83,16 @@
     $(id).addEventListener("close", () => show(index), { once: true });
     open();
   }
+
+  // Lien qui ouvre un vrai formulaire depuis une étape (compte ou actif qui manque).
+  function addLink(label, id, open) {
+    const link = el("button", { type: "button", className: "link-plain", textContent: label });
+    link.addEventListener("click", () => useDialog(id, open));
+    return link;
+  }
+
+  // Un livret n'a ni actif ni achat : son solde se saisit avec le compte.
+  const onlySavings = () => lists.accounts.length > 0 && lists.accounts.every((a) => a.kind === "livret");
 
   const STEPS = [
     {
@@ -183,7 +194,7 @@
           box.append(done(`Compte « ${lists.accounts[0].name} » créé`));
           return next("Suivant");
         }
-        return { action: () => useDialog("dlg-account", () => openAccount()), label: "Ajouter un compte" };
+        return { action: () => useDialog("dlg-account", () => openAccount()), label: "Ajouter un compte", optional: true };
       },
     },
     {
@@ -195,11 +206,12 @@
           box.append(done(`Actif « ${lists.assets[0].name} » créé`));
           return next("Suivant");
         }
+        if (onlySavings()) box.append(el("p", { className: "muted small" }, "Un livret n'a pas besoin d'actif : tu peux passer cette étape."));
         box.append(
           el("button", { type: "button", className: "link-plain", textContent: "J'ai un relevé : l'importer plutôt" }),
         );
-        box.lastChild.addEventListener("click", () => goTo("card-import", "Choisis le compte et ton fichier : l'aperçu te guide."));
-        return { action: () => useDialog("dlg-asset", () => openAsset()), label: "Ajouter un actif" };
+        box.lastChild.addEventListener("click", () => goTo("card-import", lists.accounts.length ? "Choisis le compte et ton fichier : l'aperçu te guide." : "Sans compte, seuls les relevés Trade Republic et Binance s'importent. Pour un autre fichier, ajoute d'abord un compte."));
+        return { action: () => useDialog("dlg-asset", () => openAsset()), label: "Ajouter un actif", optional: true };
       },
     },
     {
@@ -211,17 +223,26 @@
           box.append(done("Première opération enregistrée"));
           return next("Suivant");
         }
-        if (!lists.accounts.length || !lists.assets.length) {
-          box.append(el("p", { className: "muted small" }, "Il faut d'abord un compte et un actif."));
+        // Étapes passées : on dit ce qui manque et on l'ajoute d'ici, sans revenir en arrière.
+        const noAccount = !lists.accounts.length || onlySavings();
+        const noAsset = !lists.assets.length;
+        if (noAccount || noAsset) {
+          const missing = noAccount && noAsset ? "un compte et un actif" : noAccount ? "un compte" : "un actif";
+          const text = onlySavings() ? "Ton livret est prêt : son solde suffit. Un achat se fait sur un autre compte." : `Pour saisir un achat, il faut d'abord ${missing}.`;
+          const links = el("div", { className: "tutorial-links" });
+          if (noAccount) links.append(addLink("Ajouter un compte", "dlg-account", () => openAccount()));
+          if (noAsset) links.append(addLink("Ajouter un actif", "dlg-asset", () => openAsset()));
+          box.append(el("p", { className: "muted small" }, text), links);
           return next("Suivant");
         }
         box.append(el("p", { className: "muted small" }, "Cette fenêtre revient dès que l'opération est enregistrée."));
         return {
           action: () => {
             waiting = true;
-            goTo("card-operation", "Saisis un achat : compte, actif, date, quantité et prix.");
+            goToPurchase();
           },
           label: "Saisir un achat",
+          optional: true,
         };
       },
     },
@@ -236,6 +257,7 @@
           list.append(el("dt", {}, tab.firstChild.textContent.trim()), el("dd", {}, TOUR[tab.dataset.tab]));
         }
         box.append(list);
+        if (startCardWanted()) box.append(el("p", { className: "muted small" }, "Ce que tu as passé t'attend dans « Pour bien démarrer », sur la Vue d'ensemble."));
         return { action: finish, label: "Terminer" };
       },
     },
@@ -379,6 +401,17 @@
     });
   }
 
+  // Saisie d'un achat, jamais sur un livret resté choisi dans le formulaire.
+  function goToPurchase() {
+    goTo("card-operation", "Saisis un achat : compte, actif, date, quantité et prix.");
+    const form = document.querySelector("#card-operation .op-form");
+    const chosen = lists.accounts.find((a) => String(a.id) === form.account_id.value);
+    const other = lists.accounts.find((a) => a.kind !== "livret");
+    if (chosen?.kind === "livret" && other) form.account_id.value = other.id;
+    form.op_type.value = "achat";
+    form.account_id.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+
   // Proposition de la démo (D-153) : à la fin du tutoriel comme quand on le passe, tant que le
   // profil est vide et qu'aucun profil Démo n'existe, pour avoir de quoi parcourir l'app.
   async function demoWanted() {
@@ -444,7 +477,7 @@
 
     const dots = el("p", { className: "muted small" }, `Étape ${i + 1} sur ${STEPS.length}`);
     const footer = el("div", { className: "form-actions tutorial-actions" });
-    const skip = el("button", { type: "button", textContent: i === STEPS.length - 1 ? "Fermer" : "Passer le tutoriel" });
+    const skip = el("button", { type: "button", textContent: i === STEPS.length - 1 ? "Fermer" : "Tout passer" });
     skip.addEventListener("click", async () => {
       if (i < STEPS.length - 1) await markDone().catch((err) => showMessage(err.message, true));
       if (i < STEPS.length - 1) await closeOrOfferDemo();
@@ -455,6 +488,11 @@
       const back = el("button", { type: "button", textContent: "Précédent" });
       back.addEventListener("click", () => show(i - 1));
       footer.append(back);
+    }
+    if (primary.optional) {
+      const later = el("button", { type: "button", textContent: "Passer l'étape" });
+      later.addEventListener("click", () => show(i + 1));
+      footer.append(later);
     }
     const go = el("button", { type: primary.submit ? "submit" : "button", className: "primary", textContent: primary.label });
     if (primary.submit) go.setAttribute("form", primary.submit.id);
@@ -485,6 +523,12 @@
   const HIDE_KEY = "demarrer-masque";
   const hideKey = () => `${window.patrimoinePrefPrefix ?? "patrimoine."}${HIDE_KEY}`;
 
+  const startCardWanted = () =>
+    !inDemo() &&
+    !onlySavings() && // un livret seul est complet : rien à réclamer
+    !(lists.accounts.length && lists.assets.length && lists.operations.length) &&
+    store.get("localStorage", hideKey()) !== "1";
+
   function renderStartCard() {
     const card = $("card-start");
     const steps = [
@@ -494,11 +538,11 @@
         label: "Une première opération",
         done: lists.operations.length > 0,
         ready: lists.accounts.length > 0 && lists.assets.length > 0,
-        open: () => goTo("card-operation", "Saisis un achat : compte, actif, date, quantité et prix."),
+        open: () => goToPurchase(),
         action: "Saisir",
       },
     ];
-    card.hidden = inDemo() || steps.every((s) => s.done) || store.get("localStorage", hideKey()) === "1";
+    card.hidden = !startCardWanted();
     if (card.hidden) return;
     $("start-list").replaceChildren(
       ...steps.map((s) => {
