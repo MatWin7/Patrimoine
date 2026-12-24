@@ -74,12 +74,24 @@ def implied_deposits(
 ) -> list[tuple[date, Decimal]]:
     """Versements supposés par `replay_cash`, datés du jour de l'opération qui les a rendus
     nécessaires (fiscalité du PER : versements de l'année, D-064)."""
-    return _replay(start, currency, operations)[1]
+    return [(op.op_date, amount) for op, amount in _replay(start, currency, operations)[1]]
+
+
+def unfunded_withdrawals(
+    start: Decimal, currency: str, operations: Iterable[Operation]
+) -> frozenset[int]:
+    """Retraits qui dépassent les espèces du compte ce jour-là, d'au moins un centime (D-191)."""
+    implied = _replay(start, currency, operations)[1]
+    return frozenset(op.id for op, amount in implied if op.op_type == "retrait" and amount >= CENT)
+
+
+# En dessous : arrondi d'une conversion de devise, pas une somme perdue.
+CENT = Decimal("0.01")
 
 
 def _replay(
     start: Decimal, currency: str, operations: Iterable[Operation]
-) -> tuple[Decimal, list[tuple[date, Decimal]]]:
+) -> tuple[Decimal, list[tuple[Operation, Decimal]]]:
     ops = sorted(
         (o for o in operations if o.currency == currency),
         key=lambda o: (o.op_date, o.op_type not in INFLOWS, o.id),
@@ -91,7 +103,7 @@ def _replay(
         else:
             running += cash_movement(op)
         if running < 0:
-            implied.append((op.op_date, -running))
+            implied.append((op, -running))
             running = ZERO
     return running, implied
 

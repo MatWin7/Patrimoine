@@ -9,7 +9,7 @@ from decimal import Decimal
 
 from fastapi import HTTPException
 
-from app import backup, db, prices, profiles, repository
+from app import backup, coherence, db, prices, profiles, repository
 from app.models import Account, Asset, Operation
 from app.portfolio import (
     TRADES,
@@ -54,12 +54,14 @@ def conflict(err: sqlite3.IntegrityError) -> HTTPException:
 
 def account_out(account: Account) -> dict:
     out = asdict(account)
+    del out["cash_backdated"], out["unfunded"]  # ne servent qu'au contrôle des opérations
     out["cash"] = plain(account.cash)  # jamais de float en JSON
     out["cash_date"] = account.cash_date.isoformat() if account.cash_date else None
     out["opened_on"] = account.opened_on.isoformat() if account.opened_on else None
     out["deposits_before"] = plain(account.deposits_before)
     out["deposits_entered"] = plain(account.deposits_entered)
     out["deposits_implied"] = plain(account.deposits_implied)
+    out["accepts"] = coherence.accepts(account.kind)  # classes d'actif possibles (D-189)
     out["deposits"] = plain(account.deposits)  # total : champ + opérations + supposés (D-062)
     return out
 

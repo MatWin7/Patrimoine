@@ -34,6 +34,11 @@ class Account:
     # l'étranger, à déclarer (3916 ou 3916-bis).
     custody: str | None = None
     abroad: bool = False
+    # Livret : part de `cash` venue d'opérations saisies après le solde mais datées d'avant lui.
+    # Le solde lu à la banque les comprenait peut-être déjà (contrôle de D-189).
+    cash_backdated: Decimal = Decimal("0")
+    # Portefeuille personnel : retraits qu'aucune vente du compte ne paie (contrôle de D-191).
+    unfunded: frozenset[int] = frozenset()
 
     @property
     def deposits(self) -> Decimal:

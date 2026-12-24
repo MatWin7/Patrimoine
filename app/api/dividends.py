@@ -5,7 +5,7 @@ from datetime import date
 
 from fastapi import APIRouter, HTTPException
 
-from app import db, dividends, prices, repository
+from app import coherence, db, dividends, prices, repository
 from app.portfolio import ZERO, RateHistory
 from app.schemas import DividendsConfirmIn, DividendsSkipIn, plain
 
@@ -18,7 +18,7 @@ def _proposals(conn) -> list[dividends.Proposal]:
         return []
     assets = {a.id: a for a in repository.list_assets(conn)}
     currencies = {d.currency for d in known} | {a.currency for a in assets.values()}
-    return dividends.proposals(
+    found = dividends.proposals(
         known,
         repository.list_operations(conn),
         repository.list_splits(conn),
@@ -27,6 +27,10 @@ def _proposals(conn) -> list[dividends.Proposal]:
         RateHistory(prices.stored_rates(conn, currencies), prices.rate_series(conn, currencies)),
         date.today(),
     )
+    # Titres déjà détenus ailleurs avant l'ouverture du compte : ces dividendes n'y sont pas
+    # arrivés, et l'app les refuserait (D-189).
+    opened = {a.id: a.opened_on for a in repository.list_accounts(conn)}
+    return [p for p in found if not opened[p.account_id] or p.ex_date >= opened[p.account_id]]
 
 
 @router.get("/api/dividends")
@@ -73,7 +77,7 @@ def _waiting(conn, items) -> dict[tuple[int, int, date], dividends.Proposal]:
 @router.post("/api/dividends/confirm", status_code=201)
 def confirm(body: DividendsConfirmIn) -> dict:
     """Enregistre chaque dividende comme une opération ordinaire, modifiable dans « Gérer »."""
-    with db.connection() as conn:
+    with db.connection() as conn, coherence.guard(conn):
         waiting = _waiting(conn, body.items)
         currencies = {a.id: a.currency for a in repository.list_assets(conn)}
         for i in body.items:

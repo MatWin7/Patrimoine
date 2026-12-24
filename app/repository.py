@@ -10,13 +10,50 @@ from app.db import from_db, to_db
 from app.debts import Debt
 from app.models import CASH_ENTERED, Account, Asset, Operation
 from app.portfolio import (
+    CENT,
+    PositionError,
     RateHistory,
     compute_positions,
     current_cash,
+    implied_deposits,
     replay_cash,
+    unfunded_withdrawals,
     with_transfers,
 )
 from app.splits import Split, adjust
+
+IMPLIED_NOTE = "Versement supposé, daté lors de la réunion de deux comptes"
+
+
+def _replayed(
+    row: sqlite3.Row, operations: list[Operation], fx: RateHistory | None
+) -> tuple[Decimal, list[Operation]]:
+    """(départ, opérations) dont se déduisent les espèces d'un compte autre qu'un livret."""
+    mine = [o for o in operations if o.account_id == row["id"]]
+    if row["kind"] == "crypto" and fx is not None:
+        mine = [_in_currency(o, row["currency"], fx) for o in mine]
+    if row["kind"] not in CASH_ENTERED or not row["cash_date"]:
+        return from_db(row["deposits_before"]), mine
+    # CTO, crypto, Autre (D-075) : solde saisi, puis les opérations suivantes rejouées ; un
+    # achat sans assez d'espèces compte un versement supposé, comme D-062.
+    # Dividende proposé puis validé après coup (D-171) : versé avant la saisie du solde, il y
+    # est déjà ; le compter gonflerait les espèces de tous les dividendes passés.
+    cash_date = date.fromisoformat(row["cash_date"])
+    return from_db(row["cash"]), [
+        o
+        for o in mine
+        if o.id > row["cash_op_id"]
+        and not (o.source == dividends.SOURCE and o.op_date <= cash_date)
+    ]
+
+
+def _implied(conn: sqlite3.Connection, account_id: int) -> list[tuple[date, Decimal]]:
+    """Versements que les achats d'un compte supposent, à leur date (D-062)."""
+    row = conn.execute("SELECT * FROM account WHERE id = ?", (account_id,)).fetchone()
+    if row["kind"] == "livret":
+        return []
+    start, mine = _replayed(row, with_transfers(list_operations(conn)), _cash_fx(conn))
+    return implied_deposits(start, row["currency"], mine)
 
 
 def _account(
@@ -36,24 +73,20 @@ def _account(
     before = from_db(row["deposits_before"])
     entered = sum((o.amount for o in mine if o.op_type == "versement"), Decimal("0"))
     cash_date = date.fromisoformat(row["cash_date"]) if row["cash_date"] else None
+    backdated, unfunded = Decimal("0"), frozenset()
     if row["kind"] == "livret":
         cash = current_cash(from_db(row["cash"]), row["cash_op_id"], row["currency"], mine)
+        if cash_date is not None:
+            old = [o for o in mine if o.op_date < cash_date]
+            backdated = current_cash(Decimal("0"), row["cash_op_id"], row["currency"], old)
         implied = Decimal("0")
-    elif row["kind"] in CASH_ENTERED and cash_date is not None:
-        # CTO, crypto, Autre (D-075) : solde saisi, puis les opérations suivantes rejouées ; un
-        # achat sans assez d'espèces compte un versement supposé, comme D-062.
-        # Dividende proposé puis validé après coup (D-171) : versé avant la saisie du solde, il y
-        # est déjà ; le compter gonflerait les espèces de tous les dividendes passés.
-        after = [
-            o
-            for o in mine
-            if o.id > row["cash_op_id"]
-            and not (o.source == dividends.SOURCE and o.op_date <= cash_date)
-        ]
-        cash, implied = replay_cash(from_db(row["cash"]), row["currency"], after)
-        before = Decimal("0")  # l'ancien champ « Versements » ne sert plus à ces comptes
     else:
-        cash, implied = replay_cash(before, row["currency"], mine)
+        start, replayed = _replayed(row, operations, fx)
+        cash, implied = replay_cash(start, row["currency"], replayed)
+        if row["custody"] == "wallet":
+            unfunded = unfunded_withdrawals(start, row["currency"], replayed)
+        if row["kind"] in CASH_ENTERED and cash_date is not None:
+            before = Decimal("0")  # l'ancien champ « Versements » ne sert plus à ces comptes
     return Account(
         row["id"],
         row["name"],
@@ -68,6 +101,8 @@ def _account(
         implied,
         custody=row["custody"],
         abroad=bool(row["abroad"]),
+        cash_backdated=backdated,
+        unfunded=unfunded,
     )
 
 
@@ -223,8 +258,10 @@ def update_account(
         (name, kind, institution, currency, account_id),
     )
     # Espèces lues chez la banque : un nouveau solde de référence. Un CTO d'avant D-075 (sans
-    # solde saisi) prend le chiffre affiché, confirmé en enregistrant.
-    if cash != old.cash or (kind in CASH_ENTERED and old.cash_date is None):
+    # solde saisi) prend le chiffre affiché, confirmé en enregistrant. Autre type ou autre devise :
+    # aussi, les opérations d'avant n'y compteraient plus de la même façon (D-191).
+    changed = (kind, currency) != (old.kind, old.currency)
+    if cash != old.cash or (kind in CASH_ENTERED and (changed or old.cash_date is None)):
         conn.execute(
             "UPDATE account SET cash = ?, cash_date = ?, cash_op_id = ? WHERE id = ?",
             (to_db(cash), date.today().isoformat(), _last_operation_id(conn), account_id),
@@ -470,7 +507,10 @@ def remove_with_operations(
     (D-074). Positions revérifiées : lève PositionError si le déplacement rend une vente
     impossible ; l'appelant annule alors la transaction. Renvoie le nombre d'opérations."""
     table = {"account_id": "account", "asset_id": "asset"}[column]  # jamais de texte libre
+    merged = None
     if column == "account_id" and target_id is not None:
+        implied = _implied(conn, item_id) + _implied(conn, target_id)
+        merged = get_account(conn, item_id), get_account(conn, target_id), implied
         # Transferts reçus (D-085) : ils arrivent désormais sur target_id. Un transfert entre
         # les deux comptes fusionnés n'a plus lieu d'être : titres ou argent restent sur place.
         conn.execute(
@@ -504,7 +544,69 @@ def remove_with_operations(
         )
     conn.execute(f"DELETE FROM {table} WHERE id = ?", (item_id,))
     compute_positions(list_operations(conn))
+    if merged is not None:
+        _merge_cash(conn, *merged)
     return count
+
+
+def _merge_cash(
+    conn: sqlite3.Connection, gone: Account, target: Account, implied: list[tuple[date, Decimal]]
+) -> None:
+    """Compte réuni à un autre (D-191) : `target`, qui a déjà reçu les opérations de `gone`, garde
+    les espèces des deux, lues avant le déplacement, comme `implied`, les versements que leurs
+    achats supposaient. Lève PositionError si c'est impossible."""
+    cash = gone.cash + target.cash
+    if target.kind == "livret" or (target.kind in CASH_ENTERED and target.cash_date is not None):
+        # Solde saisi : la somme devient la référence, à la date du solde le plus récent (un
+        # dividende plus ancien, validé ensuite, y est déjà). Un livret n'a pas de dividende.
+        skip = gone.kind == "livret" != target.kind
+        dates = [a.cash_date for a in ((target,) if skip else (gone, target)) if a.cash_date]
+        day = max(dates, default=date.today())
+        conn.execute(
+            "UPDATE account SET cash = ?, cash_date = ?, cash_op_id = ? WHERE id = ?",
+            (to_db(cash), day.isoformat(), _last_operation_id(conn), target.id),
+        )
+        return
+    # Espèces déduites des versements (D-062) : les versements saisis des deux comptes suffisent
+    # le plus souvent. Un compte immobilier n'a pas ce champ.
+    if target.kind != "immobilier":
+        _set_deposits_before(conn, target.id, gone.deposits_before + target.deposits_before)
+    now = get_account(conn, target.id)
+    if abs(now.cash - cash) >= CENT:
+        # L'argent d'un compte paierait les achats de l'autre : les versements supposés avant la
+        # réunion deviennent des opérations, à leur date (celle qui compte pour l'impôt du PER).
+        for day, amount in implied:
+            args = (conn, target.id, None, day, "versement", None, None, amount, Decimal("0"))
+            create_operation(*args, target.currency, IMPLIED_NOTE, check=False)
+        now = get_account(conn, target.id)
+    if abs(now.cash - cash) < CENT:
+        return
+    # Reste le solde saisi du compte réuni, à compter comme versé.
+    before = deposits_for(now, cash)
+    if target.kind == "immobilier":
+        raise PositionError(
+            f"« {target.name} », un compte immobilier, ne peut pas recevoir le solde de"
+            f" « {gone.name} » ({gone.cash:.2f} {gone.currency}). Enregistre d'abord un retrait."
+        )
+    if before >= 0:
+        _set_deposits_before(conn, target.id, before)
+    if before < 0 or abs(get_account(conn, target.id).cash - cash) >= CENT:
+        missing = "un versement" if gone.cash < 0 else "un retrait"
+        raise PositionError(
+            f"« {target.name} » déduit ses espèces de ses opérations, qui donneraient"
+            f" {now.cash:.2f} {now.currency} au lieu de {cash:.2f}. Il manque sans doute {missing}"
+            f" sur « {gone.name} »."
+        )
+
+
+def deposits_for(account: Account, cash: Decimal) -> Decimal:
+    """Champ « Versements » qui donnerait `cash` d'espèces à un compte où elles se déduisent des
+    opérations (D-062)."""
+    return account.deposits_before + account.deposits_implied + cash - account.cash
+
+
+def _set_deposits_before(conn: sqlite3.Connection, account_id: int, value: Decimal) -> None:
+    conn.execute("UPDATE account SET deposits_before = ? WHERE id = ?", (to_db(value), account_id))
 
 
 def count_operations(conn: sqlite3.Connection, *, account_id=None, asset_id=None) -> int:

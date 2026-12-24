@@ -17,7 +17,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import StreamingResponse
 
-from app import config, db, import_maps, prices, repository, tickers
+from app import coherence, config, db, import_maps, prices, repository, tickers
 from app.api.deps import HttpClient
 from app.importers import binance, csv_generique, preparation, trade_republic
 from app.models import Account, Asset
@@ -39,7 +39,7 @@ class _Import:
     parts: list[dict]
     plans: list[trade_republic.Plan]
     accounts: dict[str | None, Account]
-    account_ids: set[int]  # tous les comptes de l'app (destinations possibles, D-085)
+    all_accounts: dict[int, Account]  # comptes de l'app par id (destinations possibles, D-085)
     auto_assets: list[str]  # actifs déjà revendus créés sans demander (D-085)
     saved_name: str | None = None  # nom de la correspondance retenue reprise (D-162)
     positions: bool = False  # relevé de positions à une date (D-165)
@@ -239,7 +239,6 @@ def _read_import(
         fx,
         adjusted=repository.list_operations(conn),
     )
-    account_ids = {a.id for a in all_accounts}
     return _Import(
         header,
         mapping,
@@ -248,7 +247,7 @@ def _read_import(
         parts,
         plans,
         accounts,
-        account_ids,
+        {a.id: a for a in all_accounts},
         auto,
         saved_name,
         positions,
@@ -296,6 +295,8 @@ def _plan_rows(conn, imp: _Import) -> list[dict]:
             problem = "crée d'abord l'actif"
         elif account is None:
             problem = "choisis d'abord le compte"
+        elif coherence.class_problem(account, asset):
+            problem = "ce compte ne peut pas contenir cet actif"
         elif (account.id, asset.id) in existing:
             problem = "déjà dans tes achats programmés"
         elif asset.currency != "EUR":
@@ -320,7 +321,7 @@ def _plan_rows(conn, imp: _Import) -> list[dict]:
     return out
 
 
-def _import_row_with_outflow(p, body: ImportIn, accounts: set[int]) -> dict:
+def _import_row_with_outflow(p, body: ImportIn, accounts: dict[int, Account]) -> dict:
     flow = _outflow(p, body, accounts)
     row = _import_row(p)
     row["outflow"] = _outflow_json(flow)
@@ -385,7 +386,7 @@ def _preview_data(body: ImportIn, client: httpx2.Client, progress: Progress = _n
         "mapping": imp.mapping,
         "parts": imp.parts,
         "rows": [
-            _import_row_with_outflow(p, body, imp.account_ids)
+            _import_row_with_outflow(p, body, imp.all_accounts)
             for p in imp.prepared
             if p.status != "ignoree"
         ],
@@ -440,7 +441,7 @@ def import_preview_stream(body: ImportIn, client: HttpClient) -> StreamingRespon
     return StreamingResponse(lines(), media_type="application/x-ndjson")
 
 
-def _outflow(p, body: ImportIn, accounts: set[int]) -> dict | None:
+def _outflow(p, body: ImportIn, accounts: dict[int, Account]) -> dict | None:
     """Où part un transfert sortant ou un retrait (D-085, D-087) : parts envoyées à des comptes
     de l'app (`splits`, ou `destinations` pour tout le retrait), le reste « hors de l'app » avec
     son texte libre. Un compte pas encore créé (première utilisation) n'a pas d'identifiant à
@@ -460,12 +461,23 @@ def _outflow(p, body: ImportIn, accounts: set[int]) -> dict | None:
         (s.account_id, s.value) for s in asked if s.account_id in accounts and s.account_id != own
     ]
     rest = total - sum((v for _, v in legs), Decimal(0))
+    # Arrivée impossible (D-189), dite dans l'aperçu plutôt qu'au refus de tout l'import.
+    currency = p.currency or line.currency or (p.account.currency if p.account else "EUR")
+    found = (
+        coherence.arrival_problem(
+            p.account, accounts[a], p.asset, line.op_type, currency, line.op_date
+        )
+        for a, _ in legs
+        if line.op_date
+    )
+    problem = next((message for f in found if f for message in f[1:]), None)
     text = (body.destination_texts or {}).get(line.line)
     return {
         "total": total,
         "legs": legs,
         "rest": rest,
         "text": text if rest > 0 and text else None,
+        "problem": problem and problem[0].upper() + problem[1:],
     }
 
 
@@ -477,6 +489,7 @@ def _outflow_json(flow: dict | None) -> dict | None:
         "legs": [{"account_id": a, "value": format(v.normalize(), "f")} for a, v in flow["legs"]],
         "rest": format(max(flow["rest"], Decimal(0)).normalize(), "f"),
         "over": flow["rest"] < 0,
+        "problem": flow["problem"],
         "text": flow["text"],
     }
 
@@ -497,7 +510,10 @@ def import_operations(body: ImportIn, client: HttpClient) -> dict:
     """Enregistre les lignes « ok » de l'aperçu, toutes ou aucune (une seule transaction), et
     les plans d'investissement cochés."""
     try:
-        with db.connection() as conn:
+        # Les lignes ont été contrôlées une à une ; restent les comptes d'arrivée choisis. Solde
+        # d'un livret non contrôlé : l'historique importé peut être d'avant le solde saisi, la
+        # page « Santé des données » le signale alors.
+        with db.connection() as conn, coherence.guard(conn, ignore=("solde",)):
             imp = _read_import(conn, body, client, create=True)
             ready = [p for p in imp.prepared if p.status == "ok"]
             # Ordre chronologique (un export peut lister du plus récent au plus ancien) : les
@@ -505,7 +521,7 @@ def import_operations(body: ImportIn, client: HttpClient) -> dict:
             ready.sort(key=lambda p: (p.csv.op_date, p.csv.seq or 0, p.csv.line))
             for p in ready:
                 line = p.csv
-                flow = _outflow(p, body, imp.account_ids)
+                flow = _outflow(p, body, imp.all_accounts)
                 if flow is not None and flow["rest"] < 0:
                     raise HTTPException(
                         status_code=422,

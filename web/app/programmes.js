@@ -139,16 +139,32 @@ function syncRecurringCurrency() {
   form.querySelector("[data-recurring-cur]").textContent = asset ? `, en ${asset.currency}` : "";
 }
 
+// Actifs que le compte choisi peut contenir (D-189).
+function syncRecurringAssets() {
+  const form = $("form-recurring");
+  const account = lists.accounts.find((a) => String(a.id) === form.account_id.value);
+  const current = form.asset_id.value;
+  const shown = lists.assets.filter((a) => acceptsAsset(account, a) || (form.dataset.id && String(a.id) === current));
+  fillSelect(form.asset_id, shown, assetLabel);
+  syncRecurringCurrency();
+}
+
 function openRecurring(r = null) {
   if (!lists.accounts.length || !lists.assets.length) {
     showMessage("Crée d'abord un compte et un actif.", true);
     return;
   }
   const form = $("form-recurring");
-  fillSelect(form.account_id, lists.accounts, (a) => a.name);
+  const accounts = lists.accounts.filter((a) => a.id === r?.account_id || lists.assets.some((x) => acceptsAsset(a, x)));
+  if (!accounts.length) {
+    showMessage("Aucun de tes comptes ne peut contenir tes actifs : ajoute le compte qui convient.", true);
+    return;
+  }
+  fillSelect(form.account_id, accounts, (a) => a.name);
   fillSelect(form.asset_id, lists.assets, assetLabel);
   form.dataset.id = r?.id ?? "";
-  fillForm(form, r, { account_id: lists.accounts[0].id, asset_id: lists.assets[0].id, frequency: "mensuel", day: 5, start_date: isoDate(new Date()) });
+  fillForm(form, r, { account_id: accounts[0].id, asset_id: "", frequency: "mensuel", day: 5, start_date: isoDate(new Date()) });
+  syncRecurringAssets();
   if (r) form.amount.value = r.amount.replace(".", ",");
   const weekly = WEEKLY.includes(r?.frequency);
   form.weekday.value = weekly ? r.day : 1;
@@ -165,6 +181,7 @@ async function deleteRecurring(r) {
 }
 
 $("form-recurring").asset_id.addEventListener("change", syncRecurringCurrency);
+$("form-recurring").account_id.addEventListener("change", syncRecurringAssets);
 $("form-recurring").frequency.addEventListener("change", syncRecurringDay);
 document.querySelector('[data-add="recurring"]').addEventListener("click", () => openRecurring());
 $("form-recurring").addEventListener("submit", async (event) => {

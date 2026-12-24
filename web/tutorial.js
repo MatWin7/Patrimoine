@@ -165,12 +165,8 @@
   const heldAssets = () => lists.assets.filter((a) => lists.operations.some((op) => op.asset_id === a.id));
   // Un livret n'a ni actif ni achat : son solde se saisit avec le compte.
   const onlySavings = () => lists.accounts.length > 0 && lists.accounts.every((a) => a.kind === "livret");
-  // Le compte peut-il contenir cette classe d'actif ? `accepts` vient du serveur quand il le donne (D-189).
-  const canHold = (account, assetClass) => {
-    if (account.accepts) return account.accepts.includes(assetClass);
-    return account.kind !== "livret" && (CLASSES_BY_KIND[account.kind]?.includes(assetClass) ?? true);
-  };
-  const accountFor = (asset) => lists.accounts.find((a) => canHold(a, asset.asset_class));
+  // Un compte qui peut contenir cet actif (`accepts`, D-189).
+  const accountFor = (asset) => lists.accounts.find((a) => acceptsAsset(a, asset));
 
   const importStatement = () => {
     goTo("import", lists.accounts.length ? "Choisis le compte et ton fichier : l'aperçu te guide." : "Sans compte, seuls les relevés Trade Republic et Binance s'importent. Pour un autre fichier, ajoute d'abord un compte.");

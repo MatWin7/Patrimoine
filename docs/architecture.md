@@ -38,6 +38,7 @@ app/custody.py     garde d'un compte crypto (plateforme / portefeuille personnel
 app/crypto.py      onglet Crypto : récompenses par jeton, type, mois ; placements (compte, jeton), rendement réalisé en jetons, revenu estimé (fonctions pures, D-092, D-106)
 app/watchlist.py   listes de suivi : rendement d'un cours sur 1 jour à 5 ans (fonctions pures, D-072)
 app/income.py      dividendes reçus, frais payés, coût des frais courants (TER) ; fonctions pures
+app/coherence.py   opérations possibles ou non (D-189) : classes admises par type de compte, situations impossibles, `guard` autour de chaque écriture de l'API ; `keep_cash`, espèces gardées au changement de type ou de devise (D-191)
 app/sante.py       santé des données (D-164) : contrôles (cours périmés, taux manquant, transfert sans arrivée, division probable, échéance en retard, sans catégorie, solde à recaler), fonctions pures ; `GET /api/sante` (app/api/sante.py), page `#sante` (web/app/sante.js) hors des onglets, icône du haut
 app/dividends.py   dividendes publiés, proposés à valider (D-171) : part de chaque compte la veille du détachement, rapprochement avec ceux déjà saisis ou importés (`match`) ; fonctions pures ; rythme et année de versements d'un titre (`summarize`, D-172)
 app/logos.py       logos des actifs (D-173) : CoinGecko une fois, image déposée, initiales ; type vérifié à la lecture et à l'écriture

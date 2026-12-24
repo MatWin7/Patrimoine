@@ -104,6 +104,10 @@ def test_revenus_par_mois_calendrier_et_frais_courants(client, cto):
     )["id"]
     today = date.today()
     recent, old = today - timedelta(days=40), today - timedelta(days=400)
+    # Un dividende suppose l'action détenue sur ce compte (D-189).
+    held = {"op_date": old.isoformat(), "op_type": "solde_initial", "quantity": "1"}
+    held |= {"account_id": account, "asset_id": asset, "unit_price": "0"}
+    post(client, "/api/operations", held)
     for day, amount in [(recent, "30"), (old, "20")]:
         post(
             client,

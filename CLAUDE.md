@@ -49,6 +49,7 @@ uv sync --group e2e && uv run playwright install chromium && uv run pytest -m e2
 - **Devises** : `fx_rate` se lit 1 EUR = `rate` devise ; coût et plus-values au taux BCE du jour de chaque opération (D-081).
 - **Performance (TWR)** : achats le matin, ventes le soir (D-029, D-081).
 - **Achat offert** (`operation.offered`) : ne sort pas des espèces, entre au prix réel comme un apport ; seule la hausse qui suit est un gain (D-076, D-078).
+- **Opérations possibles** (D-189) : toute route qui écrit une opération, un compte, un actif ou un achat programmé passe par `coherence.guard(conn)` ; nouvelle classe ou nouveau type de compte : compléter les tables de `app/coherence.py`. Le front lit `account.accepts`, sans liste à lui.
 - **Connexions** : `with db.connection() as conn`, jamais `with db.connect()` (D-141) ; attraper `db.Error` / `db.IntegrityError`, pas les erreurs de `sqlite3` seules (D-166).
 - **Plusieurs profils** : une mémoire de processus qui décrit une base se range par `db.conn_key(conn)` (D-098).
 - **API** : Decimal renvoyés par `plain` ou `money`, jamais `str` (notation scientifique) ; nouvelle route dans le fichier de sa famille de `app/api/`, aucune dans `app/main.py` (D-139).

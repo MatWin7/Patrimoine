@@ -9,7 +9,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query
 
-from app import custody, db, logos, prices, reconcile, repository, valuations
+from app import coherence, custody, db, logos, prices, reconcile, repository, valuations
 from app.api.common import account_out, asset_out, backup_before_delete, conflict, reorder
 from app.api.deps import HttpClient
 from app.models import CASH_ENTERED, Account, Asset
@@ -73,14 +73,26 @@ def create_account(body: AccountIn) -> dict:
 def update_account(account_id: int, body: AccountIn) -> dict:
     try:
         with db.connection() as conn:
-            if repository.get_account(conn, account_id) is None:
+            old = repository.get_account(conn, account_id)
+            if old is None:
                 raise HTTPException(status_code=404, detail="Compte introuvable. Recharge la page.")
-            account = repository.update_account(
-                conn, account_id, body.name, body.kind, body.institution, body.currency, body.cash
-            )
-            repository.set_account_tax_info(conn, account_id, body.opened_on, body.deposits_before)
-            _set_custody(conn, account, body, created=False)
+            # Type, devise, garde ou date d'ouverture : ses opérations doivent rester possibles.
+            with coherence.guard(conn):
+                account = repository.update_account(
+                    conn,
+                    account_id,
+                    body.name,
+                    body.kind,
+                    body.institution,
+                    body.currency,
+                    body.cash,
+                )
+                repository.set_account_tax_info(
+                    conn, account_id, body.opened_on, body.deposits_before
+                )
+                _set_custody(conn, account, body, created=False)
             account = repository.get_account(conn, account_id)
+            coherence.keep_cash(conn, old, account)
     except db.IntegrityError as err:
         raise conflict(err) from err
     return account_out(account)
@@ -101,7 +113,7 @@ def _remove(kind: str, item_id: int, operations: str | None, vers: int | None) -
         if item is None:
             raise HTTPException(status_code=404, detail=f"{noun} introuvable. Recharge la page.")
         used = repository.count_operations(conn, **{f"{kind}_id": item_id})
-    if not used:
+    if not used and operations != "deplacer":
         with db.connection() as conn:
             (repository.delete_account if kind == "account" else repository.delete_asset)(
                 conn, item_id
@@ -127,12 +139,18 @@ def _remove(kind: str, item_id: int, operations: str | None, vers: int | None) -
             )
     backup_before_delete()
     try:
-        with db.connection() as conn:
+        # Suppression d'un compte qui avait alimenté un livret, ou envoyé des titres à un autre : le
+        # livret peut passer sous zéro, un dividende rester sans titre. Pas de refus, le compte ne
+        # pourrait plus partir ; « Santé des données » le dit. De même un retrait d'un portefeuille
+        # personnel, si l'actif dont la vente l'avait payé s'en va.
+        ignore = () if target else ("solde", "orphelin", "portefeuille")
+        with db.connection() as conn, coherence.guard(conn, ignore=ignore):
             repository.remove_with_operations(
                 conn, f"{kind}_id", item_id, target.id if target else None
             )
     except PositionError as err:
-        raise HTTPException(status_code=422, detail=f"Déplacement refusé : {err}") from err
+        what = "Déplacement refusé" if target else "Suppression refusée"
+        raise HTTPException(status_code=422, detail=f"{what} : {err}") from err
 
 
 @router.delete("/api/accounts/{account_id}", status_code=204)
@@ -260,7 +278,7 @@ def update_asset(asset_id: int, body: AssetIn, client: HttpClient) -> dict:
     """Corrige un actif (nom, classe, ISIN, ticker...). Nouvelle devise de cotation alors que
     des opérations sont saisies : elles sont converties au taux BCE de leur jour (D-083)."""
     try:
-        with db.connection() as conn:
+        with db.connection() as conn, coherence.guard(conn):
             asset = repository.get_asset(conn, asset_id)
             if asset is None:
                 raise HTTPException(status_code=404, detail="Actif introuvable. Recharge la page.")

@@ -13,6 +13,8 @@ la page de la release sur GitHub.
 ### Application
 
 - Tutoriel refait en quatre étapes, toutes facultatives : tes comptes (autant que tu veux, en partant de leur type), tes placements (importer un relevé, ou saisir ce que tu détiens aujourd'hui), protéger tes données (copie sur un autre disque, avis de nouvelle version), et ce qui te servira ensuite. Un livret seul ne réclame plus d'actif ni d'achat. Ce que tu passes se reprend depuis « Pour bien démarrer » (D-190).
+- Opérations impossibles refusées, avec la raison : un ETF sur un livret, une crypto sur un PEA, un retrait supérieur au solde d'un livret, un dividende d'un titre jamais détenu, une opération avant l'ouverture du compte... Les listes ne proposent que ce que le compte peut recevoir, l'aperçu d'un import dit quelles lignes sont écartées, et Santé des données signale ce qui était déjà enregistré, sans y toucher (D-189).
+- Aucune somme ne disparaît quand on réunit deux comptes ou qu'on change le type ou la devise d'un compte : les soldes et les versements s'additionnent, ou l'app dit quoi remplir. Le produit d'une vente faite sur un portefeuille crypto personnel peut en être retiré (D-191).
 - Profil Démo : créé ou recréé environ trois fois plus vite.
 - Logos : chaque actif a un rond devant son nom, dans tous les tableaux, cerclé de sa couleur dans les graphiques : le logo de CoinGecko pour une crypto (demandé une fois, gardé dans ta base), sinon ses initiales ; la fiche d'un actif permet de choisir une image (PNG, JPEG, WebP, SVG) ou de revenir aux initiales (schéma v28, D-173).
 - Imports : une opération Binance datée du futur est refusée, comme dans les autres imports ; le fichier CSV d'un émetteur peut avoir jusqu'à 20 000 lignes (5 000 avant), assez pour un ETF mondial (D-185).

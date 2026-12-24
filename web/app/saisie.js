@@ -26,53 +26,81 @@ function fillOperationSelects(form) {
   syncOperationForm(form); // devise de l'actif choisi
 }
 
-// Types d'opération proposés selon le compte (le compte se choisit en premier) : un livret ne
-// reçoit que des versements et retraits, une crypto ne verse pas de dividende ; les autres
-// comptes gardent tout. Le type déjà choisi (modification d'une opération) reste affiché.
+// Ce que le compte peut recevoir (D-189) : `accepts`, donné par le serveur (app/coherence.py), qui
+// refuse de toute façon le reste. Le formulaire ne propose que le possible.
+const acceptsAsset = (account, asset) => account.accepts.includes(asset.asset_class);
+const isWallet = (account) => account.custody === "wallet"; // pas d'argent en banque (D-104)
+
+// Comptes où peuvent arriver des titres (`asset`) ou de l'argent (sans `asset`) partis de `from`.
+function destinations(from, asset = null, currency = from?.currency) {
+  return lists.accounts.filter((a) => {
+    if (a.id === from?.id) return false;
+    if (!asset) return !isWallet(a) && (a.kind === "crypto" || !currency || a.currency === currency);
+    return acceptsAsset(a, asset) && (a.kind !== "pea" || !from || ["pea", "autre"].includes(from.kind));
+  });
+}
+
+// Actifs entrés un jour sur ce compte : les seuls à pouvoir en sortir ou y verser un dividende.
+function enteredAssets(account) {
+  const entered = (op) => (op.account_id === account?.id && ["achat", "solde_initial"].includes(op.op_type)) || op.to_account_id === account?.id;
+  return new Set(lists.operations.filter((op) => op.asset_id && entered(op)).map((op) => op.asset_id));
+}
+
 const TYPES_BY_KIND = {
   livret: ["versement", "retrait", "frais"],
   crypto: ["achat", "vente", "versement", "retrait", "solde_initial", "transfert_sortant", "frais"],
 };
+const LEAVING = ["vente", "transfert_sortant"];
 
-function restrictTypes(form, reset = false) {
+// Types proposés selon le compte (choisi en premier). En modification, celui de l'opération reste.
+// Les autres sont retirés de la liste : Safari et la fenêtre Mac montrent une option masquée.
+function restrictTypes(form) {
   const account = lists.accounts.find((a) => String(a.id) === form.account_id.value);
-  let allowed = TYPES_BY_KIND[account?.kind] ?? null;
-  // Portefeuille personnel (D-104) : pas d'euros, donc ni versement ni retrait.
-  if (allowed && account.custody === "wallet") allowed = allowed.filter((t) => t !== "versement" && t !== "retrait");
-  const options = [...form.op_type.options];
-  if (reset && allowed && !allowed.includes(form.op_type.value)) form.op_type.value = allowed[0];
-  for (const o of options) o.hidden = o.disabled = !!allowed && !allowed.includes(o.value) && o.value !== form.op_type.value;
+  let allowed = TYPES_BY_KIND[account?.kind] ?? form.typeOptions.map((o) => o.value);
+  // Portefeuille personnel : pas d'argent en banque, sauf le produit d'une vente, à retirer (D-191).
+  if (account && isWallet(account)) {
+    allowed = allowed.filter((t) => !CASH_TYPES.includes(t) || (t === "retrait" && Number(account.cash) >= 0.01));
+  }
+  // Titres enregistrés à tort sur un livret, avant ce contrôle : ils peuvent en sortir.
+  if (account?.kind === "livret" && enteredAssets(account).size) allowed = [...allowed, ...LEAVING];
+  const current = form.op_type.value;
+  const kept = form.typeOptions.filter((o) => allowed.includes(o.value) || (form.dataset.id && o.value === current));
+  form.op_type.replaceChildren(...kept);
+  form.op_type.value = kept.some((o) => o.value === current) ? current : allowed[0];
 }
 
-// Actifs proposés selon le compte, pour une nouvelle opération : une crypto sur un compte
-// crypto, actions/ETF/fonds sur un PEA... Restent toujours proposés les actifs déjà utilisés
-// sur ce compte et l'actif choisi. Livret, Autre : tous. En modification : tous.
-const CLASSES_BY_KIND = {
-  crypto: ["crypto"],
-  pea: ["action", "etf", "fonds"],
-  cto: ["action", "etf", "fonds", "obligation", "or", "scpi", "autre"],
-  assurance_vie: ["action", "etf", "fonds", "fonds_euros", "obligation", "scpi", "or", "autre"],
-  per: ["action", "etf", "fonds", "fonds_euros", "obligation", "scpi", "or", "autre"],
-  immobilier: ["immobilier", "scpi", "autre"],
-};
-
+// Actifs proposés selon le compte et le type. En modification, celui de l'opération reste.
 function restrictAssets(form) {
-  if (form.dataset.id) return;
   const account = lists.accounts.find((a) => String(a.id) === form.account_id.value);
-  const classes = CLASSES_BY_KIND[account?.kind];
-  const key = account ? String(account.id) : "";
+  const type = form.op_type.value;
+  const entering = !LEAVING.includes(type) && type !== "dividende";
+  const key = `${account?.id ?? ""} ${entering ? "entre" : type}`;
   if (form.dataset.assetsFor === key) return;
   form.dataset.assetsFor = key;
-  const used = new Set(lists.operations.filter((op) => op.account_id === account?.id).map((op) => op.asset_id));
+  const entered = enteredAssets(account);
   const current = form.asset_id.value;
-  const keep = (a) => !classes || classes.includes(a.asset_class) || used.has(a.id) || String(a.id) === current;
-  const held = lists.assets.filter((a) => !a.sold_out && keep(a));
-  const sold = lists.assets.filter((a) => a.sold_out && keep(a));
+  const possible = (a) => !account || (entering ? acceptsAsset(account, a) : entered.has(a.id) && !(type === "dividende" && a.asset_class === "crypto"));
+  const shown = lists.assets.filter((a) => possible(a) || (form.dataset.id && String(a.id) === current));
+  const sold = shown.filter((a) => a.sold_out);
   const group = document.createElement("optgroup");
   group.label = "Soldés";
   group.append(...sold.map((a) => new Option(assetLabel(a), a.id)));
-  form.asset_id.replaceChildren(...held.map((a) => new Option(assetLabel(a), a.id)), ...(sold.length ? [group] : []));
-  if ([...form.asset_id.querySelectorAll("option")].some((o) => o.value === current)) form.asset_id.value = current;
+  form.asset_id.replaceChildren(...shown.filter((a) => !a.sold_out).map((a) => new Option(assetLabel(a), a.id)), ...(sold.length ? [group] : []));
+  if (shown.some((a) => String(a.id) === current)) form.asset_id.value = current;
+}
+
+// Listes entières, le temps de remplir le formulaire d'office ; `syncOperationForm` les réduit.
+function offerAll(form) {
+  form.op_type.replaceChildren(...form.typeOptions);
+  fillAssetSelect(form.asset_id);
+  delete form.dataset.assetsFor;
+}
+
+// Rien à choisir : dire pourquoi plutôt que laisser enregistrer.
+function nothingToPick(form, type) {
+  if (form.asset_id.options.length || CASH_TYPES.includes(type) || type === "frais") return "";
+  if (LEAVING.includes(type) || type === "dividende") return "Aucun titre n'est encore entré sur ce compte : saisis d'abord un achat, ou des titres déjà détenus.";
+  return lists.assets.length ? "Aucun de tes actifs ne peut aller sur ce compte : ajoutes-en un dans « Actifs », ou change de compte." : "Ajoute d'abord un actif.";
 }
 
 // Champs affichés selon le type : titres (actif, quantité, prix, frais), titres déjà détenus
@@ -102,7 +130,9 @@ function syncOperationForm(form) {
   form.querySelector("[data-amount-label]").textContent = valued || want === "income"
     ? `${type === "solde_initial" ? "Montant investi" : "Montant"}${asset ? `, en ${asset.currency}` : ""}`
     : "Montant";
-  form.querySelector("[data-hint]").textContent = (valued ? VALUED_HINTS[type] : OP_HINTS[type]) ?? "";
+  const nothing = nothingToPick(form, type);
+  form.querySelector("[data-hint]").textContent = nothing || ((valued ? VALUED_HINTS[type] : OP_HINTS[type]) ?? "");
+  form.querySelector("button[type=submit]").disabled = Boolean(nothing);
   // Vente d'un compte crypto (D-066) : échange non imposable, valeur globale du portefeuille.
   const account = lists.accounts.find((a) => String(a.id) === form.account_id.value);
   const cryptoSale = type === "vente" && account?.kind === "crypto" && !valued;
@@ -119,11 +149,13 @@ function syncOperationForm(form) {
   }
   // Transfert sortant ou retrait (D-085) : vers un autre compte de l'app, ou hors de l'app.
   const transfer = type === "transfert_sortant" || type === "retrait";
+  // En modification, l'arrivée enregistrée reste proposée : la retirer l'effacerait en silence.
+  const possible = destinations(account, type === "retrait" ? null : asset);
+  const kept = form.dataset.id && form.dataset.to !== form.account_id.value ? form.dataset.to : "";
   const to = form.to_account_id;
   const chosen = to.value;
-  to.replaceChildren(new Option("Hors de l'app", ""), ...lists.accounts
-    .filter((a) => String(a.id) !== form.account_id.value)
-    .map((a) => new Option(a.name, a.id)));
+  to.replaceChildren(new Option("Hors de l'app", ""),
+    ...lists.accounts.filter((a) => possible.includes(a) || (kept && String(a.id) === kept)).map((a) => new Option(a.name, a.id)));
   to.value = [...to.options].some((o) => o.value === chosen) ? chosen : "";
   for (const label of form.querySelectorAll("[data-transfer]")) {
     const on = transfer && !(label.hasAttribute("data-transfer-text") && to.value);
@@ -177,14 +209,12 @@ function operationBody(form) {
 function operationForm(container, onSaved) {
   const form = $("tpl-operation").content.firstElementChild.cloneNode(true);
   container.replaceChildren(form);
+  form.typeOptions = [...form.op_type.options];
   fillOperationSelects(form);
   form.op_date.value = isoDate(new Date());
   form.op_type.addEventListener("change", () => syncOperationForm(form));
   form.asset_id.addEventListener("change", () => syncOperationForm(form));
-  form.account_id.addEventListener("change", () => {
-    restrictTypes(form, true); // le compte change : le type doit rester permis
-    syncOperationForm(form);
-  });
+  form.account_id.addEventListener("change", () => syncOperationForm(form));
   form.crypto_swap.addEventListener("change", () => syncOperationForm(form));
   form.to_account_id.addEventListener("change", () => syncOperationForm(form));
   syncOperationForm(form);
@@ -237,7 +267,9 @@ const editOperation = operationForm($("edit-operation"), async () => {
 function openOperationEdit(op) {
   const form = editOperation;
   form.dataset.id = op.id;
+  form.dataset.to = op.to_account_id ?? "";
   fillOperationSelects(form);
+  offerAll(form);
   for (const name of ["op_type", "account_id", "asset_id", "op_date", "note"]) form.elements[name].value = op[name] ?? "";
   // Nombres affichés à la française (virgule), comme on les saisit.
   for (const name of ["quantity", "unit_price", "fees", "amount", "portfolio_value", "offered", "tax_withheld"]) form.elements[name].value = op[name]?.replace(".", ",") ?? "";

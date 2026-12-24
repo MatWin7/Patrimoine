@@ -4,7 +4,7 @@ from decimal import Decimal
 
 from fastapi import APIRouter, HTTPException
 
-from app import db, defi_sync, repository, splits, valuations
+from app import coherence, db, defi_sync, repository, splits, valuations
 from app.api.common import operation_out
 from app.models import Operation
 from app.portfolio import ZERO, PositionError
@@ -89,7 +89,7 @@ def save_operation(conn, body: TradeIn | CashIn, operation_id: int | None = None
 def create_operation(body: OperationIn) -> dict:
     # Le "with" valide la transaction SQL si tout va bien, l'annule (rollback) sinon.
     try:
-        with db.connection() as conn:
+        with db.connection() as conn, coherence.guard(conn):
             op = save_operation(conn, body)
     except PositionError as err:
         raise HTTPException(status_code=422, detail=str(err)) from err
@@ -116,7 +116,10 @@ def update_operation(operation_id: int, body: OperationIn) -> dict:
     try:
         with db.connection() as conn:
             _editable_or_raise(repository.get_operation(conn, operation_id))
-            op = save_operation(conn, body, operation_id)
+            # Achat et dividende saisis sur le mauvais compte : ils se corrigent l'un après l'autre.
+            # Entre les deux, « Santé des données » signale le dividende resté seul.
+            with coherence.guard(conn, rewritten=(operation_id,), ignore=("orphelin",)):
+                op = save_operation(conn, body, operation_id)
     except PositionError as err:
         raise HTTPException(status_code=422, detail=str(err)) from err
     return operation_out(op)
@@ -126,7 +129,15 @@ def update_operation(operation_id: int, body: OperationIn) -> dict:
 def delete_operation(operation_id: int) -> None:
     try:
         with db.connection() as conn:
-            _editable_or_raise(repository.get_operation(conn, operation_id))
-            repository.delete_operation(conn, operation_id)
+            op = repository.get_operation(conn, operation_id)
+            _editable_or_raise(op)
+            # Vente de titres mis à tort sur un livret : l'effacer creuse son solde le temps
+            # d'effacer aussi l'achat. Rien d'impossible ne doit être impossible à supprimer.
+            with coherence.guard(conn, ignore=("solde",) if op and op.asset_id else ()):
+                repository.delete_operation(conn, operation_id)
+    except coherence.CoherenceError as err:
+        raise HTTPException(
+            status_code=422, detail=f"Suppression refusée, une autre opération en dépend. {err}"
+        ) from err
     except PositionError as err:
         raise HTTPException(status_code=422, detail=str(err)) from err

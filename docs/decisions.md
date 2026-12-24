@@ -1605,13 +1605,39 @@ Complète D-121. Publier demandait de pousser une étiquette depuis un terminal,
 
 **Limite.** Chaque relecture consomme du quota : à retirer si elle ne trouve rien d'utile sur une dizaine de PR.
 
+## D-189 · 2026-12-24 · Une opération enregistrée est une opération possible
+
+**Pourquoi.** À l'essai de la préversion sur Mac, l'app a accepté un achat d'ETF sur un livret A. Le formulaire filtrait les types et les actifs selon le compte (D-103), mais pas quand le livret était le premier compte de la liste, et le serveur ne contrôlait rien.
+
+**Principe.** `app/coherence.py` tient une seule table (classes admises par type de compte) et une seule liste de contrôles (`problems`). `coherence.guard(conn)` entoure toute écriture de l'API : il compare les situations impossibles avant et après, et refuse (422, rien n'est écrit) si l'écriture en crée une. Comparer plutôt que vérifier la seule opération couvre d'un coup l'ajout, la modification, le transfert, le changement de type d'un compte ou de classe d'un actif, le déplacement avant suppression et l'import. Un test lit `app/api/` et échoue si une route qui écrit oublie le contrôle.
+
+**Refusé, car impossible :**
+- un actif dans un compte qui ne peut pas le contenir : rien sur un livret ; ni crypto, ni fonds euros, ni SCPI, ni or, ni immobilier sur un PEA ; ni crypto, ni fonds euros, ni bien immobilier sur un compte-titres ; pas d'action ni d'ETF sur un compte crypto (une action « tokenisée » est une crypto) ; pas de crypto en direct dans une assurance-vie ou un PER ;
+- des titres transférés vers un PEA depuis autre chose qu'un PEA (il ne reçoit que de l'argent) ; « Autre » passe, ce peut être un PEA ailleurs ;
+- un livret sous zéro (voir plus bas pour un retrait daté d'avant le solde saisi) ; un versement ou un retrait sur un portefeuille crypto personnel (D-104) ;
+- une opération avant l'ouverture du compte, sauf « titres déjà détenus » (achetés ailleurs avant) ; une date d'ouverture ou un capital restant dû daté du futur ;
+- un dividende d'un actif jamais entré sur ce compte, ou d'une crypto (une récompense est un achat offert, D-092) ;
+- un virement entre deux comptes de devises différentes, ou un changement de devise d'un compte qui a des mouvements d'argent : ces montants disparaissaient du patrimoine sans rien dire (hors comptes crypto, convertis par D-085).
+
+**Accepté, car l'app ne peut pas savoir :** l'éligibilité exacte d'un titre au PEA (une action à l'ISIN hors de l'EEE est signalée « à vérifier » dans Santé des données), les supports d'un contrat, les obligations sur un PEA (PEA-PME), une SCI en assurance-vie, un dividende daté d'avant le premier achat saisi, les plafonds de versement. Un achat sans assez d'espèces compte toujours un versement supposé (D-062, D-075). Un retrait de livret daté d'avant la saisie de son solde passe aussi : ce solde, lu à la banque, le comprenait peut-être déjà. Le refus attend un découvert certain, avec ou sans ces vieilles opérations (`cash_backdated`).
+
+**Données d'avant.** Rien n'est modifié ni supprimé. Santé des données liste chaque situation impossible, en alerte. Elle ne bloque pas le reste : seule une nouvelle anomalie est refusée, et la ligne fautive peut être corrigée, supprimée, vendue ou transférée. Une opération modifiée doit devenir possible ; un dividende que sa correction laisse sans titre ne la bloque pas (achat et dividende sur le mauvais compte se corrigent l'un après l'autre). Une suppression n'est jamais refusée à cause du solde d'un livret quand elle retire des titres ou un compte entier (sinon un achat et une vente mis à tort sur un livret ne partiraient plus) ; Santé des données le signale alors.
+
+**Import.** Une ligne impossible est « erreur » dans l'aperçu, avec la raison ; les autres s'importent. Un compte d'arrivée impossible est dit dans son bloc « Fonds sortis » et bloque la validation. Les dividendes détachés avant l'ouverture du compte ne sont plus proposés (D-171). Le solde négatif d'un livret n'y bloque pas : un historique peut précéder le solde saisi ; Santé des données le signale.
+
+**Formulaires.** `/api/accounts` donne `accepts` : les listes ne montrent que les actifs, types et comptes d'arrivée possibles, et les choix exclus sont retirés plutôt que masqués (Safari et la fenêtre Mac montrent une option masquée). Pour une vente, un transfert ou un dividende, seulement les actifs entrés sur le compte.
+
+**Écarté.** Contraintes dans le schéma SQLite : elles demanderaient une migration, échoueraient sur les données existantes et ne sauraient pas dire quoi faire. Un simple avertissement à confirmer : l'utilisateur veut un refus.
+
+**Limites connues, antérieures à cette décision.** Fusion de comptes, changement de type ou de devise : voir D-191.
+
 ## D-190 · 2026-12-24 · Tutoriel refait : quatre étapes facultatives, autour de ce que l'on possède déjà
 
 **Pourquoi.** Premier essai sur Mac : impossible d'avancer sans créer un compte, puis un achat. L'utilisateur a demandé une refonte entière : garder l'utile, supprimer le reste, ajouter ce qui manque. Le tutoriel faisait créer un compte, un actif et un achat, alors que celui qui installe l'app a déjà plusieurs comptes et des placements.
 
 - **Accueil** (sans numéro) : seulement s'il y a un profil à créer.
 - **Tes comptes** : une puce par type, le formulaire s'ouvre prérempli ; on en ajoute autant qu'on veut et on corrige sur place.
-- **Tes placements** : importer un relevé, ou saisir à la main ce que l'on détient aujourd'hui (« Titres déjà détenus », et non un achat). Le compte proposé peut contenir l'actif : `accepts` (D-189) s'il est fourni, sinon `CLASSES_BY_KIND`. La fenêtre revient après la saisie ou l'import. Un livret seul est complet.
+- **Tes placements** : importer un relevé, ou saisir à la main ce que l'on détient aujourd'hui (« Titres déjà détenus », et non un achat). Le compte proposé peut contenir l'actif : `accepts` (D-189). La fenêtre revient après la saisie ou l'import. Un livret seul est complet.
 - **Protéger tes données**, nouveau : dossier de copie sur un autre disque (D-114) et avis de nouvelle version (D-129), réglés sur place.
 - **Et maintenant ?** : ce qui sert ensuite (Gérer, valeurs sans cours, Santé des données, Réorganiser).
 
@@ -1620,3 +1646,22 @@ Complète D-121. Publier demandait de pousser une étiquette depuis un terminal,
 **« Pour bien démarrer »** (D-100) : deux lignes, qui rouvrent l'étape du tutoriel.
 
 **Limite.** Le dossier de copie s'écrit à la main, comme dans Réglages : une page web ne peut pas lire le chemin d'un dossier choisi. Quitter à l'accueil n'est pas retenu, faute de profil : il revient au lancement suivant tant que l'app est vide.
+
+## D-191 · 2026-12-24 · Fusion, type ou devise d'un compte : aucune somme ne disparaît
+
+**Pourquoi.** Les espèces d'un compte viennent de deux façons : un solde saisi puis les opérations suivantes (livret, compte-titres, crypto, Autre, D-041 et D-075), ou les versements et toutes les opérations (PEA, assurance-vie, PER, D-062). Passer d'une façon à l'autre, ou réunir deux comptes, perdait le solde saisi ou le champ « Versements », sans rien dire.
+
+**Réunir deux comptes** (suppression en déplaçant les opérations, D-074) : le compte gardé reçoit la somme des espèces des deux, lues juste avant.
+- Solde saisi à l'arrivée : la somme devient la référence. Sa date est celle du solde le plus récent : un dividende plus ancien, validé ensuite, y est déjà (D-171).
+- Espèces déduites à l'arrivée : les champs « Versements » s'additionnent. Si l'argent d'un compte se met alors à payer les achats de l'autre, les versements supposés avant la réunion deviennent des opérations « Versement », notées comme telles et à leur date : l'impôt du PER et de l'assurance-vie en dépend. Un solde saisi s'ajoute enfin au champ « Versements ».
+- Refus si le total serait faux : les opérations donnent plus d'espèces que le solde saisi (il manque un retrait), ou l'arrivée est un compte immobilier, sans champ où garder un solde.
+
+**Changer le type ou la devise.**
+- Vers un compte à solde saisi : le solde du formulaire devient la référence, même s'il n'a pas changé (les opérations d'avant n'y compteraient plus de la même façon).
+- Vers un PEA, une assurance-vie ou un PER : refus si les espèces changent alors que « Versements » est vide ou inchangé, avec le montant qui les garde. Un montant saisi l'emporte : c'est le total de la banque. Pas de remplissage d'office, ce champ sert à l'impôt.
+- Vers l'immobilier : refus tant qu'il reste un solde saisi, enregistrer d'abord un retrait.
+- Autre devise pour un PEA, une assurance-vie, un PER ou un compte immobilier : refus si des opérations sont dans l'ancienne, elles ne compteraient plus.
+
+**Portefeuille crypto personnel.** Un retrait est possible dans la limite des espèces que ses ventes ont laissées : l'app affichait le produit d'une vente sans permettre de l'envoyer vers une banque. Versement toujours refusé (D-104), comme un retrait lu dans un import, à saisir à la main.
+
+**Limite.** Changer la devise d'un actif convertit ses opérations (D-083) : sur un compte dans l'ancienne devise, hors crypto, elles ne comptent plus dans les espèces (D-041). Le solde est à ressaisir.
