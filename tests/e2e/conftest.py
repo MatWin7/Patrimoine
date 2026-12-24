@@ -12,6 +12,8 @@ from app import acces
 from tests.e2e.serveur import lancer
 
 sync_api = pytest.importorskip("playwright.sync_api")
+# Recharger toute la page prend plus de 5 s (délai par défaut) sur une machine lente.
+sync_api.expect.set_options(timeout=20_000)
 
 ETAT: dict = {}  # secret du lancement (D-167) et port du serveur d'essai
 

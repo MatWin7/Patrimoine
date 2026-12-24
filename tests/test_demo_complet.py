@@ -69,6 +69,13 @@ def test_revenus_et_frais(client):
     assert data["dividends"]["withheld"] != "0.00"  # impôt retenu à la source (D-076)
 
 
+def deux_annees(client) -> list[dict]:
+    """Fiscalité de cette année et de la précédente : début janvier, la démo n'a encore ni
+    versement ni vente de l'année."""
+    year = date.today().year
+    return [client.get(f"/api/tax?year={y}").json() for y in (year, year - 1)]
+
+
 def test_fiscalite(client):
     tax = client.get("/api/tax").json()
     assert tax["pea"][0]["milestone_reached"] is True  # PEA de plus de 5 ans
@@ -77,8 +84,9 @@ def test_fiscalite(client):
     av = client.get("/api/tax?year=2025").json()["life_insurance"]
     assert av["buybacks"][0]["gain"] != "0.00" and not av["buybacks"][0]["estimated"]
     assert tax["assurance_vie"][0]["tax_free"] != "0.00"
-    assert tax["per"]["deposits_year"] != "0.00"
-    assert tax["cto"]["sales"]  # plus-value réalisée cette année
+    recent = deux_annees(client)
+    assert any(t["per"]["deposits_year"] != "0.00" for t in recent)
+    assert any(t["cto"]["sales"] for t in recent)  # plus-value réalisée
 
 
 def test_saisie_et_reglages(client):
@@ -140,7 +148,8 @@ def test_variation_du_jour_de_la_demo(client):
 
 def test_crypto_et_aave(client):
     tax = client.get("/api/tax").json()
-    assert tax["crypto"]["sales"] and tax["crypto"]["swaps"] == 1  # vente imposable, échange
+    recent = [t["crypto"] for t in deux_annees(client)]
+    assert any(c["sales"] for c in recent) and sum(c["swaps"] for c in recent) == 1
     assert [f["form"] for f in tax["foreign_accounts"]] == ["3916-bis"]  # plateforme étrangère
     assert tax["custody_unknown"] == []
     rewards = client.get("/api/crypto/rewards").json()
