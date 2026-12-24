@@ -1,6 +1,6 @@
 """Logos des actifs (D-173) : celui d'une crypto vient de CoinGecko, une fois, puis reste dans la
-base du profil ; pour tout actif, l'utilisateur peut déposer une image. Sans logo, la page
-affiche les initiales.
+base du profil ; pour tout actif, l'utilisateur peut déposer une image. Sinon, un logo livré avec
+l'app (app/brands.py, D-193). Sans logo, la page affiche les initiales.
 
 Une image reçue du réseau, de la page ou d'une base restaurée n'est servie que si son en-tête est
 celui d'un PNG, d'un JPEG ou d'un WebP : jamais de SVG, qui peut contenir du code. Elle part dans
@@ -13,12 +13,13 @@ import re
 
 import httpx2
 
-from app import config, providers, repository
+from app import brands, config, providers, repository
 from app.providers import coingecko
 
 MAX_BYTES = 100_000  # 128 px de côté pèsent quelques Ko
 MAX_PIXELS = 512  # de côté
 COINGECKO, IMAGE, NONE = "coingecko", "image", "aucun"
+APP = "app"  # livré avec l'app : déduit à la lecture, jamais écrit dans la base
 
 
 class LogoError(ValueError):
@@ -112,6 +113,19 @@ def all_logos(conn) -> dict[int, dict]:
             src = f"data:{kind};base64,{row['data']}"
         out[row["asset_id"]] = {"source": row["source"], "src": src}
     return out
+
+
+def shipped(conn) -> dict:
+    """Logos livrés avec l'app : ceux des actifs, des comptes et des dettes reconnus."""
+    assets = {a.id: brands.of_asset(a) for a in repository.list_assets(conn)}
+    accounts = {
+        a.id: brands.of_account(a.name, a.institution) for a in repository.list_accounts(conn)
+    }
+    debts = {d.id: brands.of_account(d.name, d.institution) for d in repository.list_debts(conn)}
+    return {
+        kind: {key: brands.src(b) for key, b in found.items() if b}
+        for kind, found in (("assets", assets), ("accounts", accounts), ("debts", debts))
+    }
 
 
 def missing(conn) -> dict[int, str]:

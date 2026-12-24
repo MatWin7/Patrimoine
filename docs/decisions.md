@@ -1665,3 +1665,15 @@ Complète D-121. Publier demandait de pousser une étiquette depuis un terminal,
 **Portefeuille crypto personnel.** Un retrait est possible dans la limite des espèces que ses ventes ont laissées : l'app affichait le produit d'une vente sans permettre de l'envoyer vers une banque. Versement toujours refusé (D-104), comme un retrait lu dans un import, à saisir à la main.
 
 **Limite.** Changer la devise d'un actif convertit ses opérations (D-083) : sur un compte dans l'ancienne devise, hors crypto, elles ne comptent plus dans les espèces (D-041). Le solde est à ressaisir.
+
+## D-193 · 2026-12-24 · Logos livrés avec l'app : actions, émetteurs d'ETF, banques
+**Pourquoi** : James veut de vrais logos pour les actions, les ETF et les comptes, sans rien dire de ce qu'il possède. Choix fait par lui : dans l'app d'abord, puis (autre PR) une recherche en ligne coupée par défaut.
+- **Livrés, pas demandés** : chercher un logo dit à un tiers quel titre on détient, ou dans quelle banque on est. Les images sont dans `app/marques/`, la reconnaissance se fait sur la machine (`app/brands.py`), rien n'est écrit dans la base : aucune migration, et une mise à jour de l'app corrige un logo.
+- **Une action se reconnaît par son ISIN ou son ticker, jamais par son nom** : un mauvais logo trompe plus que des initiales. Codes relus chez Yahoo un par un. Un fonds prend le logo de son émetteur, cité au début ou à la fin de son nom (au milieu, c'est souvent l'auteur de l'indice). Un compte ou une dette, celui de l'établissement saisi ; s'il est vide, d'un établissement cité dans son nom. Mots entiers seulement.
+- **Ordre** : image choisie ou « Initiales » dans la fiche, puis logo de l'app, puis initiales. Crypto : CoinGecko, comme avant (D-173).
+- **Source : Wikimedia Commons**, domaine public (logo trop simple pour le droit d'auteur) ou licence libre, notée pour chaque fichier dans `SOURCES.md`. Chaque image a été regardée : les recherches par nom donnaient aussi un manège, un rhum et une banque marocaine. `scripts/marques.py` refait les images ; `crop` ne garde que le symbole quand le nom serait illisible à 22 px.
+- **Marques** : libre de droit d'auteur ne veut pas dire libre de marque. Usage limité à désigner la société, mention dans le README, retrait sur demande. Pas d'avis juridique pris.
+- **Écarté** : Brandfetch (copie locale interdite sans contrat), Logo.dev (clé secrète par utilisateur), logoapi.sh (presque aucune banque française), noms trop longs pour rester lisibles (Berkshire Hathaway, Volkswagen Group...) : initiales.
+- **Démo** : une « Banque fictive », dessinée ici ; aucun vrai titre n'y est reconnu (D-140).
+
+**Limites.** Un logo change : la liste vieillit entre deux versions. Non vérifié : Windows et Mac.

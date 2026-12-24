@@ -197,6 +197,17 @@ def test_dividendes_estimes(page):
     assert page.problemes == []
 
 
+def test_logo_de_la_banque_des_que_l_etablissement_change(page):
+    """D-193 : l'établissement saisi suffit, sans recharger la page."""
+    page.goto(f"{page.adresse}/#gerer")
+    ligne = page.locator("#accounts-list tr").filter(has_text="CTO démo")
+    expect(ligne.locator(".logo")).to_have_attribute("data-initials", "CD")
+    ligne.get_by_role("button", name="Modifier").click()
+    page.locator("#form-account [name=institution]").fill("BNP Paribas")
+    page.locator("#form-account button[type=submit]").click()
+    expect(ligne.locator(".logo img")).to_have_attribute("src", re.compile("^data:image/png"))
+
+
 def test_logo_choisi_dans_la_fiche(page, tmp_path):
     """D-173 : image réduite par la page, montrée partout après « Enregistrer », puis retirée."""
     fichier = tmp_path / "logo.svg"

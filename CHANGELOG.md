@@ -12,6 +12,7 @@ la page de la release sur GitHub.
 
 ### Application
 
+- Logos fournis avec l'app pour les grandes actions (reconnues par leur ISIN ou leur ticker), les émetteurs d'ETF et les banques, courtiers, assureurs et plateformes crypto : ils s'affichent sans rien demander en ligne. Les comptes et les dettes ont maintenant leur rond, comme les actifs ; sans logo connu, les initiales (D-193).
 - Tutoriel refait en quatre étapes, toutes facultatives : tes comptes (autant que tu veux, en partant de leur type), tes placements (importer un relevé, ou saisir ce que tu détiens aujourd'hui), protéger tes données (copie sur un autre disque, avis de nouvelle version), et ce qui te servira ensuite. Un livret seul ne réclame plus d'actif ni d'achat. Ce que tu passes se reprend depuis « Pour bien démarrer » (D-190).
 - Opérations impossibles refusées, avec la raison : un ETF sur un livret, une crypto sur un PEA, un retrait supérieur au solde d'un livret, un dividende d'un titre jamais détenu, une opération avant l'ouverture du compte... Les listes ne proposent que ce que le compte peut recevoir, l'aperçu d'un import dit quelles lignes sont écartées, et Santé des données signale ce qui était déjà enregistré, sans y toucher (D-189).
 - Aucune somme ne disparaît quand on réunit deux comptes ou qu'on change le type ou la devise d'un compte : les soldes et les versements s'additionnent, ou l'app dit quoi remplir. Le produit d'une vente faite sur un portefeuille crypto personnel peut en être retiré (D-191).

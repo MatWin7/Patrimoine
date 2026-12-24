@@ -86,7 +86,7 @@ async function refreshTax() {
   lastTax = data;
   renderTaxModes();
   fillSortable("tax-pea-table", peas, (p) => rowOf(
-    cell(p.account),
+    accountCell(p.account),
     openedCell(p),
     depositsCell(p),
     gaugeCell(p.used_pct),
@@ -117,7 +117,7 @@ async function refreshTax() {
   warning.hidden = !(per.low_tmi && per.rows.length);
   warning.textContent = `À ${per.tmi_pct} % de tranche marginale, déduire un versement fait gagner peu d'impôt, et la sortie sera imposée quand même : une assurance-vie (argent disponible, gains allégés après 8 ans) est souvent plus intéressante.`;
   fillSortable("tax-per-table", per.rows, (r) => rowOf(
-    cell(r.account),
+    accountCell(r.account),
     cell(formatDecimal(r.deposits, "EUR"), "num"),
     cell(formatDecimal(r.deposits_year, "EUR"), "num"),
     cell(formatDecimal(r.value, "EUR"), "num"),
@@ -144,7 +144,7 @@ let lastTax = null;
 
 const saleRow = (v) => rowOf(
   cell(frDate(v.date)),
-  cell(v.account),
+  accountCell(v.account),
   assetCell(v.asset),
   cell(formatDecimal(v.proceeds, v.currency), "num"),
   cell(formatDecimal(v.cost, v.currency), "num"),
@@ -215,7 +215,7 @@ function renderTaxModes() {
     ? { ...r, gains: r.latent_gains, losses: r.latent_losses, tax: r.latent_tax }
     : r));
   fillSortable("tax-cto-table", rows, (r) => rowOf(
-    cell(r.account),
+    accountCell(r.account),
     cell(formatDecimal(r.gains, "EUR"), r.gains === "0.00" ? "num" : "num ok"),
     cell(formatDecimal(r.losses, "EUR"), r.losses === "0.00" ? "num" : "num ko"),
     cell(formatDecimal(r.dividends, "EUR"), "num"),
@@ -253,7 +253,7 @@ function renderLifeInsurance(avs, life) {
     const exit = cell(formatDecimal(a.exit_tax, "EUR"), "num");
     exit.title = `${formatDecimal(a.exit_ir, "EUR")} d'impôt + ${formatDecimal(a.exit_social, "EUR")} de prélèvements sociaux`;
     return rowOf(
-      cell(a.account),
+      accountCell(a.account),
       openedCell(a),
       paid,
       cell(formatDecimal(a.value, "EUR"), "num"),
@@ -266,7 +266,7 @@ function renderLifeInsurance(avs, life) {
   $("tax-av-buybacks-title").textContent = `Rachats de ${life.year}`;
   fillSortable("tax-av-buybacks-table", life.buybacks, (b) => rowOf(
     cell(frDate(b.date)),
-    cell(b.account),
+    accountCell(b.account),
     cell(formatDecimal(b.amount, "EUR"), "num"),
     cell(`${b.estimated ? "≈ " : ""}${formatDecimal(b.gain, "EUR")}`, "num"),
     cell(b.eight_years ? "✓ plus de 8 ans" : "non, moins de 8 ans", b.eight_years ? "ok" : "muted"),
@@ -310,7 +310,7 @@ function renderForeignAccounts(data) {
   warning.hidden = !unknown.length;
   warning.textContent = `Garde à préciser (plateforme ou portefeuille personnel) dans Gérer : ${unknown.join(", ")}.`;
   fillSortable("tax-foreign-table", data.foreign_accounts, (r) => rowOf(
-    clipCell(r.account, "clip"),
+    accountCell(r.account),
     cell(r.institution ?? "–"),
     cell(r.form),
     cell(r.opened_on ? frDate(r.opened_on) : "–"),

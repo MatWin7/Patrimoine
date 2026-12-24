@@ -259,8 +259,8 @@ async function refresh(force = false) {
   ]);
   renderLists(accounts, assets, operations);
   renderLineFilter();
-  refreshLogos().catch(() => {}); // initiales en attendant, ou si CoinGecko ne répond pas (D-173)
-  refreshDebts().catch((err) => showMessage(err.message, true)); // sans réseau : immédiat
+  refreshDebts().catch((err) => showMessage(err.message, true)) // sans réseau : immédiat
+    .then(refreshLogos).catch(() => {}); // initiales en attendant, ou si CoinGecko ne répond pas (D-173)
   refreshRecurring().catch((err) => showMessage(err.message, true)); // sans réseau : immédiat
   refreshSplits().catch((err) => showMessage(err.message, true)); // sans réseau (D-163)
   const portfolio = await api(force ? "/api/portfolio?force=true" : "/api/portfolio");

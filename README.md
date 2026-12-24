@@ -222,4 +222,11 @@ Composants d'autres auteurs, chacun sous sa licence :
   licences à côté des fichiers ;
 - bibliothèques Python (FastAPI, Starlette, uvicorn, httpx2, pydantic, pywebview...) : licences
   MIT, BSD, Apache 2.0 ou PSF ; `Patrimoine.exe` et `Patrimoine.app` les livrent dans `LICENCES-TIERCES.txt`
-  (`uv run python packaging/licences.py` pour la liste depuis le code).
+  (`uv run python packaging/licences.py` pour la liste depuis le code) ;
+- `app/marques/` : logos de sociétés, d'émetteurs de fonds et d'établissements, tirés de Wikimedia
+  Commons (domaine public, Creative Commons ou Apache 2.0) ; source et licence de chacun dans
+  [`SOURCES.md`](app/marques/SOURCES.md).
+
+Ces logos restent des **marques de leurs propriétaires**. Ils servent seulement à reconnaître un
+titre ou un compte : ces sociétés n'ont aucun lien avec Patrimoine et ne le recommandent pas. Une
+société qui veut faire retirer le sien peut ouvrir une « issue » sur GitHub.

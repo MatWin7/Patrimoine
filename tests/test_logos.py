@@ -54,7 +54,8 @@ def test_logo_demande_une_seule_fois(api, monkeypatch):
     server = CoinGecko()
     c = api(server)
     asset, unknown, stock = creer(), creer("Inconnu", "inconnu"), creer("Lingot fictif", None, "or")
-    assert c.get("/api/logos").json() == {"logos": {}, "missing": 2}
+    start = c.get("/api/logos").json()
+    assert start["logos"] == {} and start["missing"] == 2
     data = c.post("/api/logos/fetch").json()
     assert data["missing"] == 0 and str(stock) not in data["logos"]
     assert data["logos"][str(asset)]["src"].startswith("data:image/png;base64,")
@@ -91,7 +92,7 @@ def test_image_douteuse_refusee(api, server):
 def test_panne_passagere_reessayee_plus_tard(api, server):
     c = api(server)
     creer()
-    assert c.post("/api/logos/fetch").json() == {"logos": {}, "missing": 1}
+    assert c.post("/api/logos/fetch").json()["missing"] == 1
 
 
 def test_reseau_coupe(api):

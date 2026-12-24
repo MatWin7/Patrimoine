@@ -28,6 +28,7 @@ function renderDebts() {
     tr.dataset.id = d.id;
     if (movable) tr.append(gripCell(d.name));
     const name = cell(d.name);
+    name.prepend(debtBadge(d.name, d.id));
     const detail = document.createElement("span");
     detail.className = "muted small block";
     detail.textContent = [d.kind_label, d.institution].filter(Boolean).join(" · ");
@@ -53,6 +54,7 @@ function renderDebts() {
     const tr = document.createElement("tr");
     if (movable) tr.append(document.createElement("td"));
     const name = cell(`Aave · ${b.symbol}`);
+    name.prepend(debtBadge(`Aave · ${b.symbol}`));
     const detail = document.createElement("span");
     detail.className = "muted small block";
     detail.textContent = `Emprunt Aave · ${b.chain}`;

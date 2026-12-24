@@ -31,6 +31,7 @@ function renderRecurring() {
   const rows = recurring.items.map((r) => {
     const tr = document.createElement("tr");
     const name = cell(r.asset);
+    name.prepend(assetBadge(r.asset));
     const detail = document.createElement("span");
     detail.className = "muted small block";
     const last = r.last_due ? `dernière échéance traitée : ${frDate(r.last_due)}` : null;

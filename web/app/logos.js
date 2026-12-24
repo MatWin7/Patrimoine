@@ -1,9 +1,11 @@
-// --- Logos des actifs (D-173) -------------------------------------------------------------
-// Rond devant le nom d'un actif : son logo, sinon ses initiales, cerclé de la couleur de la
-// ligne dans les graphiques. Les images viennent de la base du profil, jamais d'un autre site.
+// --- Logos des actifs, comptes et dettes (D-173, D-193) -----------------------------------
+// Rond devant un nom : son logo, sinon ses initiales, cerclé de sa couleur dans les graphiques.
+// Les images viennent de l'app ou de la base du profil, jamais d'un autre site.
 
 let logos = {}; // {id de l'actif: {source, src}}
-let logosStale = true; // à relire : ouverture de la page, actif créé ou modifié
+let shippedLogos = { accounts: {}, debts: {}, assets: new Set() }; // livrés avec l'app
+let logosStale = true; // à relire : ouverture de la page, logo choisi
+let logosSeen = ""; // noms et codes à la dernière lecture : un changement la refait
 let logoChoice = null; // choix fait dans la fiche ouverte, appliqué à l'enregistrement
 const LOGO_SIZE = 128;
 
@@ -27,32 +29,45 @@ function paintBadge(el, name, color, src) {
   el.replaceChildren(...(src ? [img] : []));
 }
 
-function assetBadge(name) {
+function badge(kind, name, id = "") {
   const el = document.createElement("span");
   el.className = "logo";
   el.setAttribute("aria-hidden", "true");
-  el.dataset.asset = name;
+  Object.assign(el.dataset, { kind, name, id });
   repaintBadge(el);
   return el;
 }
+const assetBadge = (name) => badge("asset", name);
+const accountBadge = (name) => badge("account", name);
+const debtBadge = (name, id) => badge("debt", name, id); // deux dettes peuvent avoir le même nom
 
 function repaintBadge(el) {
-  const name = el.dataset.asset;
-  const asset = lists.assets.find((a) => a.name === name);
-  const color = asset?.color ? css(PALETTE[asset.color - 1]) : partColor("ligne", name);
-  paintBadge(el, name, color, logos[asset?.id]?.src);
+  const { kind, name, id } = el.dataset;
+  if (kind === "debt") return paintBadge(el, name, otherColor(), shippedLogos.debts[id]);
+  const item = (kind === "asset" ? lists.assets : lists.accounts).find((i) => i.name === name);
+  if (kind === "asset") {
+    const color = item?.color ? css(PALETTE[item.color - 1]) : partColor("ligne", name);
+    return paintBadge(el, name, color, logos[item?.id]?.src);
+  }
+  return paintBadge(el, name, partColor("compte", name), shippedLogos.accounts[item?.id]);
 }
 
 function applyLogos(data) {
   logos = data.logos;
-  for (const el of document.querySelectorAll(".logo[data-asset]")) repaintBadge(el);
+  shippedLogos = { accounts: data.accounts, debts: data.debts, assets: new Set(data.shipped) };
+  for (const el of document.querySelectorAll(".logo[data-kind]")) repaintBadge(el);
 }
 
 // Lus une fois, puis seulement après un changement. Une crypto sans logo : demandé une fois à
 // CoinGecko ; sans réponse, les initiales restent et l'app réessaie à la prochaine ouverture.
 async function refreshLogos() {
-  if (!logosStale) return;
+  const seen = JSON.stringify([
+    lists.assets.map((a) => [a.id, a.name, a.asset_class, a.isin, a.ticker, a.coingecko_id]),
+    [...lists.accounts, ...lists.debts].map((a) => [a.id, a.name, a.institution]),
+  ]);
+  if (!logosStale && seen === logosSeen) return;
   logosStale = false;
+  logosSeen = seen;
   const data = await api("/api/logos");
   applyLogos(data);
   if (data.missing) applyLogos(await api("/api/logos/fetch", { method: "POST" }));
@@ -70,9 +85,12 @@ function showLogoChoice() {
   const coin = form.coingecko_id.value.trim() && !form.coingecko_id.closest("[hidden]");
   $("asset-logo-none").hidden = !src;
   const none = logoChoice ? logoChoice.kind === "none" : saved?.source === "aucun";
-  $("asset-logo-auto").hidden = !coin || !(own || none);
-  $("asset-logo-note").textContent = logoChoice?.kind === "auto" ? "Demandé à CoinGecko à l'enregistrement."
-    : src && !own ? "Logo : CoinGecko" : "";
+  const shipped = !coin && shippedLogos.assets.has(Number(form.dataset.id));
+  $("asset-logo-auto").hidden = !(coin || shipped) || !(own || none);
+  $("asset-logo-auto").textContent = shipped ? "Logo de l'app" : "Logo CoinGecko";
+  $("asset-logo-note").textContent = logoChoice?.kind === "auto"
+    ? (shipped ? "Remis à l'enregistrement." : "Demandé à CoinGecko à l'enregistrement.")
+    : src && !own ? `Logo : ${saved?.source === "app" ? "fourni avec l'app" : "CoinGecko"}` : "";
 }
 
 function openAssetLogo() {
@@ -110,7 +128,7 @@ async function shrinkLogo(file) {
 async function saveAssetLogo(assetId) {
   const choice = logoChoice;
   logoChoice = null;
-  logosStale = true; // id CoinGecko peut-être ajouté ou corrigé
+  logosStale = true;
   if (!choice) return;
   const path = `/api/assets/${assetId}/logo`;
   if (choice.kind === "image") await api(path, { method: "PUT", body: choice.blob, headers: { ...profileHeaders(), "Content-Type": "image/png" } });

@@ -151,6 +151,7 @@ function renderAccountsList() {
     tr.dataset.id = a.id;
     if (movable) tr.append(gripCell(a.name));
     const name = cell(a.name);
+    name.prepend(accountBadge(a.name));
     const detail = document.createElement("span");
     detail.className = "muted small block";
     detail.textContent = [kindLabel(a), a.institution].filter(Boolean).join(" · ");
@@ -281,6 +282,13 @@ let lastPositions = null;
 function assetCell(name) {
   const td = clipCell(name, "clip");
   td.prepend(assetBadge(name));
+  return td;
+}
+
+// De même pour un compte : logo de la banque ou de la plateforme (D-193).
+function accountCell(name) {
+  const td = clipCell(name, "clip");
+  td.prepend(accountBadge(name));
   return td;
 }
 
@@ -501,7 +509,7 @@ function renderPositions() {
     const head = document.createElement("div");
     head.className = "card-head";
     const h2 = document.createElement("h2");
-    h2.textContent = account.name;
+    h2.append(accountBadge(account.name), account.name);
     const detail = document.createElement("span");
     detail.className = "muted small";
     const values = all.map((p) => p.value_eur);
