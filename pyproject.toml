@@ -1,6 +1,6 @@
 [project]
 name = "patrimoine"
-version = "0.1.0"
+version = "0.2.0-rc.1"
 description = "Tableau de bord local pour suivre un patrimoine financier (lecture seule)."
 license = "GPL-3.0-or-later"
 license-files = ["LICENSE"]

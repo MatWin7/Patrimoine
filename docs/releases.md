@@ -32,7 +32,9 @@ Dans ce cas, aucune release n'est créée : supprimer l'étiquette (`git push --
 puis `git tag -d v0.2.0`), corriger par une PR, recommencer.
 
 Préversion pour essayer avant de publier : `v0.2.0-rc.1` (même numéro dans `app/version.py`),
-publiée comme « pré-release », jamais proposée comme dernière version.
+publiée comme « pré-release », jamais proposée comme dernière version. Dans le journal, elle a sa
+propre section courte, sous « Non publié » qui garde tout le détail : il deviendra les notes de la
+version finale.
 
 ## 3. Vérifier un fichier téléchargé
 

@@ -164,6 +164,22 @@ la page de la release sur GitHub.
 - Dépendances à jour (FastAPI 0.162, Starlette 1.10, httpx2 2.16...) et revues chaque semaine
   par Dependabot, avec 7 jours de recul sauf alerte de sécurité (D-123).
 
+## 0.2.0-rc.1 - 2026-12-24
+
+Préversion d'essai de la 0.2.0, à réserver aux tests : fenêtre d'application sous Windows et Mac,
+profils chiffrés, dividendes proposés, logos des actifs, expositions par pays et par secteur, santé
+des données, et les corrections d'un audit de sécurité. Le détail est sous « Non publié » dans
+`CHANGELOG.md`, et deviendra les notes de la 0.2.0.
+
+- **Avant d'essayer** : au premier lancement, chaque base est copiée puis mise à jour. Une version
+  plus ancienne de Patrimoine ne pourra plus l'ouvrir ; la copie d'avant est dans `sauvegardes/`.
+- **Windows** : `Patrimoine-0.2.0-rc.1-windows.zip`, à extraire, puis lancer `Patrimoine.exe`.
+  « Windows a protégé votre ordinateur » : Informations complémentaires, puis Exécuter quand même.
+- **Mac à puce Apple** : `Patrimoine-0.2.0-rc.1-macos.dmg`, glisser l'app dans Applications, puis
+  « Ouvrir quand même » dans Réglages Système > Confidentialité et sécurité.
+- Ni l'un ni l'autre n'est encore signé : comparer l'empreinte du fichier à `SHA256SUMS.txt`.
+- L'avis de mise à jour n'annoncera pas la 0.2.0 à cette préversion : la télécharger à la main.
+
 ## 0.1.0
 
 Première version numérotée : tout ce qui a été construit jusqu'ici.
