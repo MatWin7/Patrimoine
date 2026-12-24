@@ -1,7 +1,11 @@
+from datetime import date
+from functools import lru_cache
+from pathlib import Path
+
 import httpx2
 import pytest
 
-from app import acces, main, prices
+from app import acces, db, demo, main, prices
 from app.main import app, http_client
 
 
@@ -11,6 +15,31 @@ def db_file(tmp_path, monkeypatch):
     path = tmp_path / "test.db"
     monkeypatch.setenv("PATRIMOINE_DB", str(path))
     return path
+
+
+@lru_cache(maxsize=1)
+def _octets_demo(jour: date, dossier: Path) -> bytes:
+    path = dossier / "demo.db"
+    db.init_db(path)
+    with db.connection(path) as conn:
+        demo.fill_demo(conn)
+    return path.read_bytes()
+
+
+@pytest.fixture(scope="session")
+def dossier_demo(tmp_path_factory) -> Path:
+    return tmp_path_factory.mktemp("demo-modele")
+
+
+@pytest.fixture
+def base_demo(db_file, dossier_demo):
+    """Base jetable remplie par la démo complète. La démo est fabriquée une fois par processus de
+    test, puis recopiée (D-186) ; elle est refaite si le jour change, car elle en dépend."""
+    jour = date.today()
+    path = dossier_demo / str(jour)
+    path.mkdir(exist_ok=True)
+    db_file.write_bytes(_octets_demo(jour, path))
+    return db_file
 
 
 def offline(request: httpx2.Request) -> httpx2.Response:

@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from app import db, demo
+from app import db
 from app.main import app
 
 RACINE = Path(__file__).resolve().parent.parent
@@ -28,11 +28,8 @@ def ouverte(conn: sqlite3.Connection) -> bool:
 
 
 @pytest.fixture
-def suivi(db_file, monkeypatch):
+def suivi(base_demo, monkeypatch):
     """Base de démo complète (fictive) et liste des connexions ouvertes depuis le dernier appel."""
-    db.init_db(db_file)
-    with db.connection(db_file) as conn:
-        demo.fill_demo(conn)
     vues: list[sqlite3.Connection] = []
     vrai = db.connect
 
