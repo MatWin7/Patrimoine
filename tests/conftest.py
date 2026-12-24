@@ -8,6 +8,20 @@ import pytest
 from app import acces, db, demo, main, prices
 from app.main import app, http_client
 
+_connect = db.connect
+
+
+def _connect_sans_attente(*args, **options):
+    """Bases jetables : SQLite n'attend pas que le disque ait tout écrit (D-186). Cette attente ne
+    protège que d'une coupure de courant et faisait l'essentiel du temps des tests sous Windows.
+    L'app, elle, garde le réglage sûr."""
+    conn = _connect(*args, **options)
+    conn.execute("PRAGMA synchronous = OFF")
+    return conn
+
+
+db.connect = _connect_sans_attente
+
 
 @pytest.fixture
 def db_file(tmp_path, monkeypatch):
