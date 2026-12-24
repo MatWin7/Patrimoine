@@ -44,7 +44,7 @@ def decode(data: bytes) -> str:
         return data.decode("cp1252", errors="replace")
 
 
-def read_rows(text: str, *, nested: bool = False) -> list[list[str]]:
+def read_rows(text: str, *, nested: bool = False, limit: int = MAX_ROWS) -> list[list[str]]:
     """Lignes du fichier, séparateur deviné sur le début du texte ; lignes vides ignorées.
     `nested` : contenu d'un fichier dont chaque ligne était entre guillemets, relu une fois."""
     if "\n" not in text:  # fins de ligne des anciens Mac
@@ -63,9 +63,9 @@ def read_rows(text: str, *, nested: bool = False) -> list[list[str]]:
             if not any(cells):
                 continue
             rows.append(cells)
-            if len(rows) > MAX_ROWS + 1:
+            if len(rows) > limit + 1:
                 raise CsvError(
-                    f"Ce fichier a trop de lignes ({MAX_ROWS} au plus). "
+                    f"Ce fichier a trop de lignes ({limit} au plus). "
                     "Découpe-le en plusieurs fichiers."
                 )
     except csv.Error:  # cellule de plus de 131 072 caractères, le plus souvent un guillemet ouvert
@@ -81,7 +81,7 @@ def read_rows(text: str, *, nested: bool = False) -> list[list[str]]:
         and all(len(row) == 1 for row in rows)
         and any(sep in rows[0][0] for sep in ";,\t")
     ):
-        return read_rows("\n".join(row[0] for row in rows), nested=True)
+        return read_rows("\n".join(row[0] for row in rows), nested=True, limit=limit)
     return rows
 
 

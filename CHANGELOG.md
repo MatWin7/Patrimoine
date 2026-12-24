@@ -12,6 +12,7 @@ la page de la release sur GitHub.
 
 ### Application
 
+- Imports : une opération Binance datée du futur est refusée, comme dans les autres imports ; le fichier CSV d'un émetteur peut avoir jusqu'à 20 000 lignes (5 000 avant), assez pour un ETF mondial (D-185).
 - Sécurité : un fichier d'import, une base restaurée ou une réponse de site de cours abîmés ou faits exprès ne peuvent plus bloquer l'app ; une base restaurée est vérifiée en entier (nombres, dates, liens) avant d'être acceptée ; restaurer un export chiffré ne remet plus en service une clé de secours que cet ordinateur sait remplacée, et le message rappelle sinon quelle clé est valable ; un profil impossible à mettre à jour n'empêche plus d'ouvrir les autres ; un taux de change daté du futur est ignoré (D-184).
 - Confidentialité d'un profil chiffré : les anciennes sauvegardes en clair ne sont plus recopiées sur l'autre disque, et un dossier de copie débranché est signalé dans la carte Sécurité ; les réglages de la page (Projection, Fiscalité, disposition, filtre) et les colonnes d'import retenues sont rangés dans la base du profil, donc chiffrés avec elle, au lieu du navigateur et d'un fichier commun ; le navigateur et la fenêtre ne retiennent plus les textes tapés ; sous Linux et macOS, bases et copies sont réservées à ton compte dès leur création (schéma v27, D-183).
 - Fiche d'actif remplie sans clic : dès le ticker, l'ISIN ou la crypto saisis (« BTC » propose les cryptos qui correspondent), nom, devise, classe et secteur se complètent, sans jamais remplacer ce que tu as rempli ; la fiche montre des repères (rythme et dernier dividende, rendement brut, plus haut et plus bas sur un an ; capitalisation, record et nombre de jetons d'une crypto). Revenus : nouvelle carte « Dividendes des 12 prochains mois, estimés » (D-172).
@@ -126,6 +127,7 @@ la page de la release sur GitHub.
 
 ### Publication
 
+- Publication d'une version : plus aucun paquet installé dans l'étape qui peut écrire dans le dépôt ; `uv` et `setuptools` figés pour construire l'app (D-185).
 - Code ouvert sous licence GNU GPL v3 ou ultérieure ; `Patrimoine.exe` livré avec sa licence et
   celles des composants qu'il embarque (`LICENCES-TIERCES.txt`). README pour un nouvel
   utilisateur (avertissement, installation, données, ce qui sort de la machine) et `SECURITY.md`

@@ -194,3 +194,48 @@ def test_aucune_donnee_reelle_dans_le_depot():
         if any(iban_valide(m.group()) for m in IBAN.finditer(texte)):
             avec_iban.append(f)  # le nom seul : le message d'échec ne recopie pas l'IBAN
     assert avec_iban == []
+
+
+WORKFLOWS = sorted((RACINE / ".github" / "workflows").glob("*.yml"))
+
+
+def _travaux(texte: str) -> list[str]:
+    """Blocs « nom: ... » de la section jobs, sans dépendre d'une bibliothèque YAML."""
+    corps = texte.split("\njobs:\n", 1)[1]
+    return re.split(r"^  (?=[\w-]+:$)", corps, flags=re.MULTILINE)[1:]
+
+
+def test_aucun_paquet_dans_un_travail_qui_ecrit_dans_le_depot():
+    """D-185 : le droit d'écrire vaut pour tout le travail. Rien n'y est installé ni lancé qui
+    vienne d'ailleurs que du dépôt ou de GitHub."""
+    ecrivent = [t for f in WORKFLOWS for t in _travaux(f.read_text(encoding="utf-8"))
+                if re.search(r"^\s+[\w-]+: write\b", t, re.MULTILINE)]  # fmt: skip
+    assert len(ecrivent) == 1  # la publication, et elle seule
+    for travail in ecrivent:
+        lignes = [ligne.split(" # ")[0] for ligne in travail.splitlines()]
+        code = "\n".join(ligne for ligne in lignes if not ligne.lstrip().startswith("#"))
+        assert not re.search(r"\b(uv|uvx|pip|pipx|npm|npx|setup-uv)\b", code)
+        actions = re.findall(r"uses: (\S+)", code)
+        assert actions and all(a.startswith("actions/") for a in actions)
+
+
+def test_outils_de_la_ci_figes():
+    """Actions par empreinte (D-121), uv par uv.lock (D-185), et aucun cache pour construire
+    ce qui est publié."""
+    for fichier in WORKFLOWS:
+        texte = fichier.read_text(encoding="utf-8")
+        assert "write" not in texte.split("\njobs:\n")[0].split("permissions:")[1]
+        for action in re.findall(r"uses: (\S+)", texte):
+            assert action.startswith("./") or re.fullmatch(r"[\w./-]+@[0-9a-f]{40}", action)
+        etapes = texte.split("astral-sh/setup-uv@")[1:]
+        for etape in etapes:
+            reglages = etape.split("      - ")[0]
+            assert "version-file: uv.lock" in reglages, fichier.name
+            if fichier.name in ("release.yml", "exe-windows.yml", "app-macos.yml"):
+                assert "enable-cache: false" in reglages, fichier.name
+    verrou = (RACINE / "uv.lock").read_text(encoding="utf-8")
+    assert '[[package]]\nname = "uv"\n' in verrou
+    # Paquets sans version construite : bâtis sur place avec setuptools, figé par pyproject.toml.
+    sources = [p for p in verrou.split("[[package]]")[1:] if "registry" in p and "whl" not in p]
+    assert [re.search(r'name = "(.+)"', p)[1] for p in sources] == ["proxy-tools"]
+    assert 'build-constraints = [{ name = "setuptools", specifier = "==' in verrou

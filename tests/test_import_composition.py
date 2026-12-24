@@ -8,6 +8,7 @@ from decimal import Decimal
 
 import pytest
 
+from app.importers import csv_generique
 from app.importers.composition import (
     CompositionError,
     country_code,
@@ -433,3 +434,13 @@ def test_api_composition_regroupe_les_petits_pays(client, monkeypatch):
         {"country": "IT", "weight": "30.00"},
         {"country": "ZZ", "weight": "20.00"},
     ]
+
+
+def test_csv_de_neuf_mille_lignes():
+    """Un indice mondial a environ 9 000 lignes ; un relevé d'opérations reste limité à 5 000."""
+    texte = "Nom;Pays;Poids\n" + "Société fictive;France;0,01\n" * 9_000
+    assert parse_composition(texte.encode()).countries == {"FR": Decimal("100")}
+    with pytest.raises(csv_generique.CsvError, match="5000 au plus"):
+        csv_generique.read_rows(texte)
+    with pytest.raises(CompositionError, match="20000 au plus"):
+        parse_composition(("Nom;Pays;Poids\n" + "X;France;0,01\n" * 20_100).encode())

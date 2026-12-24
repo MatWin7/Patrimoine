@@ -1536,3 +1536,17 @@ Suite de l'audit de sécurité. Un fichier d'import, une base à restaurer ou la
 **Limites.** Les bornes ne disent pas si une valeur est juste : une base restaurée peut contenir des montants faux mais plausibles.
 
 Base existante : rien à faire, le schéma ne change pas.
+
+## D-185 · 2026-12-24 · Publication : aucun paquet là où l'on peut écrire dans le dépôt
+
+Suite de l'audit de sécurité (complète D-121, D-123). Publier une version demande à GitHub un jeton qui peut écrire dans le dépôt, et ce droit vaut pour toutes les étapes d'un même travail (« job »), pas seulement la dernière.
+
+- **Travail `release`** : plus aucun paquet installé. Les notes de version sont lues par le Python du système, `python3 -I app/version.py` (bibliothèque standard seule). Tests, lint et constructions restent dans d'autres travaux, en lecture seule.
+- **uv figé** : la CI prenait la dernière version du jour. Il est maintenant dans `uv.lock` (groupe `ci`, jamais installé par `uv sync`), que les workflows lisent (`version-file: uv.lock`) ; l'action compare le fichier reçu à l'empreinte publiée par l'éditeur de uv, qui ne protège pas contre l'éditeur lui-même : c'est la version figée et son délai qui le font. Dependabot le met à jour comme les autres paquets, après 7 jours. Le Python 3.12 le plus récent (D-124) est donc celui que ce uv connaît. Écarté : `required-version` dans `pyproject.toml`, qui empêcherait l'app de se lancer chez quiconque a un autre uv.
+- **setuptools figé** pour construire proxy-tools (dépendance de pywebview), seul paquet publié sans version toute prête : `build-constraint-dependencies`. À relever à la main de temps en temps : Dependabot n'y touche pas.
+- **Pas de cache** pour ce qui construit une version publiée, écrit en clair plutôt que laissé au réglage de l'action.
+- `tests/test_regles_projet.py` vérifie ces quatre points sur les fichiers de `.github/workflows/`.
+
+**Limites.** Un paquet piégé accepté dans `uv.lock` peut toujours modifier ce qu'il aide à construire : le délai de 7 jours et les empreintes réduisent ce risque, sans l'annuler. Le travail de publication ne tourne que sur une étiquette `v*` : non essayé en vrai avant la prochaine version (une préversion `-rc.1` le permet ; deux tests, qui auraient bloqué toute version autre que 0.1.0, sont corrigés).
+
+Même PR, deux défauts d'import sans lien avec la sécurité : une opération Binance datée du futur est refusée, comme dans les autres imports ; un CSV d'émetteur va jusqu'à 20 000 lignes, comme un classeur, au lieu de 5 000.
