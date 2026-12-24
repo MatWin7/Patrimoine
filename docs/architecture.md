@@ -7,7 +7,7 @@ dans la PR qui change l'un ou l'autre ; en cas de doute, le code fait foi.
 ## Architecture
 ```text
 app/acces.py       jeton de lancement (D-167) : secret par lancement, ticket à usage unique /entree → cookie HttpOnly par port, en-tête X-Patrimoine-Acces du lanceur suivant (secret dans le fichier du port) ; contrôle `launch_access` de main.py, tout refusé sauf GET /api/health et les fichiers de web/ ; tests : `acces.disable()`
-app/disque.py      état du chiffrement du disque (D-169) : FileVault lu par `fdesetup status` sur Mac, jamais deviné ailleurs ; `GET /api/security` ; carte « Sécurité » de Réglages : web/app/securite.js (profil, disque, ménage des copies), formulaires et fenêtre de la clé de secours dans web/profiles.js (`window.patrimoineProfils`)
+app/disque.py      état du chiffrement du disque (D-169) : FileVault lu par `fdesetup status` sur Mac, jamais deviné ailleurs ; guides de chiffrement du système utilisé (D-192) ; `GET /api/security` ; carte « Sécurité » de Réglages : web/app/securite.js (profil, disque, ménage des copies), formulaires et fenêtre de la clé de secours dans web/profiles.js (`window.patrimoineProfils`)
 app/updates.py     avis de mise à jour (D-129) : dernière release GitHub une fois par jour si accepté, choix dans data/reglages.json, rien n'est téléchargé
 app/diagnostic.py  diagnostic à copier (D-132) : texte sans montant, nom, ticker ni chemin (tailles par tranche, erreurs réduites à type + lignes de app/), erreurs inattendues en mémoire ; GET /api/diagnostic (aussi sans profil), `python -m app.diagnostic`
 app/outbound.py    ce qui sort de la machine (D-131) : liste des services joints (fait foi), crochet du client HTTP qui refuse toute autre adresse, compteur en mémoire ; GET /api/about

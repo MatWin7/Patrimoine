@@ -42,12 +42,26 @@ def test_seul_le_mac_lance_la_commande():
     def interdite(*args, **kwargs):
         raise AssertionError("commande lancée hors Mac")
 
-    assert disque.status("win32", interdite) == {"platform": "windows", "encrypted": None}
-    assert disque.status("linux", interdite) == {"platform": "linux", "encrypted": None}
-    assert disque.status("darwin", _sortie("FileVault is On.")) == {
-        "platform": "mac",
-        "encrypted": True,
-    }
+    for platform in ("win32", "linux"):
+        assert disque.status(platform, interdite)["encrypted"] is None
+    assert disque.status("darwin", _sortie("FileVault is On."))["encrypted"] is True
+
+
+@pytest.mark.parametrize(
+    ("platform", "wsl", "build", "nom", "guides"),
+    [
+        ("darwin", None, None, "mac", ["mac"]),
+        ("win32", None, 26100, "windows", ["windows-11"]),
+        ("win32", None, 22000, "windows", ["windows-11"]),
+        ("win32", None, 19045, "windows", ["windows-10"]),
+        ("linux", True, None, "wsl", ["windows-11", "windows-10"]),  # disque géré par Windows
+        ("linux", False, None, "linux", ["linux"]),
+        ("freebsd14", None, None, "autre", []),  # inconnu : la page montre tout
+    ],
+)
+def test_seul_le_guide_du_systeme(platform, wsl, build, nom, guides):
+    etat = disque.status(platform, _sortie(""), wsl=wsl, build=build)
+    assert (etat["platform"], etat["guides"]) == (nom, guides)
 
 
 def test_route_sans_commande_hors_mac(monkeypatch):
@@ -57,6 +71,7 @@ def test_route_sans_commande_hors_mac(monkeypatch):
     from app.main import app
 
     acces.disable()
-    monkeypatch.setattr(disque, "status", lambda *a, **k: {"platform": "linux", "encrypted": None})
+    etat = {"platform": "linux", "encrypted": None, "guides": ["linux"]}
+    monkeypatch.setattr(disque, "status", lambda *a, **k: etat)
     with TestClient(app) as client:
-        assert client.get("/api/security").json() == {"platform": "linux", "encrypted": None}
+        assert client.get("/api/security").json() == etat

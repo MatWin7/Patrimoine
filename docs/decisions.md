@@ -1665,3 +1665,17 @@ Complète D-121. Publier demandait de pousser une étiquette depuis un terminal,
 **Portefeuille crypto personnel.** Un retrait est possible dans la limite des espèces que ses ventes ont laissées : l'app affichait le produit d'une vente sans permettre de l'envoyer vers une banque. Versement toujours refusé (D-104), comme un retrait lu dans un import, à saisir à la main.
 
 **Limite.** Changer la devise d'un actif convertit ses opérations (D-083) : sur un compte dans l'ancienne devise, hors crypto, elles ne comptent plus dans les espèces (D-041). Le solde est à ressaisir.
+
+## D-192 · 2026-12-24 · Boutons sans contour, fenêtres qui restent, guide du disque propre au système
+
+Complète D-133, D-150 et D-169. Retours de l'utilisateur sur Mac : un bouton « Supprimer » cerclé de bleu, déjà refusé, et un guide de chiffrement qui explique tous les systèmes.
+
+- **Deux causes au cercle bleu.** L'ombre des boutons pleins (`--shadow-accent`) porte un trait de 1 px de la couleur d'action : un bouton rouge gardait donc un trait bleu en permanence. Et le repère de focus (l'élément qui recevra la touche Entrée) était un contour bleu, posé par le navigateur quand une fenêtre de confirmation s'ouvre.
+- **Bouton rouge** : une seule règle, avec sa propre ombre (`--shadow-danger`) et un survol rouge ; les deux copies de cette règle disparaissent.
+- **Focus au clavier** : un voile sur la surface du bouton (`--focus-veil`), un lien souligné, une pastille active éclaircie. Même règle pour tous les boutons et les onglets. Les champs gardent leur halo : il dit où l'on écrit.
+- **Fenêtres** : plus aucune ne se ferme par un clic à côté (revient sur D-040 pour « Agrandir »). La clé de secours, montrée une seule fois, se fermait ainsi sans avoir été notée. `data-hold` (tutoriel, clé de secours) bloque aussi Échap ; ailleurs, Échap reste une fermeture voulue. Les menus Filtres et profil gardent le clic ailleurs : on n'y saisit rien à perdre.
+- **Guide du disque** : `/api/security` renvoie `guides`. Windows 10 et 11 se distinguent par leur numéro de construction. Sous WSL, le disque est celui de Windows, dont la version ne se lit pas de là : les deux guides de Windows. Système inconnu : tous.
+
+**Écarté.** Retirer tout repère : au clavier, on ne saurait plus quel bouton Entrée va activer, y compris « Supprimer ».
+
+**Limite.** Vérifié dans Chromium, pas dans la fenêtre Mac (WebKit).
