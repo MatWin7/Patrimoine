@@ -8,7 +8,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
-from app import acces, db, diagnostic, migrate, profiles
+from app import acces, coherence, db, diagnostic, migrate, profiles
 from app.api import (
     aave,
     accounts,
@@ -246,6 +246,12 @@ async def revalidate_web_files(request: Request, call_next):
         # moteur de la fenêtre (D-125), qui survivrait à la fermeture et au chiffrement à venir.
         response.headers["Cache-Control"] = "no-store"
     return response
+
+
+@app.exception_handler(coherence.CoherenceError)
+async def impossible(request: Request, exc: coherence.CoherenceError):
+    """Écriture qui créerait une situation impossible (D-189) : refusée, rien n'est changé."""
+    return JSONResponse({"detail": str(exc)}, status_code=422)
 
 
 # Erreur inattendue (D-132) : retenue en mémoire pour le diagnostic (type et lignes de l'app,

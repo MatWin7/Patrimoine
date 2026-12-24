@@ -36,8 +36,12 @@ def _account(
     before = from_db(row["deposits_before"])
     entered = sum((o.amount for o in mine if o.op_type == "versement"), Decimal("0"))
     cash_date = date.fromisoformat(row["cash_date"]) if row["cash_date"] else None
+    backdated = Decimal("0")
     if row["kind"] == "livret":
         cash = current_cash(from_db(row["cash"]), row["cash_op_id"], row["currency"], mine)
+        if cash_date is not None:
+            old = [o for o in mine if o.op_date < cash_date]
+            backdated = current_cash(Decimal("0"), row["cash_op_id"], row["currency"], old)
         implied = Decimal("0")
     elif row["kind"] in CASH_ENTERED and cash_date is not None:
         # CTO, crypto, Autre (D-075) : solde saisi, puis les opérations suivantes rejouées ; un
@@ -68,6 +72,7 @@ def _account(
         implied,
         custody=row["custody"],
         abroad=bool(row["abroad"]),
+        cash_backdated=backdated,
     )
 
 

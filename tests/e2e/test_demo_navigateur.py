@@ -332,3 +332,54 @@ def test_reglage_change_juste_avant_de_recharger(page):
     couple.select_option(choix)
     page.reload()
     expect(couple).to_have_value(choix)
+
+
+def test_le_formulaire_ne_propose_que_le_possible(page):
+    """Cas signalé par l'utilisateur (D-189), un ETF acheté sur un livret : le livret n'offre que
+    des mouvements d'argent, un PEA que ses actifs possibles, et le serveur refuse le reste."""
+    page.goto(f"{page.adresse}/#gerer")
+    form = page.locator("#new-operation form")
+    comptes = page.evaluate("fetch('/api/accounts').then((r) => r.json())")
+    ids = {c["kind"]: str(c["id"]) for c in comptes}
+    form.locator("[name=account_id]").select_option(ids["livret"])
+    assert form.locator("[name=op_type] option").all_inner_texts() == [
+        "Versement (argent déposé)",
+        "Retrait (argent retiré)",
+        "Frais (droits de garde...)",
+    ]
+    expect(form.locator("[name=asset_id]")).to_be_hidden()
+    form.locator("[name=account_id]").select_option(ids["pea"])
+    form.locator("[name=op_type]").select_option("achat")
+    classes = page.evaluate(
+        """[...document.querySelectorAll("#new-operation [name=asset_id] option")]
+        .map((o) => lists.assets.find((a) => String(a.id) === o.value).asset_class)"""
+    )
+    assert classes and not {"crypto", "fonds_euros", "immobilier"} & set(classes)
+    # Sans passer par le formulaire : refusé par le serveur.
+    code = page.evaluate(
+        """([compte]) => api("/api/operations", { method: "POST", body: JSON.stringify({
+          account_id: Number(compte), op_type: "achat", op_date: "2026-11-02",
+          quantity: "1", unit_price: "100",
+          asset_id: lists.assets.find((a) => a.asset_class === "etf").id,
+        }) }).then(() => "accepté", (e) => e.message)""",
+        [ids["livret"]],
+    )
+    assert "un livret ne contient que de l'argent" in code
+
+
+def test_modifier_garde_l_arrivee_d_un_ancien_transfert(page):
+    """Transfert d'avant D-189, vers un compte aujourd'hui exclu : la correction d'une note ne doit
+    pas effacer le compte d'arrivée en silence."""
+    page.goto(f"{page.adresse}/#gerer")
+    expect(page.locator("#new-operation [name=account_id] option").first).to_be_attached()
+    garde = page.evaluate(
+        """() => {
+          const compte = (kind) => lists.accounts.find((a) => a.kind === kind).id;
+          const cto = lists.operations.filter((o) => o.account_id === compte("cto"));
+          const op = cto.find((o) => o.op_type === "achat");
+          openOperationEdit({ ...op, op_type: "transfert_sortant", to_account_id: compte("pea") });
+          const form = document.querySelector("#edit-operation form");
+          return [form.to_account_id.value, String(compte("pea"))];
+        }"""
+    )
+    assert garde[0] == garde[1]

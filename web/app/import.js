@@ -518,6 +518,8 @@ const pendingOutflows = () => outflowRows(lastImportData).filter((r) => !importS
 function renderOutflows(data) {
   lastImportData = data;
   const flows = outflowRows(data);
+  // Choix devenu impossible (actif ou compte créé depuis) : à refaire, le bloc dit pourquoi.
+  for (const r of flows) if (r.outflow.problem) importState.validated.delete(r.line);
   $("import-outflows").hidden = !flows.length;
   $("import-outflows-list").replaceChildren(...flows.map(outflowBlock));
   renderOutflowBulk(flows);
@@ -531,16 +533,16 @@ function renderOutflowBulk(flows) {
   const box = $("import-outflows-bulk");
   box.hidden = todo.length < 2;
   if (box.hidden) return;
-  const ownId = (r) => lists.accounts.find((a) => a.name === r.account)?.id;
+  const possible = lists.accounts.filter((a) => todo.some((r) => outflowTargets(r).includes(a)));
   const select = document.createElement("select");
   select.setAttribute("aria-label", "Même compte pour tous les retraits restants");
   select.append(new Option(`Même compte pour les ${todo.length} retraits`, ""),
-    ...lists.accounts.map((a) => new Option(a.name, a.id)), new Option("Hors de l'app pour tous", "outside"));
+    ...possible.map((a) => new Option(a.name, a.id)), new Option("Hors de l'app pour tous", "outside"));
   select.addEventListener("change", () => {
     if (!select.value) return;
     for (const r of todo) {
       if (select.value === "outside") importState.outside[r.line] = true;
-      else if (Number(select.value) !== ownId(r)) importState.splits[r.line] = [{ account_id: Number(select.value), value: r.outflow.total }];
+      else if (outflowTargets(r).some((a) => a.id === Number(select.value))) importState.splits[r.line] = [{ account_id: Number(select.value), value: r.outflow.total }];
       else continue;
       importState.validated.add(r.line);
     }
@@ -548,6 +550,14 @@ function renderOutflowBulk(flows) {
     else previewImport().catch((err) => showMessage(err.message, true));
   });
   box.replaceChildren(select);
+}
+
+// Comptes qui peuvent recevoir ce retrait (D-189) ; actif pas encore créé : tous les autres.
+function outflowTargets(r) {
+  const from = lists.accounts.find((a) => a.name === r.account);
+  if (r.op_type === "retrait") return destinations(from);
+  const asset = lists.assets.find((a) => a.id === r.asset_id);
+  return asset ? destinations(from, asset) : lists.accounts.filter((a) => a.id !== from?.id);
 }
 
 function outflowBlock(r) {
@@ -558,7 +568,7 @@ function outflowBlock(r) {
   const ownId = lists.accounts.find((a) => a.name === r.account)?.id;
   const legs = (importState.splits[r.line] ?? flow.legs.map((l) => ({ account_id: l.account_id, value: l.value })))
     .filter((l) => l.account_id !== ownId); // le serveur ignore une part vers le compte d'origine
-  const others = lists.accounts.filter((a) => a.id !== ownId);
+  const others = outflowTargets(r);
   const nameOf = (id) => lists.accounts.find((a) => a.id === id)?.name ?? "?";
   const outside = Boolean(importState.outside[r.line]);
   const done = importState.validated.has(r.line);
@@ -603,6 +613,10 @@ function outflowBlock(r) {
     block.append(row);
   });
 
+  if (flow.problem) {
+    block.append(Object.assign(document.createElement("p"), { className: "bad-text", textContent: flow.problem }));
+  }
+
   const rest = Number(flow.rest) > 0;
   if (flow.over) {
     block.append(Object.assign(document.createElement("p"), { className: "bad-text", textContent: "Trop attribué : corrige les parts." }));
@@ -645,7 +659,7 @@ function outflowBlock(r) {
 
   const ok = zoomChip("Valider", false, () => { importState.validated.add(r.line); renderOutflows(lastImportData); });
   ok.className = "primary";
-  ok.disabled = flow.over || (rest && !outside) || (!legs.length && !outside);
+  ok.disabled = flow.over || Boolean(flow.problem) || (rest && !outside) || (!legs.length && !outside);
   const actions = document.createElement("div");
   actions.className = "outflow-actions";
   actions.append(ok);

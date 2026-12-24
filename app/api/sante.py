@@ -5,7 +5,7 @@ from datetime import date
 
 from fastapi import APIRouter
 
-from app import db, prices, repository, sante
+from app import coherence, db, prices, repository, sante
 from app import recurring as dca
 from app.api.splits import probable
 from app.portfolio import compute_positions
@@ -24,7 +24,8 @@ def data_health() -> dict:
         accounts = repository.list_accounts(conn)
         assets = {a.id: a for a in repository.list_assets(conn)}
         operations = repository.list_operations(conn, as_entered=True)
-        held_ids = {p.asset_id for p in compute_positions(repository.list_operations(conn))}
+        positions = compute_positions(repository.list_operations(conn))
+        held_ids = {p.asset_id for p in positions}
         last = {i: prices.latest_price(conn, i) for i in held_ids}
         items = repository.list_recurring(conn)
         guessed = probable(conn)
@@ -44,10 +45,16 @@ def data_health() -> dict:
         for r in items
     }
     names = {i: a.name for i, a in assets.items()}
+    by_id = {a.id: a for a in accounts}
+    on_account = [(p.account_id, assets[p.asset_id]) for p in positions]
     points = [
+        *sante.impossible(
+            coherence.problems(accounts, assets.values(), operations, items), by_id, assets
+        ),
+        *sante.pea_outside_eea(coherence.outside_eea(accounts, on_account)),
         *sante.stale_prices(held, last_day, today),
         *sante.missing_rates(used, series),
-        *sante.transfers_without_arrival(operations, {a.id: a for a in accounts}),
+        *sante.transfers_without_arrival(operations, by_id),
         *sante.probable_divisions(guessed, names),
         *sante.late_recurring(items, due_dates, names, today),
         *sante.uncategorized(held),

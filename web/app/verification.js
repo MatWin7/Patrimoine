@@ -135,9 +135,15 @@ async function applyCorrection(fix) {
 }
 
 function prefillOperation(type, line) {
+  const asset = lists.assets.find((a) => a.id === line.asset_id);
+  if (type === "achat" && !acceptsAsset(reconcileAccount, asset)) {
+    showMessage(`« ${asset.name} » ne peut pas être sur « ${reconcileAccount.name} » : corrige d'abord ses opérations dans Positions.`, true);
+    return;
+  }
   $("dlg-reconcile").close();
   const form = newOperation;
   showOperationMode("saisie");
+  offerAll(form);
   form.op_type.value = type;
   form.account_id.value = reconcileAccount.id;
   form.asset_id.value = line.asset_id;
@@ -299,13 +305,17 @@ function openDelete(path, item, label, noun) {
   const when = dates[0] === dates.at(-1) ? `le ${frDate(dates[0])}` : `du ${frDate(dates[0])} au ${frDate(dates.at(-1))}`;
   $("dlg-delete-title").textContent = `Supprimer « ${label} »`;
   $("delete-warning").textContent = `Attention : ${isAccount ? "ce compte" : "cet actif"} a ${counted}${where}, ${when}${plans ? `, et ${plans} achat(s) programmé(s)` : ""}. Sa suppression est définitive : choisis ce que deviennent ses opérations.`;
-  const others = (isAccount ? lists.accounts : lists.assets).filter((x) => x.id !== item.id && x.currency === item.currency);
+  // Arrivées possibles seulement (D-189) : le compte doit admettre chaque actif déplacé.
+  const moved = isAccount ? lists.assets.filter((a) => ops.some((op) => op.asset_id === a.id)) : [];
+  const holders = isAccount ? [] : lists.accounts.filter((a) => ops.some((op) => op.account_id === a.id));
+  const fits = (x) => (isAccount ? moved.every((a) => acceptsAsset(x, a)) : holders.every((a) => acceptsAsset(a, x)));
+  const others = (isAccount ? lists.accounts : lists.assets).filter((x) => x.id !== item.id && x.currency === item.currency && fits(x));
   form.vers.replaceChildren(...others.map((x) => new Option(isAccount ? x.name : assetLabel(x), x.id)));
   const move = form.querySelector('input[value="deplacer"]');
   move.disabled = form.vers.disabled = !others.length;
   $("delete-move-text").textContent = others.length
     ? `Les déplacer${plans ? ", avec les achats programmés," : ""} vers`
-    : `Les déplacer : aucun autre ${isAccount ? "compte" : "actif"} en ${item.currency}`;
+    : `Les déplacer : aucun autre ${isAccount ? "compte" : "actif"} en ${item.currency} ne convient`;
   const kept = received.length ? `${ops.length ? ", " : ""}transferts reçus gardés en « Hors de l'app »` : "";
   $("delete-drop-text").textContent = `Les supprimer aussi (${ops.length ? plural(ops.length, "opération") : ""}${plans ? ` et ${plans} achat(s) programmé(s)` : ""}${kept})`;
   $("delete-note").textContent = `${isAccount ? "Les positions, les espèces et l'historique" : "Les positions et l'historique"} sont recalculés. Une sauvegarde de la base est faite juste avant (dossier sauvegardes des données).`;
