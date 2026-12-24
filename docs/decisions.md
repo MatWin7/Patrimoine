@@ -1477,6 +1477,18 @@ Base existante : mise à jour au prochain lancement, copie `avant-migration` d'a
 - **Limites** : un dividende exceptionnel est supposé se répéter ; un titre qui vient de commencer à verser est sous-estimé ; plus haut et plus bas d'un actif suivi sont ceux des clôtures, pas des séances.
 - **Non vérifié** : Windows et Mac (WebView2, WebKit).
 
+## D-173 · 2026-12-24 · Logos des actifs (schéma v28)
+**Pourquoi** : étape 3 du plan de D-171, demandée par James ; migration acceptée par lui.
+- **Affichage** : un rond remplace la pastille de couleur devant le nom, dans tous les tableaux (`assetCell`) : logo, sinon initiales. Le cercle garde la couleur de la ligne, qui relie le tableau aux graphiques. Les initiales sont dans un attribut lu par la feuille de style : ni le tri ni un lecteur d'écran ne les ajoutent au nom.
+- **Dans la base du profil** (`asset_logo`, base64) : un dossier d'images dirait en clair quelles cryptos sont suivies, même profil chiffré (D-183). Le logo suit aussi les sauvegardes.
+- **CoinGecko, une seule fois** par crypto : une requête `/coins/markets` avec les ids, puis chaque image, en petit format, sans la clé. Panne ou limite de débit : nouvel essai à la prochaine ouverture ; image absente, trop lourde ou illisible : initiales, plus redemandé. Rien pour un actif de démo. Id corrigé : logo redemandé, image déposée gardée.
+- **Le navigateur ne joint aucun site** : le serveur télécharge, la page reçoit des `data:` (CSP inchangée).
+- **Bornes** (D-184) : adresse d'une seule forme, sur l'hôte déclaré `coin-images.coingecko.com` ; 100 Ko et 512 px de côté au plus (un PNG de 17 Ko peut décrire 12 000 px et saturer la mémoire) ; PNG, JPEG ou WebP d'après les premiers octets, vérifiés aussi à la lecture. Jamais de SVG servi : la page redessine tout fichier choisi en PNG de 128 px, ce qui retire aussi ses métadonnées.
+- **Écarté** : Brandfetch et Logo.dev pour les actions (clé à créer, conditions sur la copie locale non vérifiées), le site de l'émetteur (adresse inconnue de l'app).
+- **Non vérifié** : ce que les conditions de CoinGecko disent de la copie locale des logos (texte non trouvé ; usage personnel, source citée dans la fiche) ; Windows et Mac.
+
+Base existante : mise à jour au prochain lancement, copie `avant-migration` d'abord (D-120).
+
 ## D-180 · 2026-12-23 · Accès local : adresse réservée, sessions fermées au changement de code
 
 Suite d'un audit de sécurité. Trois écarts à ce que promettent D-118, D-161 et D-167.

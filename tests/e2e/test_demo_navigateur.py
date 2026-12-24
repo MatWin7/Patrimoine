@@ -4,6 +4,7 @@ Ce que les tests de l'API ne voient pas : un fichier JS qui plante au chargement
 reste vide, un formulaire dont le bouton ne fait plus rien. Réseau coupé côté serveur.
 """
 
+import re
 from pathlib import Path
 
 import httpx2
@@ -193,6 +194,29 @@ def test_dividendes_estimes(page):
     page.goto(f"{page.adresse}/#revenus")
     expect(page.locator("#forecast-table tbody tr").first).to_contain_text("vers le")
     page.locator("#forecast-table th[data-sort=next_date] button").click()
+    assert page.problemes == []
+
+
+def test_logo_choisi_dans_la_fiche(page, tmp_path):
+    """D-173 : image réduite par la page, montrée partout après « Enregistrer », puis retirée."""
+    fichier = tmp_path / "logo.svg"
+    fichier.write_text(
+        "<svg xmlns='http://www.w3.org/2000/svg' width='300' height='150'>"
+        "<rect width='300' height='150' fill='teal'/></svg>",
+        encoding="utf-8",
+    )
+    page.goto(f"{page.adresse}/#gerer")
+    ligne = page.locator("#assets-list tr", has_text="Énergie Bêta")
+    expect(ligne.locator(".logo")).to_have_attribute("data-initials", "ÉB")
+    ligne.get_by_role("button", name="Modifier").click()
+    page.locator("#asset-logo-input").set_input_files(fichier)
+    expect(page.locator("#asset-logo img")).to_be_visible()
+    page.locator("#form-asset button[type=submit]").click()
+    expect(ligne.locator(".logo img")).to_have_attribute("src", re.compile("^data:image/png"))
+    ligne.get_by_role("button", name="Modifier").click()
+    page.locator("#asset-logo-none").click()
+    page.locator("#form-asset button[type=submit]").click()
+    expect(ligne.locator(".logo img")).to_have_count(0)
     assert page.problemes == []
 
 

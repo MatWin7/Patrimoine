@@ -467,7 +467,7 @@ def test_restauration_d_une_ancienne_version_mise_a_jour(data_dir, tmp_path):
     db.init_db(path)
     with sqlite3.connect(path) as conn:
         conn.executescript(
-            "DROP TABLE preference;"  # créée par la dernière migration
+            "DROP TABLE asset_logo;"  # créée par la dernière migration
             f"PRAGMA user_version = {db.SCHEMA_VERSION - 1};"
         )
     conn.close()

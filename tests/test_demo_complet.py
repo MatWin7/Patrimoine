@@ -235,3 +235,10 @@ def test_dividendes_estimes_et_reperes(client):
     assets = {a["name"]: a["id"] for a in client.get("/api/assets").json()}
     facts = client.get(f"/api/assets/{assets['Banque Alpha']}/facts").json()
     assert facts["last"] and D(facts["low"]) < D(facts["high"])
+
+
+def test_logos(client):
+    """D-173 : deux images, des initiales, et rien à demander à CoinGecko."""
+    data = client.get("/api/logos").json()
+    assert data["missing"] == 0
+    assert sum(1 for x in data["logos"].values() if x["src"]) == 2

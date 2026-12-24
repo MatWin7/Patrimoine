@@ -12,11 +12,12 @@ Les cours suivent un indice de marché fictif (`MARKET`, avec ses creux de 2018,
 quotidien reproductible. Calcul en Decimal, aucun float (règle 7).
 """
 
+import zlib
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from decimal import ROUND_DOWN, Decimal
 
-from app import defi_sync, prices, repository, valuations
+from app import defi_sync, logos, prices, repository, valuations
 from app.db import to_db
 from app.models import Account, Asset
 from app.portfolio import compute_positions, convert, quantities_before
@@ -268,6 +269,7 @@ def fill(conn) -> None:
     crypto(b)
     secteurs(b)
     dividendes_proposes(b)
+    logos_fictifs(b)
     reglages(b)
     b.finish()
     defi_sync.sync(conn, today)  # intérêts Aave des mois clos, comme à l'ouverture de l'app
@@ -290,6 +292,34 @@ def secteurs(b: Builder) -> None:
         b.lines["Fonds retraite fictif"].asset.id,
         {"industrie": D("30"), "sante": D("25"), "conso-base": D("20"), "finance": D("15")},
     )
+
+
+def logos_fictifs(b: Builder) -> None:
+    """Logos (D-173) : une image dessinée ici pour deux actifs, les initiales pour les autres.
+    « Aucun » pour chaque crypto : la démo ne demande rien à CoinGecko."""
+    for line in b.lines.values():
+        if line.asset.coingecko_id:
+            logos.save(b.conn, line.asset.id, logos.NONE, None)
+    for name, color in [("Bitcoin fictif", (247, 147, 26)), ("Banque Alpha", (23, 107, 135))]:
+        logos.save(b.conn, b.lines[name].asset.id, logos.IMAGE, _logo_fictif(color))
+
+
+def _logo_fictif(color: tuple[int, int, int], size: int = 64) -> bytes:
+    """PNG d'un losange de couleur sur fond transparent, écrit sans bibliothèque d'images."""
+    middle, rows = size // 2, b""
+    for y in range(size):
+        rows += b"\0" + b"".join(
+            bytes((*color, 255 if abs(x - middle) + abs(y - middle) < middle - 6 else 0))
+            for x in range(size)
+        )
+
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        crc = zlib.crc32(kind + data)
+        return len(data).to_bytes(4, "big") + kind + data + crc.to_bytes(4, "big")
+
+    header = size.to_bytes(4, "big") * 2 + bytes((8, 6, 0, 0, 0))
+    parts = chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
+    return b"\x89PNG\r\n\x1a\n" + parts
 
 
 def dividendes_proposes(b: Builder) -> None:

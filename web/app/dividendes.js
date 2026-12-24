@@ -50,7 +50,7 @@ function dividendRow(p) {
     amountIn.value = proposed = net > 0 ? net.toFixed(2).replace(".", ",") : gross;
   });
 
-  const asset = clipCell(p.asset, "clip");
+  const asset = assetCell(p.asset);
   const detail = document.createElement("span");
   detail.className = "muted small block";
   const unit = p.currency === "EUR" ? "" : ` · en ${p.currency}`; // devise de l'opération

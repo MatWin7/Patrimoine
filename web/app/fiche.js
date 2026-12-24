@@ -20,6 +20,7 @@ function canFill(name) {
 function autoFill(name, value) {
   $("form-asset")[name].value = value;
   autoFields[name] = value;
+  showLogoChoice(); // initiales du nom trouvé
 }
 
 function showAssetFacts(tiles) {
@@ -162,7 +163,7 @@ function renderForecast(forecast) {
   $("card-forecast").hidden = !forecast.lines.length;
   $("forecast-total").textContent = `≈ ${formatDecimal(forecast.total, "EUR")} bruts, soit ${euros.format(Number(forecast.total) / 12)} par mois`;
   fillSortable("forecast-table", forecast.lines, (l) => rowOf(
-    clipCell(l.asset, "clip"),
+    assetCell(l.asset),
     cell(l.split_pending ? "Division à régler dans Gérer" : RHYTHM_NAMES[l.rhythm] ?? "Non établi", l.split_pending ? "warn" : ""),
     cell(`vers le ${frDate(l.next_date)}`),
     cell(formatDecimal(roundDecimal(l.yearly), l.currency), "num"),

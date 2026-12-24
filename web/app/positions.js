@@ -191,10 +191,7 @@ function renderAssetsList() {
     tr.dataset.id = a.id;
     if (grip) tr.append(gripCell(a.name));
     const name = cell(a.name);
-    const dot = document.createElement("span");
-    dot.className = "dot";
-    dot.style.background = a.color ? css(PALETTE[a.color - 1]) : partColor("ligne", a.name);
-    name.prepend(dot);
+    name.prepend(assetBadge(a.name));
     const detail = document.createElement("span");
     detail.className = "muted small block";
     detail.textContent = [CLASSES[a.asset_class], a.category, a.ticker ?? a.coingecko_id ?? "valeur saisie", a.currency, a.color ? null : "couleur auto"].filter(Boolean).join(" · ");
@@ -280,13 +277,10 @@ function renderKpis(totals) {
 
 let lastPositions = null;
 
-// Pastille de couleur devant le nom : la même que la part de la ligne dans la répartition.
-function assetCell(p) {
-  const td = clipCell(p.asset, "clip");
-  const dot = document.createElement("span");
-  dot.className = "dot";
-  dot.style.background = partColor("ligne", p.asset);
-  td.prepend(dot);
+// Nom d'un actif précédé de son logo ou de ses initiales (D-173), dans tous les tableaux.
+function assetCell(name) {
+  const td = clipCell(name, "clip");
+  td.prepend(assetBadge(name));
   return td;
 }
 
@@ -363,7 +357,7 @@ const OPERATION_NUMERIC = ["quantity", "unit_price", "fees", "total"];
 function positionRow(p) {
   const tr = document.createElement("tr");
   tr.append(
-    assetCell(p),
+    assetCell(p.asset),
     p.manual ? cell("–", "num muted") : cell(formatDecimal(p.quantity), "num"),
     p.manual ? cell("–", "num muted") : cell(formatDecimal(p.pru, p.currency), "num"),
     priceCell(p),
@@ -406,7 +400,7 @@ function operationRow(op) {
   tr.append(
     cell(frDate(op.op_date)),
     cell(TYPES_FULL[op.op_type] ?? op.op_type),
-    op.asset ? clipCell(op.asset, "clip") : cell("–", "muted"),
+    op.asset ? assetCell(op.asset) : cell("–", "muted"),
     quantityCell(op),
     cell(formatDecimal(op.unit_price, op.currency), "num"),
     cell(cash ? "" : formatDecimal(op.fees, op.currency), "num"),

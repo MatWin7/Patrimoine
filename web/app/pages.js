@@ -259,6 +259,7 @@ async function refresh(force = false) {
   ]);
   renderLists(accounts, assets, operations);
   renderLineFilter();
+  refreshLogos().catch(() => {}); // initiales en attendant, ou si CoinGecko ne répond pas (D-173)
   refreshDebts().catch((err) => showMessage(err.message, true)); // sans réseau : immédiat
   refreshRecurring().catch((err) => showMessage(err.message, true)); // sans réseau : immédiat
   refreshSplits().catch((err) => showMessage(err.message, true)); // sans réseau (D-163)

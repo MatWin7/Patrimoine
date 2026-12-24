@@ -52,7 +52,7 @@ function pendingSplitRow(s) {
     smallButton("Appliquer", "Compter les opérations d'avant en actions d'aujourd'hui", () => applyPendingSplit(s)),
     smallButton("Ignorer", "Mon relevé ne compte pas cette division", () => ignorePendingSplit(s), "link"),
   );
-  tr.append(clipCell(s.asset, "clip"), date, cell(splitRatio(s), "num"), cell(s.origin, "muted"), actions);
+  tr.append(assetCell(s.asset), date, cell(splitRatio(s), "num"), cell(s.origin, "muted"), actions);
   return tr;
 }
 
@@ -67,7 +67,7 @@ function splitRow(s) {
   } else {
     actions.append(smallButton("Retirer", "Ne plus compter cette division", () => removeSplit(s), "link"));
   }
-  tr.append(clipCell(s.asset, "clip"), cell(frDate(s.split_date)), cell(splitRatio(s), "num"), state, actions);
+  tr.append(assetCell(s.asset), cell(frDate(s.split_date)), cell(splitRatio(s), "num"), state, actions);
   return tr;
 }
 
