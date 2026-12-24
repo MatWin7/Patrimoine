@@ -23,8 +23,11 @@ sys.path.insert(0, str(ROOT / "packaging"))
 import icone  # noqa: E402
 import licences  # noqa: E402
 
+# Trois nombres seulement : Windows et macOS n'admettent pas le suffixe d'une préversion (-rc.1).
 VERSION = re.search(
-    r'^__version__ = "(\d+)\.(\d+)\.(\d+)"', (ROOT / "app" / "version.py").read_text("utf-8"), re.M
+    r'^__version__ = "(\d+)\.(\d+)\.(\d+)(?:-[0-9A-Za-z.]+)?"',
+    (ROOT / "app" / "version.py").read_text("utf-8"),
+    re.M,
 )
 if VERSION is None:
     raise SystemExit("Version introuvable dans app/version.py")
