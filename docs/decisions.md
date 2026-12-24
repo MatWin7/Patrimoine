@@ -1442,7 +1442,7 @@ Base existante : mise à jour au prochain lancement, copie `avant-migration` d'a
 ## D-170 · 2026-12-23 · Configuration Claude Code revue pour Opus 5.6
 **Pourquoi** : audit de `CLAUDE.md` et de `.claude/` face à « Getting the most out of Opus 5.6 » (21 décembre 2026) et « Rethinking Claude Code best practices » (16 décembre 2026). Il complète D-084 et D-113, dont il remplace les points ci-dessous.
 - **Hooks inactifs dans les fils** : un fil d'un projet claude.ai ne lit pas `.claude/settings.json`. Constaté : une commande que `garde_donnees.py` doit refuser est passée. Le hook reste (session locale) ; ses interdits sont écrits dans `CLAUDE.md`, et `test_aucune_donnee_reelle_dans_le_depot` refuse une base, un relevé, un `.env` ou un IBAN parmi les fichiers du dépôt. Limite : le test protège ce qui est publié, pas ce qu'un fil lit.
-- **`scripts/verifier.sh`** : lint, formatage, syntaxe du front et tests en une commande à sortie courte. Tests en parallèle (`pytest-xdist`, développement seulement) : 1 min 29 s au lieu de 4 min 16 s sur 4 cœurs. La CI garde ses étapes, sans parallélisme.
+- **`scripts/verifier.sh`** : lint, formatage, syntaxe du front et tests en une commande à sortie courte. Tests en parallèle (`pytest-xdist`, développement seulement) : 1 min 29 s au lieu de 4 min 16 s sur 4 cœurs. La CI garde ses étapes, ~~sans parallélisme~~ (en parallèle depuis D-186).
 - **`verificateur` supprimé** : il s'arrêtait au premier échec (`-x`) et le script rend une sortie aussi courte sans sous-agent.
 - **`capture-ui` remplacé par `scripts/captures.py`** : le sous-agent réécrivait son script à chaque appel et le fil devait revoir ses images. Le script est dans le dépôt, lancé sur le serveur d'essai D-160 (démo fictive, réseau coupé), et le fil regarde lui-même les images.
 - **`CLAUDE.md` allégé** : architecture et modèle dans `docs/architecture.md`, lu au besoin ; restent règles, commandes, pièges invisibles dans le code, façon de travailler, conventions du front.
@@ -1562,3 +1562,20 @@ Suite de l'audit de sécurité (complète D-121, D-123). Publier une version dem
 **Limites.** Un paquet piégé accepté dans `uv.lock` peut toujours modifier ce qu'il aide à construire : le délai de 7 jours et les empreintes réduisent ce risque, sans l'annuler. Le travail de publication ne tourne que sur une étiquette `v*` : non essayé en vrai avant la prochaine version (une préversion `-rc.1` le permet ; deux tests, qui auraient bloqué toute version autre que 0.1.0, sont corrigés).
 
 Même PR, deux défauts d'import sans lien avec la sécurité : une opération Binance datée du futur est refusée, comme dans les autres imports ; un CSV d'émetteur va jusqu'à 20 000 lignes, comme un classeur, au lieu de 5 000.
+
+## D-186 · 2026-12-24 · CI plus rapide sous Windows, et Mac à processeur Intel pour les tests
+
+**Pourquoi.** Windows durait 10 à 24 min, un test après l'autre, sur une machine à plusieurs cœurs. La cause : à chaque enregistrement, SQLite attend que le disque ait tout écrit, et le disque `C:` des machines de GitHub est très lent. Sur Mac, GitHub annulait beaucoup de travaux après 15 min d'attente, sans avoir lancé un seul test : 23 sur 38 les 23 et 24 décembre, essais de `Patrimoine.app` compris. GitHub l'annonce sur le travail : « capacity constraints » sur les machines à puce Apple (arm64).
+
+- **Tests en parallèle** sur les trois systèmes : `pytest -n auto`, un processus par cœur, comme `scripts/verifier.sh` (revient sur D-170).
+- **Bases de test sans attente du disque** (`PRAGMA synchronous = OFF`, dans `tests/conftest.py` seulement) : cette attente protège d'une coupure de courant, inutile pour une base jetable. L'app garde le réglage sûr.
+- **Dossiers de test sur le disque de travail** (`--basetemp "$RUNNER_TEMP/pytest"`, `D:` sous Windows) au lieu de `C:`.
+- **Mesuré** sur deux machines Windows, 92 tests : 82 et 92 s avant, 3 à 5 s avec les trois réglages. Le parallèle seul ralentissait (100 à 132 s) : les processus attendaient tous le même disque, et la suite entière a dépassé 25 min.
+- **Démo fabriquée une fois** par processus de test, puis recopiée (`base_demo` dans `tests/conftest.py`), au lieu d'une fois par test qui s'en sert. Chaque test garde sa propre copie.
+- **Cours de la démo** (`demo_complet.quoted`) : une exponentielle par jour, sur des logarithmes calculés une fois, au lieu de deux puissances de `Decimal`. Démo créée en 1,2 s au lieu de 4,3 s, les 37 893 lignes de la base identiques avant et après.
+- **Tests Mac sur `macos-15-intel`** : autre réserve de machines. L'app ne contient pas de code compilé à elle ; seules ses dépendances diffèrent d'un processeur à l'autre.
+- **`app-macos.yml` reste sur puce Apple** : il fabrique l'app livrée. Il peut donc encore être annulé faute de machine ; c'est à relancer, pas un défaut du code.
+
+**Écarté.** Rendre les contrôles Mac obligatoires (une pénurie bloquerait toute fusion). Retirer les tests Mac. Découper Windows en plusieurs travaux : le nom `tests (windows-latest)` est exigé par la règle de `main`.
+
+**Limite.** Un défaut propre à la puce Apple ne se voit plus dans les tests, seulement à la construction de l'app ou sur un vrai Mac.

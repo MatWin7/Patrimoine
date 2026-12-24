@@ -10,16 +10,11 @@ from decimal import Decimal as D
 import pytest
 from fastapi.testclient import TestClient
 
-from app import db, demo
 from app.main import app
 
 
 @pytest.fixture
-def client(db_file):
-    db.init_db(db_file)
-    with db.connect(db_file) as conn:
-        demo.fill_demo(conn)
-    conn.close()
+def client(base_demo):
     with TestClient(app) as c:
         yield c
 
@@ -110,7 +105,7 @@ def test_saisie_et_reglages(client):
     assert all(by_id[i].get("color") for i in biggest)
 
 
-def test_rien_ne_sort_pour_les_lignes_de_la_demo(db_file):
+def test_rien_ne_sort_pour_les_lignes_de_la_demo(base_demo):
     """Tickers DEMO~* : cours et clôtures générés en local, jamais demandés en ligne (D-140)."""
     import httpx2
 
@@ -123,10 +118,6 @@ def test_rien_ne_sort_pour_les_lignes_de_la_demo(db_file):
         asked.append(str(request.url))
         return httpx2.Response(503)
 
-    db.init_db(db_file)
-    with db.connect(db_file) as conn:
-        demo.fill_demo(conn)
-    conn.close()
     app.dependency_overrides[http_client] = lambda: fake_client(spy)
     with TestClient(app) as c:
         quotes = c.get("/api/portfolio?force=true").json()["positions"]

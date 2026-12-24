@@ -12,6 +12,7 @@ la page de la release sur GitHub.
 
 ### Application
 
+- Profil Démo : créé ou recréé environ trois fois plus vite.
 - Logos : chaque actif a un rond devant son nom, dans tous les tableaux, cerclé de sa couleur dans les graphiques : le logo de CoinGecko pour une crypto (demandé une fois, gardé dans ta base), sinon ses initiales ; la fiche d'un actif permet de choisir une image (PNG, JPEG, WebP, SVG) ou de revenir aux initiales (schéma v28, D-173).
 - Imports : une opération Binance datée du futur est refusée, comme dans les autres imports ; le fichier CSV d'un émetteur peut avoir jusqu'à 20 000 lignes (5 000 avant), assez pour un ETF mondial (D-185).
 - Sécurité : un fichier d'import, une base restaurée ou une réponse de site de cours abîmés ou faits exprès ne peuvent plus bloquer l'app ; une base restaurée est vérifiée en entier (nombres, dates, liens) avant d'être acceptée ; restaurer un export chiffré ne remet plus en service une clé de secours que cet ordinateur sait remplacée, et le message rappelle sinon quelle clé est valable ; un profil impossible à mettre à jour n'empêche plus d'ouvrir les autres ; un taux de change daté du futur est ignoré (D-184).

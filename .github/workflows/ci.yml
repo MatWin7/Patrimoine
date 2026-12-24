@@ -24,9 +24,11 @@ jobs:
     strategy:
       fail-fast: false # un échec Windows n'arrête pas les autres systèmes
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # Mac à processeur Intel : les machines à puce Apple manquent chez GitHub, qui annulait le
+        # travail après 15 min d'attente (D-186). La puce Apple reste essayée par app-macos.yml.
+        os: [ubuntu-latest, windows-latest, macos-15-intel]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 25 # Windows : ~13 min le 2026-12-02, main coupé à 15 min
+    timeout-minutes: 25
     defaults:
       run:
         shell: bash # même syntaxe partout (Git Bash sous Windows)
@@ -39,7 +41,9 @@ jobs:
       - name: Installer l'environnement (versions figées par uv.lock)
         run: uv sync --locked
       - name: Tests
-        run: uv run pytest --durations=15  # les 15 étapes les plus lentes, pour repérer ce qui pèse sous Windows
+        # Un processus par cœur ; bases de test sur le disque de travail, sous Windows bien plus rapide
+        # que C: (D-186). Les 15 étapes les plus lentes, pour repérer ce qui pèse.
+        run: uv run pytest -n auto --basetemp "$RUNNER_TEMP/pytest" --durations=15
       - name: Lint
         if: matrix.os == 'ubuntu-latest' # même résultat sur tous les systèmes
         run: uv run ruff check .
