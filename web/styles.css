@@ -24,7 +24,7 @@
   /* Traits */
   --border: #e4e4e7;
   --border-strong: #d4d4d8;
-  --logo-plate: #ffffff; /* fond d'un logo, même en sombre : beaucoup sont noirs sur transparent */
+  --logo-plate: #18181b; /* fond d'un logo qui se perdrait dans la page : noir en clair, blanc en sombre */
   /* Couleurs de sens : action, gain, perte, alerte. */
   --accent: #2a78d6;
   --accent-hover: #3981d9;
@@ -81,6 +81,7 @@
   color-scheme: dark;
   --bg: #18181b;
   --surface: #232326;
+  --logo-plate: #ffffff;
   --surface-2: #2c2c30;
   --raised: #37373b;
   --floating: #2f2f33;
@@ -268,6 +269,8 @@ label.check { flex-direction: row; align-items: center; gap: var(--s-2); }
 label.check input { width: auto; }
 .alert-form { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); align-items: end; }
 .block { display: block; margin-top: var(--s-1); }
+/* Listes de « Gérer » : le détail passe à la ligne plutôt que de pousser les boutons dehors. */
+#accounts-list .block, #assets-list .block, #assets-sold .block, #debts-list .block { white-space: normal; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 /* Boutons « Modifier » (bleu) et « Supprimer » (rouge) en fin de ligne de tableau */
 td.actions { text-align: right; }
@@ -402,16 +405,22 @@ label.inline input { padding: var(--s-2) var(--s-2); }
 .color-pick { display: flex; align-items: center; gap: var(--s-1); }
 .color-pick select { flex: 1; }
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: var(--s-2); vertical-align: 1px; }
-/* Logo ou initiales d'un actif (D-173), cerclé de sa couleur dans les graphiques (--tint). */
+/* Logo ou initiales d'un actif, d'un compte ou d'une dette (D-173, D-193). */
 .logo {
-  --logo-size: 22px; display: inline-flex; align-items: center; justify-content: center; flex: none; overflow: hidden;
+  --logo-size: 24px; display: inline-flex; align-items: center; justify-content: center; flex: none; overflow: hidden;
   box-sizing: border-box; width: var(--logo-size); height: var(--logo-size); margin-right: var(--s-2); vertical-align: middle;
-  border: 2px solid var(--tint); border-radius: 50%; background: color-mix(in srgb, var(--tint) 14%, var(--surface));
+  border-radius: var(--r-xs); background: var(--surface-2);
 }
 .logo::before { content: attr(data-initials); font-size: calc(var(--logo-size) * 0.4); font-weight: 600; line-height: 1; color: var(--text); }
-.logo.has-image { background: var(--logo-plate); }
+/* Logo posé à même la page (D-193) ; un fond seulement quand il s'y perdrait : blanc sous un logo
+   noir en sombre, noir sous un logo blanc en clair (`tone-*`, mesuré par logos.js). */
+.logo.has-image { background: none; }
+:root[data-theme="dark"] .logo.tone-dark, :root:not([data-theme="dark"]) .logo.tone-light { padding: 2px; background: var(--logo-plate); }
 .logo.has-image::before { content: none; }
 .logo img { width: 100%; height: 100%; object-fit: contain; }
+/* Point de la couleur des graphiques, puis logo ou initiales. */
+.badge { display: inline-flex; align-items: center; vertical-align: middle; }
+.badge .dot { flex: none; background: var(--tint); }
 .logo-pick { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
 .logo-pick .lab { color: var(--text-2); font-size: var(--t-sm); }
 .logo-pick .big-logo { --logo-size: 40px; }
@@ -1167,6 +1176,10 @@ td { padding: var(--s-2) var(--s-3); font-size: var(--t-sm); }
   #accounts-list tr:last-child, #assets-list tr:last-child, #assets-sold tr:last-child, #debts-list tr:last-child { border-bottom: none; }
   #accounts-list td, #assets-list td, #assets-sold td, #debts-list td { border-bottom: none; padding: var(--s-1) var(--s-2); white-space: normal; min-width: 0; }
   #accounts-list td:first-child:not(.grip), #assets-list td:first-child:not(.grip), #assets-sold td:first-child:not(.grip), #debts-list td:first-child:not(.grip) { grid-column: 1 / 3; }
+  /* Dettes : un emprunt Aave n'a pas de poignée ; l'échéance passe sous la mensualité pour laisser la place au nom. */
+  #debts-list td:empty { display: none; }
+  #debts-list td:empty + td { grid-column: 1 / 3; }
+  #debts-list td.num { max-width: 9rem; }
   #accounts-list td.actions, #assets-list td.actions, #assets-sold td.actions, #debts-list td.actions { grid-column: 2 / -1; text-align: left; }
   #accounts-list td.actions button, #assets-list td.actions button, #assets-sold td.actions button, #debts-list td.actions button { display: inline; margin: 0 var(--s-4) 0 0; }
   #accounts-list td:only-child, #assets-list td:only-child, #assets-sold td:only-child, #debts-list td:only-child { grid-column: 1 / -1; }

@@ -1,4 +1,4 @@
-"""Logos des actifs (D-173) : lecture, recherche chez CoinGecko, image déposée, initiales."""
+"""Logos (D-173, D-193) : lecture, recherche chez CoinGecko, image déposée, initiales."""
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
@@ -11,9 +11,18 @@ router = APIRouter()
 
 @router.get("/api/logos")
 def read_logos() -> dict:
-    """Sans réseau. `missing` : des cryptos attendent leur logo, la page le demande ensuite."""
+    """Sans réseau. `missing` : des cryptos attendent leur logo, la page le demande ensuite.
+    `shipped` : actifs qui ont un logo livré avec l'app, même si un autre choix le remplace."""
     with db.connection() as conn:
-        return {"logos": logos.all_logos(conn), "missing": len(logos.missing(conn))}
+        shipped, chosen = logos.shipped(conn), logos.all_logos(conn)
+        by_app = {key: {"source": logos.APP, "src": src} for key, src in shipped["assets"].items()}
+        return {
+            "logos": by_app | chosen,
+            "accounts": shipped["accounts"],
+            "debts": shipped["debts"],
+            "shipped": sorted(by_app),
+            "missing": len(logos.missing(conn)),
+        }
 
 
 @router.post("/api/logos/fetch")
@@ -57,7 +66,7 @@ async def set_logo(asset_id: int, request: Request) -> None:
 
 @router.delete("/api/assets/{asset_id}/logo", status_code=204)
 def remove_logo(asset_id: int, auto: bool = False) -> None:
-    """Revient aux initiales ; `auto` : au logo de CoinGecko, redemandé ensuite."""
+    """Revient aux initiales ; `auto` : au logo de l'app, ou de CoinGecko, redemandé ensuite."""
     with db.connection() as conn:
         _check_asset(conn, asset_id)
         if auto:

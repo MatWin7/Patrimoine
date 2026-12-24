@@ -286,7 +286,7 @@ async function refreshRewards() {
   const all = d.placements.reduce((t, p) => t + Number(p.capital ?? 0), 0) + d.idle.reduce((t, i) => t + Number(i.value), 0);
   const idle = d.idle.map((i) => ({ ...i, share_pct: all ? (Number(i.value) / all) * 100 : null }));
   fillSortable("idle-table", idle, (i) => rowOf(
-    clipCell(i.account, "clip"),
+    accountCell(i.account),
     assetCell(i.asset),
     cell(qtyText(i.held), "num"),
     cell(formatDecimal(i.value, "EUR"), "num"),
@@ -300,7 +300,7 @@ async function refreshRewards() {
   const recent = d.recent.map((r) => ({ ...r, label: REWARD_KINDS[r.kind] }));
   fillSortable("rewards-recent-table", recent, (r) => rowOf(
     cell(frDate(r.date)),
-    clipCell(r.account, "clip"),
+    accountCell(r.account),
     assetCell(r.asset),
     cell(r.label),
     cell(qtyText(r.quantity), "num"),
@@ -404,7 +404,7 @@ function renderTer(t) {
     const out = [];
     for (const a of t.accounts) {
       const head = rowOf(
-        cell(a.account),
+        accountCell(a.account),
         cell(formatDecimal(a.value, "EUR"), "num"),
         cell(""),
         cell(formatDecimal(a.first_year, "EUR"), "num"),

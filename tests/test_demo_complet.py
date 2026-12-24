@@ -229,7 +229,10 @@ def test_dividendes_estimes_et_reperes(client):
 
 
 def test_logos(client):
-    """D-173 : deux images, des initiales, et rien à demander à CoinGecko."""
+    """D-173 : deux images, des initiales, et rien à demander à CoinGecko.
+    D-193 : logo de la banque fictive sur les comptes et les dettes."""
     data = client.get("/api/logos").json()
     assert data["missing"] == 0
+    assert len(data["accounts"]) >= 3 and len(data["debts"]) >= 2
+    assert data["shipped"] == []  # aucun vrai titre
     assert sum(1 for x in data["logos"].values() if x["src"]) == 2

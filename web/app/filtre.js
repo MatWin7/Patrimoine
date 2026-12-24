@@ -112,7 +112,7 @@ function renderLineFilter() {
     const head = document.createElement("div");
     head.className = "filter-row-head";
     const name = document.createElement("h3");
-    name.textContent = g.account.name;
+    name.append(accountBadge(g.account.name), g.account.name);
     const toggle = document.createElement("button");
     toggle.type = "button";
     toggle.className = "link-plain";

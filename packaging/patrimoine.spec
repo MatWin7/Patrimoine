@@ -77,6 +77,7 @@ datas = [
     (str(ROOT / "web"), "web"),
     (str(ROOT / "app" / "schema.sql"), "app"),
     (str(ROOT / "app" / "migrations"), "app/migrations"),
+    (str(ROOT / "app" / "marques"), "app/marques"),  # logos livrés (D-193)
     (str(ROOT / "CHANGELOG.md"), "."),  # notes de version (app/version.py)
 ]
 if MAC:  # dans Patrimoine.app, avant la signature
