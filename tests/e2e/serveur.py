@@ -27,21 +27,26 @@ SECRET_FILE = "e2e-acces.txt"  # secret du lancement (D-167), lu par `lancer`
 
 
 @contextmanager
-def lancer(dossier: Path) -> Iterator[tuple[str, str, int]]:
-    """Démo complète fictive dans `dossier` (jetable) ; rend l'adresse, le secret et le port."""
-    base = dossier / "demo.db"
-    db.init_db(base)
-    with db.connection(base) as conn:
-        demo.fill_demo(conn)
+def lancer(dossier: Path, vide: bool = False) -> Iterator[tuple[str, str, int]]:
+    """Démo complète fictive dans `dossier` (jetable) ; rend l'adresse, le secret et le port.
+
+    `vide` : aucune base ni profil, comme au tout premier lancement (tutoriel).
+    """
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
     env = {
         **os.environ,
-        "PATRIMOINE_DB": str(base),
         "PATRIMOINE_DATA_DIR": str(dossier),
         "PYTHONPATH": str(RACINE),
     }
+    env.pop("PATRIMOINE_DB", None)  # jamais la base de celui qui lance les essais
+    if not vide:
+        base = dossier / "demo.db"
+        db.init_db(base)
+        with db.connection(base) as conn:
+            demo.fill_demo(conn)
+        env["PATRIMOINE_DB"] = str(base)
     proc = subprocess.Popen(
         [sys.executable, "-m", "tests.e2e.serveur", str(port)], cwd=RACINE, env=env
     )

@@ -1631,6 +1631,22 @@ Complète D-121. Publier demandait de pousser une étiquette depuis un terminal,
 
 **Limites connues, antérieures à cette décision.** Fusion de comptes, changement de type ou de devise : voir D-191.
 
+## D-190 · 2026-12-24 · Tutoriel refait : quatre étapes facultatives, autour de ce que l'on possède déjà
+
+**Pourquoi.** Premier essai sur Mac : impossible d'avancer sans créer un compte, puis un achat. L'utilisateur a demandé une refonte entière : garder l'utile, supprimer le reste, ajouter ce qui manque. Le tutoriel faisait créer un compte, un actif et un achat, alors que celui qui installe l'app a déjà plusieurs comptes et des placements.
+
+- **Accueil** (sans numéro) : seulement s'il y a un profil à créer.
+- **Tes comptes** : une puce par type, le formulaire s'ouvre prérempli ; on en ajoute autant qu'on veut et on corrige sur place.
+- **Tes placements** : importer un relevé, ou saisir à la main ce que l'on détient aujourd'hui (« Titres déjà détenus », et non un achat). Le compte proposé peut contenir l'actif : `accepts` (D-189). La fenêtre revient après la saisie ou l'import. Un livret seul est complet.
+- **Protéger tes données**, nouveau : dossier de copie sur un autre disque (D-114) et avis de nouvelle version (D-129), réglés sur place.
+- **Et maintenant ?** : ce qui sert ensuite (Gérer, valeurs sans cours, Santé des données, Réorganiser).
+
+**Supprimé.** « Comment ça marche » (à lire sans rien faire ; reste dans Réglages, carte Aide). Le tour des onglets (il répétait leur nom). « Passer le tutoriel » : la croix fait la même chose. La fenêtre qui proposait la démo à la fin (D-153) : la proposition est à l'accueil et dans « Pour bien démarrer ».
+
+**« Pour bien démarrer »** (D-100) : deux lignes, qui rouvrent l'étape du tutoriel.
+
+**Limite.** Le dossier de copie s'écrit à la main, comme dans Réglages : une page web ne peut pas lire le chemin d'un dossier choisi. Quitter à l'accueil n'est pas retenu, faute de profil : il revient au lancement suivant tant que l'app est vide.
+
 ## D-191 · 2026-12-24 · Fusion, type ou devise d'un compte : aucune somme ne disparaît
 
 **Pourquoi.** Les espèces d'un compte viennent de deux façons : un solde saisi puis les opérations suivantes (livret, compte-titres, crypto, Autre, D-041 et D-075), ou les versements et toutes les opérations (PEA, assurance-vie, PER, D-062). Passer d'une façon à l'autre, ou réunir deux comptes, perdait le solde saisi ou le champ « Versements », sans rien dire.
