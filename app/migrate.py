@@ -6,6 +6,7 @@ app/migrations/ manquants (D-009). Une base plus récente que le code arrête to
 écriture. Pour la base de démo : `PATRIMOINE_DB=data/demo.db uv run python -m app.migrate`.
 """
 
+import glob
 from collections.abc import Iterable
 from contextlib import closing
 from pathlib import Path
@@ -15,6 +16,10 @@ from app.backup import BackupError, backup, verify
 from app.config import load_dotenv
 
 LABEL = "avant-migration"  # <base>-avant-migration-<date>.db : jamais supprimée par la rotation
+
+
+# Bases dont la mise à jour a raté à ce lancement, et le message à montrer dans l'app (D-184).
+failures: dict[Path, str] = {}
 
 
 class UpgradeError(RuntimeError):
@@ -57,20 +62,41 @@ def pending(paths: Iterable[Path]) -> list[tuple[Path, int]]:
     return todo
 
 
-def upgrade(paths: Iterable[Path]) -> list[str]:
+def _same_as_before(copy: Path, source: Path) -> Path:
+    """Copie à garder : une mise à jour ratée recommence à chaque lancement, et ces copies ne
+    sont jamais supprimées. Si une copie précédente de cette base est identique, octet pour
+    octet, c'est elle qui sert et la nouvelle, en double, est retirée."""
+    for older in sorted(copy.parent.glob(f"{glob.escape(source.stem)}-{LABEL}-*.db")):
+        if (
+            older != copy
+            and older.stat().st_size == copy.stat().st_size
+            and datadir.sha256(older) == datadir.sha256(copy)
+        ):
+            copy.unlink()
+            return older
+    return copy
+
+
+def upgrade(paths: Iterable[Path], *, one_by_one: bool = False) -> list[str]:
     """Sauvegarde vérifiée puis mise à jour de chaque base en retard ; renvoie les messages.
 
     Une sauvegarde ratée laisse la base telle quelle. Une migration ratée est annulée script par
     script (D-009) : la base reste dans une version cohérente, la copie d'avant est nommée.
-    """
-    messages = []
-    for path, version in pending(list(paths)):
+
+    `one_by_one` (lancement avec des profils, D-184) : un profil dont la mise à jour rate
+    n'empêche pas d'ouvrir les autres. Il reste fermé, avec un message (`main.lifespan`). Si
+    toutes les bases échouent, le défaut vient de l'app : le lancement s'arrête comme avant."""
+    messages, failed = [], []
+    failures.clear()
+    paths = list(paths)
+    for path, version in pending(paths):
         key = db.key_for(path)  # base chiffrée déverrouillée : sa copie l'est avec la même clé
         try:
             copy = backup(path, label=LABEL)
             verify(copy, key=key)
             if read_version(copy, key=key) != version:
                 raise BackupError(f"Copie {copy.name} différente de la base")
+            copy = _same_as_before(copy, path)
         except (OSError, *db.Error, BackupError) as err:
             raise UpgradeError(
                 f"Sauvegarde impossible avant la mise à jour de {path} ({err}). "
@@ -79,9 +105,18 @@ def upgrade(paths: Iterable[Path]) -> list[str]:
         try:
             before, after = db.migrate(path)
         except (*db.Error, RuntimeError) as err:
-            raise UpgradeError(
-                f"Mise à jour de {path} ratée ({err}). Copie d'avant la mise à jour : {copy}."
-            ) from err
+            problem = f"Mise à jour de {path} ratée ({err}). Copie d'avant la mise à jour : {copy}."
+            failed.append(problem)
+            if one_by_one and len(failed) < len(paths):
+                messages.append(problem)
+                failures[path] = (
+                    "Ce profil n'a pas pu être mis à jour pour cette version de Patrimoine "
+                    f"({type(err).__name__}). Il reste fermé, ses données n'ont pas changé ; "
+                    f"copie : sauvegardes/{copy.name}. Installe la dernière version de "
+                    "Patrimoine ou signale le problème."
+                )
+                continue
+            raise UpgradeError(problem) from err
         messages.append(f"Base mise à jour : {path} (schéma {before} -> {after}), copie : {copy}")
     return messages
 

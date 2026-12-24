@@ -14,12 +14,12 @@ Core, Lido, EtherFi...). Chaque jeton déposé y rapporte un taux variable, renv
 """
 
 import re
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import httpx2
 
-from app.providers import ProviderError
+from app.providers import ProviderError, _number, last_day
 
 URL = "https://api.v3.aave.com/graphql"
 ADDRESS = re.compile(r"^0x[0-9a-fA-F]{40}$")
@@ -57,7 +57,7 @@ def _post(client: httpx2.Client, query: str, variables: dict | None = None) -> d
     try:
         response = client.post(URL, json=payload, headers={"Accept": "application/json"})
         response.raise_for_status()
-        data = response.json(parse_float=Decimal, parse_int=Decimal)
+        data = response.json(parse_float=_number, parse_int=_number)
     except httpx2.HTTPStatusError as err:
         raise ProviderError(f"réponse HTTP {err.response.status_code}") from err
     except httpx2.HTTPError as err:
@@ -72,8 +72,8 @@ def _post(client: httpx2.Client, query: str, variables: dict | None = None) -> d
 def _rate(value: object) -> Decimal:
     if isinstance(value, str):
         try:
-            value = Decimal(value)
-        except ArithmeticError as err:
+            value = _number(value)
+        except (ArithmeticError, ValueError) as err:
             raise ProviderError(f"taux invalide : {value!r}") from err
     if not isinstance(value, Decimal) or not value.is_finite() or not 0 <= value < 10:
         raise ProviderError(f"taux invalide : {value!r}")
@@ -120,8 +120,8 @@ def _threshold(supply: dict) -> Decimal:
     """Seuil de liquidation entre 0 et 1 (0 : le jeton ne couvre aucune dette)."""
     value = (supply.get("liquidationThreshold") or {}).get("value", "0")
     try:
-        value = Decimal(str(value))
-    except ArithmeticError as err:
+        value = _number(str(value))
+    except (ArithmeticError, ValueError) as err:
         raise ProviderError(f"seuil invalide : {value!r}") from err
     if not value.is_finite() or not 0 <= value <= 1:
         raise ProviderError(f"seuil invalide : {value!r}")
@@ -142,10 +142,12 @@ def get_rate_history(
     }
     data = _post(client, query, {"r": request})
     out: dict[date, Decimal] = {}
+    last = last_day(datetime.now(UTC).date())
     try:
         for sample in data[field]:
             day = datetime.fromisoformat(sample["date"]).date()
-            out[day] = _rate(sample["avgRate"]["value"])
+            if day <= last:
+                out[day] = _rate(sample["avgRate"]["value"])
     except (KeyError, TypeError, ValueError) as err:
         raise ProviderError("historique des taux Aave illisible") from err
     return dict(sorted(out.items()))

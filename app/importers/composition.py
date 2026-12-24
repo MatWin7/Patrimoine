@@ -17,9 +17,11 @@ import pyexpat
 import re
 import zipfile
 import zlib
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from functools import lru_cache
 from xml.etree import ElementTree
 
 from app import secteurs
@@ -27,6 +29,12 @@ from app.importers.csv_generique import CsvError, _plain, decode, read_rows
 
 MAX_FILE_BYTES = 10 * 1024 * 1024  # un fichier de positions fait rarement plus de 3 Mo
 MAX_UNZIPPED_BYTES = 60 * 1024 * 1024  # garde contre une « bombe zip »
+READ_CHUNK = 256 * 1024  # décompression par morceaux : la mémoire suit la taille réelle
+MAX_ELEMENTS = 1_000_000  # balises d'un fichier XML ; 9 000 lignes de 20 colonnes : 370 000
+MAX_ATTRIBUTES = 4_000_000  # trois au plus par cellule dans un vrai classeur
+MAX_TAG_BYTES = 1024 * 1024  # une balise, attributs compris
+MAX_COLUMNS = 1000
+MAX_CELL = 500  # caractères gardés par cellule : un nom de fonds ou de pays est bien plus court
 MAX_ROWS = 20_000  # MSCI ACWI IMI : environ 9 000 lignes
 HEADER_SCAN = 40  # l'en-tête est cherché dans les premières lignes
 HUNDRED = Decimal(100)
@@ -323,18 +331,23 @@ def find_date(text: str) -> date | None:
 def _excel_date(text: str) -> date | None:
     """Date d'une cellule Excel stockée en nombre de jours depuis le 30/12/1899."""
     try:
-        days = int(Decimal(text))
-    except (InvalidOperation, ValueError):
+        days = Decimal(text)
+        # Bornes d'abord : `int()` d'un nombre démesuré (« 1e999999999 ») ne finirait pas.
+        if not 36_526 <= days < 73_052:  # 2000 à 2099
+            return None
+    except InvalidOperation:  # texte, ou NaN
         return None
-    if not 36_526 <= days <= 73_051:  # 2000 à 2099
-        return None
-    return date.fromordinal(date(1899, 12, 30).toordinal() + days)
+    return date.fromordinal(date(1899, 12, 30).toordinal() + int(days))
 
 
 # --- Lecture des formats -----------------------------------------------------------------
 
 
 class _Declaration(Exception):
+    pass
+
+
+class _TooManyElements(Exception):
     pass
 
 
@@ -350,20 +363,43 @@ def _strict_parse(data: bytes) -> ElementTree.Element:
     parser = pyexpat.ParserCreate(namespace_separator="}")
     parser.buffer_text = True
 
+    @lru_cache(maxsize=1000)  # le même nom revient à chaque cellule : une seule copie en mémoire
     def name(raw: str) -> str:
         return "{" + raw if "}" in raw else raw  # « ns}tag » -> « {ns}tag », comme ElementTree
 
-    parser.StartElementHandler = lambda tag, attrs: builder.start(
-        name(tag), {name(k): v for k, v in attrs.items()}
-    )
+    def namespace(_prefix: str | None, uri: str | None) -> None:
+        # Expat recopie l'adresse d'un espace de noms devant chaque balise qui s'en sert.
+        if len(uri or "") > MAX_CELL:
+            raise _TooManyElements
+
+    count = attributes = 0
+
+    def start(tag: str, attrs: dict[str, str]) -> None:
+        nonlocal count, attributes
+        count += 1
+        attributes += len(attrs)
+        # Vu pendant la lecture, avant de remplir la mémoire.
+        if count > MAX_ELEMENTS or attributes > MAX_ATTRIBUTES:
+            raise _TooManyElements
+        builder.start(name(tag), {name(k): v for k, v in attrs.items()})
+
+    parser.StartNamespaceDeclHandler = namespace
+    parser.StartElementHandler = start
     parser.EndElementHandler = lambda tag: builder.end(name(tag))
     parser.CharacterDataHandler = builder.data
     parser.StartDoctypeDeclHandler = _refuse
     parser.EntityDeclHandler = _refuse
     try:
-        parser.Parse(data, True)
+        for begin in range(0, len(data), READ_CHUNK):
+            end = begin + READ_CHUNK
+            parser.Parse(data[begin:end], False)
+            if end - parser.CurrentByteIndex > MAX_TAG_BYTES:  # une seule balise, sans fin
+                raise _TooManyElements
+        parser.Parse(b"", True)
     except _Declaration:
         raise CompositionError("Fichier refusé : il déclare des entités XML.") from None
+    except _TooManyElements:
+        raise CompositionError("Fichier refusé : il contient bien trop de cellules.") from None
     except pyexpat.ExpatError as error:
         raise ElementTree.ParseError(str(error)) from None
     return builder.close()
@@ -386,13 +422,25 @@ def _parse_xml(data: bytes) -> ElementTree.Element:
 
 
 def _column_index(ref: str) -> int:
-    """« C12 » -> 2 (colonnes comptées depuis 0)."""
+    """« C12 » -> 2 (colonnes comptées depuis 0) ; -1 sans lettre."""
     index = 0
-    for char in ref:
-        if not char.isalpha():
+    for char in ref[:4]:  # trois lettres au plus dans Excel (XFD)
+        if not ("A" <= char.upper() <= "Z"):
             break
         index = index * 26 + ord(char.upper()) - ord("A") + 1
     return index - 1
+
+
+def _cell_text(parts: Iterable[str]) -> str:
+    """Texte d'une cellule, coupé à MAX_CELL : un texte énorme cité par chaque ligne serait
+    sinon recopié et relu autant de fois."""
+    return "".join(parts).strip()[:MAX_CELL].rstrip()
+
+
+def _small_int(text: str) -> int:
+    """Entier positif de neuf chiffres au plus (numéro de texte ou de colonne), sinon -1."""
+    text = text.strip()
+    return int(text) if re.fullmatch(r"[0-9]{1,9}", text) else -1
 
 
 _NS_MAIN = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
@@ -413,12 +461,23 @@ def read_xlsx(data: bytes) -> list[list[str]]:
         names = {i.filename for i in infos}
 
         def part(name: str) -> bytes:
-            # Taille bornée par file_size, déjà contrôlée : zipfile s'arrête à la taille déclarée.
+            # La taille annoncée (file_size) peut mentir : on décompresse par petits morceaux et
+            # on compte ce qui sort. Excel n'emploie que ces deux compressions ; les autres
+            # (bzip2, LZMA) ne savent pas s'arrêter en route.
+            info = archive.getinfo(name)
+            if info.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
+                raise CompositionError("Fichier .xlsx illisible.")
+            out = bytearray()
             try:
-                return archive.read(name)
-            except (zipfile.BadZipFile, NotImplementedError, RuntimeError, zlib.error):
-                # CRC faux, compression inconnue, archive chiffrée.
+                with archive.open(info) as stream:
+                    while chunk := stream.read(READ_CHUNK):
+                        out += chunk
+                        if len(out) > MAX_UNZIPPED_BYTES:
+                            raise CompositionError(_TOO_BIG)
+            except (zipfile.BadZipFile, NotImplementedError, RuntimeError, EOFError, zlib.error):
+                # CRC faux, archive chiffrée ou coupée.
                 raise CompositionError("Fichier .xlsx illisible.") from None
+            return bytes(out)
 
         sheet = "xl/worksheets/sheet1.xml"
         if "xl/workbook.xml" in names and "xl/_rels/workbook.xml.rels" in names:
@@ -435,34 +494,35 @@ def read_xlsx(data: bytes) -> list[list[str]]:
             raise CompositionError("Fichier .xlsx sans feuille lisible.")
         shared: list[str] = []
         if "xl/sharedStrings.xml" in names:
-            for item in _parse_xml(part("xl/sharedStrings.xml")).iter(f"{_NS_MAIN}si"):
-                shared.append("".join(t.text or "" for t in item.iter(f"{_NS_MAIN}t")))
+            for item in _parse_xml(part("xl/sharedStrings.xml")).findall(f"{_NS_MAIN}si"):
+                shared.append(_cell_text(t.text or "" for t in item.iter(f"{_NS_MAIN}t")))
         root = _parse_xml(part(sheet))
 
     rows: list[list[str]] = []
-    for row in root.iter(f"{_NS_MAIN}row"):
+    # Enfants directs seulement : parcourir tout le contenu de lignes imbriquées ne finirait pas.
+    for row in root.findall(f"{_NS_MAIN}sheetData/{_NS_MAIN}row"):
         cells: list[str] = []
-        for cell in row.iter(f"{_NS_MAIN}c"):
+        for cell in row.findall(f"{_NS_MAIN}c"):
             ref = cell.get("r")
             index = _column_index(ref) if ref else len(cells)
             kind = cell.get("t")
             value = cell.find(f"{_NS_MAIN}v")
             if kind == "inlineStr":
-                text = "".join(t.text or "" for t in cell.iter(f"{_NS_MAIN}t"))
+                text = _cell_text(t.text or "" for t in cell.iter(f"{_NS_MAIN}t"))
             elif value is None or value.text is None:
                 text = ""
             elif kind == "s":
-                position = int(value.text)
+                position = _small_int(value.text)
                 text = shared[position] if 0 <= position < len(shared) else ""
             else:
-                text = value.text
-            if index > 1000:
+                text = _cell_text([value.text])
+            if not 0 <= index <= MAX_COLUMNS:
                 continue
             cells.extend([""] * (index - len(cells)))
             if index < len(cells):
-                cells[index] = text.strip()
+                cells[index] = text
             else:
-                cells.append(text.strip())
+                cells.append(text)
         if any(cells):
             rows.append(cells)
         if len(rows) > MAX_ROWS:
@@ -481,13 +541,14 @@ def read_spreadsheetml(data: bytes) -> list[list[str]]:
     if table is None:
         raise CompositionError("Classeur Excel 2003 sans feuille lisible.")
     rows: list[list[str]] = []
-    for row in table.iter(f"{_NS_SS}Row"):
+    for row in table.findall(f"{_NS_SS}Row"):
         cells: list[str] = []
-        for cell in row.iter(f"{_NS_SS}Cell"):
-            if (index := cell.get(f"{_NS_SS}Index")) and index.isdigit():
-                cells.extend([""] * (min(int(index), 1000) - 1 - len(cells)))
+        for cell in row.findall(f"{_NS_SS}Cell"):
+            index = _small_int(cell.get(f"{_NS_SS}Index", ""))
+            if index > 0:
+                cells.extend([""] * (min(index, MAX_COLUMNS) - 1 - len(cells)))
             value = cell.find(f"{_NS_SS}Data")
-            cells.append("".join(value.itertext()).strip() if value is not None else "")
+            cells.append(_cell_text(value.itertext()) if value is not None else "")
         if any(cells):
             rows.append(cells)
         if len(rows) > MAX_ROWS:
@@ -519,7 +580,7 @@ def read_table(data: bytes) -> tuple[str, list[list[str]]]:
         raise CompositionError(str(error)) from None
     if len(rows) > MAX_ROWS:
         raise CompositionError(f"Ce fichier a trop de lignes ({MAX_ROWS} au plus).")
-    return "csv", rows
+    return "csv", [[cell[:MAX_CELL] for cell in row] for row in rows]
 
 
 # --- Répartition -------------------------------------------------------------------------

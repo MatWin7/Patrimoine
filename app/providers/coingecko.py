@@ -10,7 +10,7 @@ from decimal import Decimal
 
 import httpx2
 
-from app.providers import Price, ProviderError, get_json, positive_decimal
+from app.providers import Price, ProviderError, get_json, last_day, positive_decimal
 
 URL = "https://api.coingecko.com/api/v3/simple/price"
 MARKETS_URL = "https://api.coingecko.com/api/v3/coins/markets"
@@ -49,11 +49,13 @@ def get_history(
     params = {"vs_currency": currency.lower(), "days": "365", "interval": "daily"}
     data = get_json(client, HISTORY_URL.format(coin_id=coin_id), params=params, headers=headers)
     out: dict[date, Decimal] = {}
+    last = last_day(datetime.now(UTC).date())
     try:
         for stamp, price in data["prices"]:
             day = datetime.fromtimestamp(int(stamp) / 1000, UTC).date()
-            out[day] = positive_decimal(price)  # le dernier point du jour l'emporte
-    except (KeyError, TypeError, ValueError) as err:
+            if day <= last:
+                out[day] = positive_decimal(price)  # le dernier point du jour l'emporte
+    except (KeyError, TypeError, ValueError, OverflowError, OSError) as err:
         raise ProviderError(f"historique de {coin_id} illisible") from err
     return sorted(out.items())
 

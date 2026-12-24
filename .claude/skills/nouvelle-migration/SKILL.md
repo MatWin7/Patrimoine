@@ -17,7 +17,8 @@ suivante sans perdre de données. Le code refuse de démarrer si la version de l
    - Changer une contrainte `CHECK` : recréer la table (`CREATE TABLE x_new`, copie, `DROP`,
      `ALTER TABLE x_new RENAME TO x`) ; `app/db.py` coupe déjà les clés étrangères pendant ce temps.
    - Montants, prix, quantités, taux : `TEXT` (Decimal), jamais `REAL`.
-3. `app/db.py` : `SCHEMA_VERSION = N`.
+3. `app/db.py` : `SCHEMA_VERSION = N`. Colonne TEXT nouvelle : la ranger dans `app/base_check.py`
+   (nombre, date) ou dans `FREE` de `tests/test_base_check.py` (D-184).
 4. `tests/test_migrations.py` : un test `test_migration_vN_...` qui part d'une base de la version
    précédente avec des données FICTIVES et vérifie qu'elles sont gardées. Le test « base v1 vers
    la version actuelle » doit toujours passer.

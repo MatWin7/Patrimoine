@@ -310,6 +310,8 @@ async def restore_profile(request: Request, response: Response, name: str = Quer
     out = profile.public()
     if recovery is not None:  # copie rechiffrée (D-168) : clé de secours montrée ici seulement
         out["recovery_key"] = recovery
+    elif data.startswith(profiles.EXPORT_MAGIC):  # clé de secours du jour de l'export (D-184)
+        out["recovery_from_export"] = True
     return out
 
 

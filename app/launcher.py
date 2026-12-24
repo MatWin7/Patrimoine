@@ -422,7 +422,7 @@ def run(display: str = WINDOW) -> int:
                 print(message)
         paths = profiles.databases()  # une base par profil (D-098), sinon la base unique
         try:  # schéma en retard : copie vérifiée puis mise à jour (D-120)
-            for message in migrate.upgrade(paths):
+            for message in migrate.upgrade(paths, one_by_one=len(paths) > 1):
                 print(message)
         except migrate.UpgradeError as err:
             return fail(str(err))

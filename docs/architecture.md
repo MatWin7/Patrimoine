@@ -47,6 +47,7 @@ app/secteurs.py    exposition par secteur (D-159) : onze secteurs GICS en franç
 app/geo.py         exposition géographique (D-156) : répartition par pays devinée (ISIN, place, indice du nom, stablecoin) ou saisie (asset_country), modèles d'indices, calcul par pays (fonctions pures) ; app/pays.py : noms français, fabriqué par scripts/carte_du_monde.py
 app/life_insurance.py assurance-vie (D-144) : part de gains d'un rachat, versements d'avant ou d'après le 27/09/2017, seuil de 150 000 €, abattement après 8 ans (fonctions pures)
 app/private.py     fichiers réservés au compte (0600) dès leur création, sans effet sous Windows (D-183)
+app/base_check.py  contenu d'une base restaurée : colonnes, liens, nombres et dates dans des bornes larges (D-184)
 app/preferences.py réglages de la page et colonnes d'import retenues, table `preference` en JSON (schéma v27, D-183) ; nom nouveau : PAGE_KEYS
 app/menage.py      ménage des anciennes copies (D-168) : copies en clair d'un profil chiffré (rechiffrer ou supprimer), d'une ancienne clé, corbeille en clair, `.avant-conversion-*.db`, ancien data/ ; jamais seul, identifiants refaits à chaque demande, copies d'un profil montrées à lui seul ; `/api/profiles/{id}/copies`, `python -m app.menage` (liste)
 app/reconcile.py   comparaison d'un compte au relevé de la banque : écarts, causes, correction (D-063)

@@ -4,6 +4,7 @@ import os
 import re
 import sqlite3
 import threading
+import time
 from collections.abc import Iterator
 from contextlib import closing, contextmanager
 from contextvars import ContextVar
@@ -309,8 +310,19 @@ def pending_migrations(version: int) -> list[Path]:
     return [s for s in scripts if version < int(s.name[:3]) <= SCHEMA_VERSION]
 
 
-def migrate(path: Path | None = None) -> tuple[int, int]:
+def limit(conn, seconds: float) -> None:
+    """Bornes d'une base reçue d'ailleurs (D-184) : `db.Error` si une requête tourne encore après
+    `seconds`, ou si une valeur dépasse 10 Mo (SQLite permet d'écrire dans le schéma des calculs
+    refaits à chaque ligne)."""
+    end = time.monotonic() + seconds
+    conn.set_progress_handler(lambda: time.monotonic() > end, 10_000)
+    if hasattr(conn, "setlimit"):  # absent de sqlcipher3
+        conn.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, 10_000_000)
+
+
+def migrate(path: Path | None = None, *, seconds: float | None = None) -> tuple[int, int]:
     """Applique les migrations en attente ; renvoie (ancienne version, nouvelle version).
+    `seconds` : durée permise, pour une base reçue d'ailleurs (`limit`).
 
     Chaque script tourne dans une transaction : une erreur annule tout le script. La sauvegarde
     préalable est faite par app.migrate, pas ici.
@@ -318,6 +330,8 @@ def migrate(path: Path | None = None) -> tuple[int, int]:
     path = path or db_path()
     conn = connect(path)
     try:
+        if seconds is not None:
+            limit(conn, seconds)
         before = schema_version(conn)
         if before == 0:
             raise RuntimeError(f"Base {path} vide : elle sera créée au lancement de l'app.")

@@ -187,3 +187,33 @@ def test_api_tester_un_ticker(db_file):
         server.price = None
         assert client.get("/api/quote", params={"ticker": "X.PA"}).status_code == 404
         assert client.get("/api/quote").status_code == 422
+
+
+def test_taux_du_futur_deja_en_base_ignore(conn):
+    """Base touchée avant D-184, ou restaurée : le vrai dernier taux sert, et il se met à jour."""
+    conn.executemany(
+        "INSERT INTO fx_rate (rate_date, currency, rate) VALUES (?, 'USD', ?)",
+        [("2025-01-02", "1.04"), ("2199-01-01", "50")],
+    )
+    assert prices.stored_rates(conn, {"USD"})["USD"] == D("1.04")
+    demandes = []
+
+    def server(request):
+        demandes.append(request.url.path)
+        return httpx2.Response(200, json={"base": "EUR", "rates": {"2025-01-03": {"USD": 1.05}}})
+
+    prices.update_fx_history(
+        conn, {"USD": date(2025, 1, 2)}, fake_client(server), today=date(2025, 1, 3)
+    )
+    assert demandes == ["/v1/2024-12-28..2025-01-03"]  # taux du futur : pas « à jour »
+    assert prices.stored_rates(conn, {"USD"})["USD"] == D("1.05")
+
+
+def test_cours_en_ligne_du_futur_redemande_et_remplace(conn, etf):
+    conn.execute(
+        "INSERT INTO price VALUES (?, '2199-01-01T00:00:00Z', '1', 'EUR', 'yahoo')", (etf.id,)
+    )
+    now = datetime.now(UTC)
+    server = FakeYahoo()
+    assert quote(conn, etf, server, now).price.price != D("1")
+    assert prices.latest_price(conn, etf.id).fetched_at < now + timedelta(days=1)

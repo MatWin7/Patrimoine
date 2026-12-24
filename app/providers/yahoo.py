@@ -11,7 +11,7 @@ from urllib.parse import quote
 
 import httpx2
 
-from app.providers import Price, ProviderError, get_json, positive_decimal
+from app.providers import Price, ProviderError, get_json, last_day, positive_decimal
 
 URL = "https://query1.finance.yahoo.com/v8/finance/chart/{ticker}"
 SEARCH = "https://query1.finance.yahoo.com/v1/finance/search"
@@ -145,6 +145,9 @@ def get_history_and_events(
     return _chart_history(client, ticker, start, end, events=True)
 
 
+BEFORE_START = timedelta(days=7)  # marge avant le début demandé (fuseau de la place)
+
+
 def _chart_history(client, ticker: str, start: date, end: date, *, events: bool = False):
     period1 = int(datetime.combine(start, time(), UTC).timestamp())
     period2 = int(datetime.combine(end + timedelta(days=1), time(), UTC).timestamp())
@@ -161,16 +164,23 @@ def _chart_history(client, ticker: str, start: date, end: date, *, events: bool 
     except (KeyError, IndexError, TypeError, ValueError) as err:
         raise ProviderError(f"historique de {ticker} introuvable chez Yahoo") from err
     currency, unit = _currency(meta, ticker)
+    first, last = start - BEFORE_START, last_day(end)  # hors de la période demandée : ignoré
     history = {}
-    for stamp, close in zip(stamps, closes, strict=False):
-        # Jour sans cotation : close vaut null.
-        if isinstance(close, Decimal) and close.is_finite() and close > 0:
-            day = datetime.fromtimestamp(int(stamp) + offset, UTC).date()
-            history[day] = close / unit
+    try:
+        for stamp, close in zip(stamps, closes, strict=False):
+            # Jour sans cotation : close vaut null.
+            if isinstance(close, Decimal) and close.is_finite() and close > 0:
+                day = datetime.fromtimestamp(int(stamp) + offset, UTC).date()
+                if first <= day <= last:
+                    history[day] = close / unit
+    except (TypeError, ValueError, OverflowError, OSError) as err:
+        raise ProviderError(f"historique de {ticker} illisible") from err
     closes = sorted(history.items())
     if not events:
         return currency, closes, [], []
-    return currency, closes, _splits(result, offset), _dividends(result, offset, currency, unit)
+    splits = [s for s in _splits(result, offset) if s[0] <= last]
+    paid = [d for d in _dividends(result, offset, currency, unit) if d[0] <= last]
+    return currency, closes, splits, paid
 
 
 def _dividends(
