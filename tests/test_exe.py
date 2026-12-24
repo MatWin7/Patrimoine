@@ -305,3 +305,10 @@ def test_marque_internet_retiree_des_seules_dll(tmp_path):
     assert not (tmp_path / "lib/b.dll:Zone.Identifier").exists()
     assert (tmp_path / "c.pyd:Zone.Identifier").exists()  # seules les DLL sont touchées
     assert window.unblock_bundled_dlls(tmp_path) == 0
+
+
+@pytest.mark.parametrize("numero", ["0.2.0", "0.2.0-rc.1"])
+def test_la_recette_lit_aussi_une_preversion(numero):
+    motif = re.search(r"r'(\^__version__ = .+)',", RECETTE)[1]
+    assert re.search(motif, f'x\n__version__ = "{numero}"\n', re.M).groups() == ("0", "2", "0")
+    assert re.search(motif, (RACINE / "app" / "version.py").read_text(encoding="utf-8"), re.M)
