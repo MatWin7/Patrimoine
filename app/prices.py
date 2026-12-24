@@ -22,6 +22,7 @@ from app.providers import (
     coingecko,
     eurostat,
     frankfurter,
+    last_day,
     yahoo,
 )
 
@@ -84,11 +85,15 @@ def save_price(conn: sqlite3.Connection, asset_id: int, price: Price) -> None:
     Seul le dernier sert (`latest_price`) ; l'historique jour par jour est dans `price_history`.
     Sans ce ménage, une ligne s'ajoutait par actif à chaque rafraîchissement (toutes les
     5 minutes, page ouverte) : la base et chacune de ses sauvegardes grossissaient sans fin.
-    Une valeur saisie à la main (source « manuel », D-056) n'est jamais effacée ici."""
+    Une valeur saisie à la main (source « manuel », D-056) n'est jamais effacée ici.
+    Un cours en ligne daté du futur (horloge fausse, base abîmée) l'est aussi : il passerait
+    sinon pour le dernier jusqu'à cette date (D-184)."""
     stamp = price.fetched_at.strftime(TIMESTAMP)
+    future = (price.fetched_at + timedelta(days=1)).strftime(TIMESTAMP)
     conn.execute(
-        "DELETE FROM price WHERE asset_id = ? AND source != 'manuel' AND fetched_at < ?",
-        (asset_id, stamp),
+        "DELETE FROM price WHERE asset_id = ? AND source != 'manuel'"
+        " AND (fetched_at < ? OR fetched_at > ?)",
+        (asset_id, stamp, future),
     )
     conn.execute(
         "INSERT OR REPLACE INTO price (asset_id, fetched_at, price, currency, source)"
@@ -125,7 +130,8 @@ def get_quotes(
         if asset.manual or asset.fictive:  # valeur saisie (D-056), démo (D-140) : rien en ligne
             quotes[asset.id] = Quote(cached)
             continue
-        if cached and not force and now - cached.fetched_at < ttl:
+        # Un cours daté du futur n'est pas « récent » : il est redemandé (D-184).
+        if cached and not force and -timedelta(days=1) < now - cached.fetched_at < ttl:
             quotes[asset.id] = Quote(cached)
             continue
         if down and not asset.coingecko_id:
@@ -149,12 +155,15 @@ def get_quotes(
 
 
 def latest_rates(conn: sqlite3.Connection, currencies: set[str]) -> dict[str, tuple[date, Decimal]]:
+    """Dernier taux enregistré de chaque devise. Un taux daté du futur, enregistré avant D-184 ou
+    venu d'une base restaurée, est ignoré : il serait « le dernier » pour toujours."""
+    last = last_day(date.today()).isoformat()
     rates = {}
     for cur in currencies:
         row = conn.execute(
-            "SELECT rate_date, rate FROM fx_rate WHERE currency = ?"
+            "SELECT rate_date, rate FROM fx_rate WHERE currency = ? AND rate_date <= ?"
             " ORDER BY rate_date DESC LIMIT 1",
-            (cur,),
+            (cur, last),
         ).fetchone()
         if row:
             rates[cur] = (date.fromisoformat(row["rate_date"]), from_db(row["rate"]))
@@ -181,7 +190,7 @@ def get_rates(
     outdated = {c for c, (d, _) in stored.items() if d < today}
     if missing or (outdated and may_fetch):
         try:
-            rate_date, fresh = frankfurter.get_rates(client, foreign)
+            rate_date, fresh = frankfurter.get_rates(client, foreign, today)
         except ProviderError as err:
             error = f"taux de change : {err}"
         else:
@@ -215,7 +224,9 @@ def update_fx_history(
         first, last = (
             date.fromisoformat(d) if d else None
             for d in conn.execute(
-                "SELECT min(rate_date), max(rate_date) FROM fx_rate WHERE currency = ?", (cur,)
+                "SELECT min(rate_date), max(rate_date) FROM fx_rate"
+                " WHERE currency = ? AND rate_date <= ?",
+                (cur, last_day(today).isoformat()),
             ).fetchone()
         )
         if first is not None and first <= start and last is not None and last >= today:
@@ -354,8 +365,9 @@ def update_history(
             continue
         span = conn.execute(
             "SELECT min(price_date), max(price_date) FROM price_history"
-            " WHERE asset_id = ? AND source = 'yahoo'",  # jamais la date d'une valeur saisie
-            (asset.id,),
+            # jamais la date d'une valeur saisie, ni un jour futur (D-184)
+            " WHERE asset_id = ? AND source = 'yahoo' AND price_date <= ?",
+            (asset.id, last_day(today).isoformat()),
         ).fetchone()
         first, last = (date.fromisoformat(d) if d else None for d in span)
         whole_begin = _whole_begin(asset, start, today)

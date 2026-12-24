@@ -6,7 +6,7 @@ remplacent par un faux transport (aucun accès réseau pendant les tests).
 """
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 import httpx2
@@ -47,12 +47,27 @@ def new_client(transport: httpx2.BaseTransport | None = None) -> httpx2.Client:
     )
 
 
+def _number(text: str) -> Decimal:
+    """Nombre d'une réponse JSON. Un exposant démesuré (« 1e999999999 ») bloquerait le premier
+    calcul en entier : réponse refusée (D-184)."""
+    value = Decimal(text)
+    if abs(value.as_tuple().exponent) > 1000:
+        raise ValueError("nombre démesuré")
+    return value
+
+
+def last_day(today: date) -> date:
+    """Dernier jour accepté dans une réponse : demain au plus, car il est déjà demain ailleurs.
+    Une date future resterait sinon « la plus récente » pour toujours (D-184)."""
+    return today + timedelta(days=1)
+
+
 def get_json(client: httpx2.Client, url: str, **kwargs) -> object:
     """GET puis JSON, nombres décimaux lus directement en Decimal (jamais de float)."""
     try:
         response = client.get(url, **kwargs)
         response.raise_for_status()
-        return response.json(parse_float=Decimal, parse_int=Decimal)
+        return response.json(parse_float=_number, parse_int=_number)
     except httpx2.HTTPStatusError as err:
         raise ProviderError(f"réponse HTTP {err.response.status_code}") from err
     except httpx2.HTTPError as err:

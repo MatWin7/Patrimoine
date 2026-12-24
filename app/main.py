@@ -8,7 +8,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
-from app import acces, db, diagnostic, profiles
+from app import acces, db, diagnostic, migrate, profiles
 from app.api import (
     aave,
     accounts,
@@ -51,7 +51,9 @@ async def lifespan(app: FastAPI):
             try:
                 db.init_db(profiles.db_file(profile))
             except RuntimeError as err:
-                unready_profiles[profile.id] = str(err)
+                unready_profiles[profile.id] = migrate.failures.get(
+                    profiles.db_file(profile), str(err)
+                )
     else:
         db.init_db()  # crée la base au premier lancement
     yield

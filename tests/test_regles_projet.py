@@ -43,8 +43,8 @@ def test_fichiers_texte_lus_en_utf8():
                 if "encoding" not in mots and not positionnel:
                     oublis.append(f"{fichier.relative_to(RACINE)}:{noeud.lineno}")
             elif nom == "open" and getattr(noeud.func, "value", None) is not None:
-                if getattr(noeud.func.value, "id", None) == "webbrowser":
-                    continue  # webbrowser.open(url) : pas un fichier
+                if getattr(noeud.func.value, "id", None) in ("webbrowser", "archive"):
+                    continue  # webbrowser.open(url) : pas un fichier ; zip : toujours des octets
                 mode = noeud.args[0] if noeud.args else None  # Path.open(mode)
                 if not (isinstance(mode, ast.Constant) and "b" in str(mode.value)):
                     if "encoding" not in mots:

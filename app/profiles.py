@@ -33,7 +33,7 @@ from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from app import datadir, db, private
+from app import base_check, datadir, db, private
 
 # Dossier des données de l'utilisateur, hors du code (D-119) : lu une fois au démarrage.
 DATA_DIR, DATA_ORIGIN = datadir.resolve()
@@ -384,12 +384,16 @@ def check_restored(path: Path, key: bytes | None = None) -> int:
         raise ProfileError("Ce fichier n'est pas une base de l'app (.db).") from err
     try:
         conn.execute("PRAGMA trusted_schema = OFF")
+        db.limit(conn, RESTORE_SECONDS)
+        base_check.check_schema(conn)
         if conn.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
             raise ProfileError("Ce fichier est abîmé : la restauration est refusée.")
         if key is not None and conn.execute("PRAGMA cipher_integrity_check").fetchall():
             raise ProfileError("Ce fichier est abîmé : la restauration est refusée.")
         rows = conn.execute("SELECT type, name FROM sqlite_master").fetchall()
         version = conn.execute("PRAGMA user_version").fetchone()[0]
+    except base_check.BadContent as err:
+        raise ProfileError(f"Restauration refusée : cette base contient {err}.") from err
     except db.DatabaseError as err:
         raise ProfileError("Ce fichier n'est pas une base de l'app (.db).") from err
     finally:
@@ -409,10 +413,23 @@ def check_restored(path: Path, key: bytes | None = None) -> int:
         if key is not None:
             db.remember_key(path, key)  # le temps de la mise à jour : db.migrate ouvre seul
         try:
-            db.migrate(path)
+            db.migrate(path, seconds=RESTORE_SECONDS)
+        except (*db.Error, RuntimeError) as err:
+            raise ProfileError(
+                "Restauration refusée : cette base ancienne ne peut pas être mise à jour."
+            ) from err
         finally:
             if key is not None:
                 db.forget_key(path)
+    # Après la mise à jour seulement : toutes les colonnes existent, sous leur nom actuel (D-184).
+    clean = path.with_name(f"{path.stem}-neuve.db")
+    try:
+        base_check.rebuild(path, clean, key=key.hex() if key else None, seconds=RESTORE_SECONDS)
+        os.replace(clean, path)
+    except base_check.BadContent as err:
+        raise ProfileError(f"Restauration refusée : cette base contient {err}.") from err
+    finally:
+        clean.unlink(missing_ok=True)
     return version
 
 
@@ -423,6 +440,7 @@ def check_restored(path: Path, key: bytes | None = None) -> int:
 EXPORT_MAGIC = b"Patrimoine profil chiffre v1\n"
 EXPORT_SUFFIX = ".patrimoine"
 EXPORT_HEADER_MAX = 16 * 1024
+RESTORE_SECONDS = 120  # par étape : une vraie base se vérifie en quelques secondes
 RESTORE_SLOT = ":restauration"  # compteur d'essais ratés des restaurations (jamais un id)
 RESTORE_CANDIDATES_MAX = 12  # enveloppes essayées pour une copie sans les siennes (~0,4 s chacune)
 
@@ -484,7 +502,18 @@ def _known_encryptions() -> list[dict]:
             enc = item.get("encryption") if isinstance(item, dict) else None
             if isinstance(enc, dict) and enc not in found:
                 found.append(enc)
-    return found[:RESTORE_CANDIDATES_MAX]
+    return found
+
+
+def _recovery_replaced(encryption: dict) -> bool:
+    """Clé de secours qu'un profil de cet ordinateur a eue et n'a plus (D-184) : elle a été
+    refaite, peut-être parce que quelqu'un l'avait vue. Un export d'avant la porte encore."""
+    old = clean_envelope(encryption.get("recovery"))
+    if old is None or any(
+        old == clean_envelope(p.encryption["recovery"]) for p in load() if p.encrypted
+    ):
+        return False
+    return any(old == clean_envelope(known.get("recovery")) for known in _known_encryptions())
 
 
 def _opens(path: Path, key: bytes) -> bool:
@@ -543,7 +572,9 @@ def restore(
     (sauvegarde d'un profil chiffré) : les enveloppes connues sur cet ordinateur sont essayées.
     Le profil restauré reste chiffré. Si les enveloppes qui l'ouvrent ne sont plus celles d'un
     profil (clé de secours refaite depuis, peut-être parce qu'elle avait fuité), la copie est
-    rechiffrée avec une nouvelle clé de données et une nouvelle clé de secours, rendue ici."""
+    rechiffrée avec une nouvelle clé de données et une nouvelle clé de secours, rendue ici. Un
+    export l'est aussi quand cet ordinateur sait que sa clé de secours a été refaite (D-184) ;
+    sinon, il garde la clé notée ce jour-là, et la page le dit."""
     if len(data) > RESTORE_MAX_BYTES:
         raise ProfileError("Fichier trop gros pour une base de l'app.")
     encryption, base = unpack_export(data)
@@ -558,7 +589,11 @@ def restore(
         if encryption is None and not db.is_encrypted(tmp):
             check_restored(tmp)
             return create(name, source=tmp), None
-        candidates = [encryption] if encryption is not None else _known_encryptions()
+        candidates = (
+            [encryption]
+            if encryption is not None
+            else _known_encryptions()[:RESTORE_CANDIDATES_MAX]
+        )
         if not candidates:
             raise ProfileError(
                 "Ce fichier n'est pas une base de l'app, ou une copie chiffrée dont la clé "
@@ -567,7 +602,7 @@ def restore(
         key, found, password = _restore_key(tmp, candidates, secret, new_password)
         check_restored(tmp, key=key)
         current = [p.encryption for p in load() if p.encryption]
-        if encryption is None and found not in current:
+        if (encryption is None and found not in current) or _recovery_replaced(found):
             data_key = secrets.token_bytes(DATA_KEY_BYTES)
             recovery = secrets.token_bytes(RECOVERY_BYTES)
             db.convert(tmp, fresh, source_key=key.hex(), target_key=data_key.hex())

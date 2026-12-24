@@ -179,7 +179,8 @@
       document.body.append(script);
       // Après le dernier fichier, showMessage (app.js) existe : message vert laissé avant le
       // rechargement (profil enregistré, supprimé...).
-      if (flash && src === APP_FILES.at(-1)) script.onload = () => showMessage(flash);
+      // Un message long contient un conseil : il reste affiché plus longtemps.
+      if (flash && src === APP_FILES.at(-1)) script.onload = () => showMessage(flash, flash.length > 100 ? "info" : false);
     }
   }
 
@@ -807,7 +808,9 @@
         const restored = await send(`/api/profiles/restore?name=${encodeURIComponent(restore.name.value)}`, { raw: await file.arrayBuffer(), extra });
         // Copie rechiffrée (D-168) : nouvelle clé de secours, montrée une seule fois.
         if (restored.recovery_key) await showRecoveryKey(restored.recovery_key, restored.name);
-        reloadWith(`Profil ${restored.name} restauré.`);
+        reloadWith(restored.recovery_from_export
+          ? `Profil ${restored.name} restauré. Sa clé de secours est celle du jour de l'export : si tu l'as changée depuis, refais-en une dans Réglages, carte Sécurité.`
+          : `Profil ${restored.name} restauré.`);
       } catch (err) {
         if (err.need) showSecret(err.need);
         showError($("profile-restore-error"), err.message);

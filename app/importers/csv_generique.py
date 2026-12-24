@@ -44,8 +44,11 @@ def decode(data: bytes) -> str:
         return data.decode("cp1252", errors="replace")
 
 
-def read_rows(text: str) -> list[list[str]]:
-    """Lignes du fichier, séparateur deviné sur le début du texte ; lignes vides ignorées."""
+def read_rows(text: str, *, nested: bool = False) -> list[list[str]]:
+    """Lignes du fichier, séparateur deviné sur le début du texte ; lignes vides ignorées.
+    `nested` : contenu d'un fichier dont chaque ligne était entre guillemets, relu une fois."""
+    if "\n" not in text:  # fins de ligne des anciens Mac
+        text = text.replace("\r", "\n")
     sample = text[:4096]
     try:
         dialect = csv.Sniffer().sniff(sample, delimiters=";,\t")
@@ -53,21 +56,32 @@ def read_rows(text: str) -> list[list[str]]:
     except csv.Error:
         # Un seul champ par ligne, ou échantillon ambigu : le plus fréquent l'emporte.
         delimiter = max(";,\t", key=sample.count)
-    rows = [
-        [cell.strip() for cell in row]
-        for row in csv.reader(io.StringIO(text), delimiter=delimiter)
-        if any(cell.strip() for cell in row)
-    ]
+    rows = []
+    try:
+        for row in csv.reader(io.StringIO(text), delimiter=delimiter):
+            cells = [cell.strip() for cell in row]
+            if not any(cells):
+                continue
+            rows.append(cells)
+            if len(rows) > MAX_ROWS + 1:
+                raise CsvError(
+                    f"Ce fichier a trop de lignes ({MAX_ROWS} au plus). "
+                    "Découpe-le en plusieurs fichiers."
+                )
+    except csv.Error:  # cellule de plus de 131 072 caractères, le plus souvent un guillemet ouvert
+        raise CsvError(
+            "Fichier illisible : une cellule est bien trop longue (guillemet jamais refermé ?)."
+        ) from None
     if not rows:
         raise CsvError("Ce fichier est vide.")
     # Chaque ligne entière entre guillemets (CSV ré-enregistré par Excel) : une seule cellule
     # par ligne, qui contient la vraie ligne ; on la relit.
-    if all(len(row) == 1 for row in rows) and any(sep in rows[0][0] for sep in ";,\t"):
-        return read_rows("\n".join(row[0] for row in rows))
-    if len(rows) > MAX_ROWS + 1:
-        raise CsvError(
-            f"Ce fichier a trop de lignes ({MAX_ROWS} au plus). Découpe-le en plusieurs fichiers."
-        )
+    if (
+        not nested
+        and all(len(row) == 1 for row in rows)
+        and any(sep in rows[0][0] for sep in ";,\t")
+    ):
+        return read_rows("\n".join(row[0] for row in rows), nested=True)
     return rows
 
 
