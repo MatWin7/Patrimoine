@@ -17,8 +17,8 @@ from datetime import date
 from decimal import Decimal
 
 from app import repository
-from app.models import Account, Asset, Operation
-from app.portfolio import ZERO, PositionError
+from app.models import CASH_ENTERED, Account, Asset, Operation
+from app.portfolio import CENT, ZERO, PositionError
 
 CLASSES = (
     "action", "etf", "fonds", "crypto", "obligation", "fonds_euros", "scpi", "or", "immobilier",
@@ -141,11 +141,12 @@ def class_problem(account: Account, asset: Asset) -> str | None:
 
 
 def line_problem(
-    account: Account, asset: Asset | None, op_type: str, day: date
+    account: Account, asset: Asset | None, op_type: str, day: date, *, funded: bool = False
 ) -> tuple[str, str] | None:
     """(règle, message) d'une opération impossible sur ce compte, vue seule : sans les autres
-    opérations. `op_type` : celui qui arrive sur le compte (l'arrivée d'un transfert se
-    contrôle comme « titres déjà détenus », celle d'un retrait comme un versement)."""
+    opérations. `funded` : retrait payé par une vente faite sur ce compte. `op_type` : celui qui
+    arrive sur le compte (l'arrivée d'un transfert se contrôle comme « titres déjà détenus »,
+    celle d'un retrait comme un versement)."""
     if asset is not None and op_type in ENTRIES:
         if message := class_problem(account, asset):
             return "classe", message
@@ -154,10 +155,14 @@ def line_problem(
             f"une crypto (« {asset.name} ») ne verse pas de dividende. Une récompense se saisit"
             " comme un achat, avec sa part offerte."
         )
-    if account.custody == "wallet" and op_type in ("versement", "retrait"):
+    if account.custody == "wallet" and (
+        op_type == "versement" or op_type == "retrait" and not funded
+    ):
         return "portefeuille", (
             f"« {account.name} » est un portefeuille personnel, il ne contient pas d'argent"
-            " en banque. Choisis la plateforme ou la banque concernée."
+            " en banque"
+            + (", sauf le produit d'une vente. " if op_type == "retrait" else ". ")
+            + "Choisis la plateforme ou la banque concernée."
         )
     # Titres déjà détenus : ils ont pu être achetés ailleurs, avant l'ouverture de ce compte.
     if account.opened_on and day < account.opened_on and op_type != "solde_initial":
@@ -233,7 +238,8 @@ def problems(
 
     for op in ops:
         account, asset = by_id[op.account_id], assets_by_id.get(op.asset_id)
-        if found := line_problem(account, asset, op.op_type, op.op_date):
+        funded = op.id not in account.unfunded
+        if found := line_problem(account, asset, op.op_type, op.op_date, funded=funded):
             add(op, account, *found)
         elif op.op_type == "dividende" and (account.id, op.asset_id) not in held:
             add(op, account, "orphelin", never_held(account, asset))
@@ -302,6 +308,42 @@ def guard(
             new = p.key not in before
         if new:
             raise CoherenceError(p.detail)
+
+
+def keep_cash(conn: sqlite3.Connection, old: Account, new: Account) -> None:
+    """Changement de type ou de devise vers un compte dont les espèces se déduisent des versements
+    (D-191) : refuse (`CoherenceError`) qu'elles changent sans que l'utilisateur ait indiqué
+    combien il a versé. Un champ « Versements » modifié l'emporte : c'est le total de sa banque."""
+    if new.kind in CASH_ENTERED:
+        return  # le solde du formulaire devient la référence
+    if old.currency != new.currency:
+        counted = (o for o in repository.list_operations(conn) if o.account_id == new.id)
+        if any(o.currency == old.currency for o in counted):
+            raise CoherenceError(
+                f"« {old.name} » a des opérations en {old.currency}, qui ne compteraient plus dans"
+                f" ses espèces. Change d'abord la devise de ses actifs, ou crée un autre compte en"
+                f" {new.currency}."
+            )
+    if old.kind == new.kind or abs(new.cash - old.cash) < CENT:
+        return
+    if new.deposits_before not in (ZERO, old.deposits_before):
+        return
+    change = f"Les espèces de « {old.name} » passeraient de {old.cash:.2f} à {new.cash:.2f}"
+    if new.cash > old.cash:
+        raise CoherenceError(
+            f"{change} {new.currency} : sur ce type de compte, elles se déduisent des opérations."
+            " Il manque sans doute un retrait : enregistre-le d'abord."
+        )
+    if new.kind == "immobilier":
+        raise CoherenceError(
+            f"{change} {new.currency} : un compte immobilier n'a pas de solde à saisir."
+            " Enregistre d'abord un retrait, par exemple vers un autre de tes comptes."
+        )
+    raise CoherenceError(
+        f"{change} {new.currency} : sur ce type de compte, elles se déduisent de ce que tu as"
+        " versé. Remplis « Versements » avec le total lu à ta banque, ou"
+        f" {repository.deposits_for(new, old.cash):.2f} {new.currency} pour garder ces espèces."
+    )
 
 
 def outside_eea(accounts: Iterable[Account], held: Iterable[tuple[int, Asset]]) -> list[tuple]:

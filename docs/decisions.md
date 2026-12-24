@@ -1629,4 +1629,23 @@ Complète D-121. Publier demandait de pousser une étiquette depuis un terminal,
 
 **Écarté.** Contraintes dans le schéma SQLite : elles demanderaient une migration, échoueraient sur les données existantes et ne sauraient pas dire quoi faire. Un simple avertissement à confirmer : l'utilisateur veut un refus.
 
-**Limites connues, antérieures à cette décision.** De l'argent peut encore disparaître d'un total sans avertissement quand on fusionne deux comptes à solde saisi, quand on change un livret ou un compte-titres en PEA, assurance-vie ou PER, ou quand on change la devise d'un compte-titres qui a des ventes. Le produit d'une vente faite sur un portefeuille crypto personnel ne peut pas en être retiré. À traiter à part.
+**Limites connues, antérieures à cette décision.** Fusion de comptes, changement de type ou de devise : voir D-191.
+
+## D-191 · 2026-12-24 · Fusion, type ou devise d'un compte : aucune somme ne disparaît
+
+**Pourquoi.** Les espèces d'un compte viennent de deux façons : un solde saisi puis les opérations suivantes (livret, compte-titres, crypto, Autre, D-041 et D-075), ou les versements et toutes les opérations (PEA, assurance-vie, PER, D-062). Passer d'une façon à l'autre, ou réunir deux comptes, perdait le solde saisi ou le champ « Versements », sans rien dire.
+
+**Réunir deux comptes** (suppression en déplaçant les opérations, D-074) : le compte gardé reçoit la somme des espèces des deux, lues juste avant.
+- Solde saisi à l'arrivée : la somme devient la référence. Sa date est celle du solde le plus récent : un dividende plus ancien, validé ensuite, y est déjà (D-171).
+- Espèces déduites à l'arrivée : les champs « Versements » s'additionnent. Si l'argent d'un compte se met alors à payer les achats de l'autre, les versements supposés avant la réunion deviennent des opérations « Versement », notées comme telles et à leur date : l'impôt du PER et de l'assurance-vie en dépend. Un solde saisi s'ajoute enfin au champ « Versements ».
+- Refus si le total serait faux : les opérations donnent plus d'espèces que le solde saisi (il manque un retrait), ou l'arrivée est un compte immobilier, sans champ où garder un solde.
+
+**Changer le type ou la devise.**
+- Vers un compte à solde saisi : le solde du formulaire devient la référence, même s'il n'a pas changé (les opérations d'avant n'y compteraient plus de la même façon).
+- Vers un PEA, une assurance-vie ou un PER : refus si les espèces changent alors que « Versements » est vide ou inchangé, avec le montant qui les garde. Un montant saisi l'emporte : c'est le total de la banque. Pas de remplissage d'office, ce champ sert à l'impôt.
+- Vers l'immobilier : refus tant qu'il reste un solde saisi, enregistrer d'abord un retrait.
+- Autre devise pour un PEA, une assurance-vie, un PER ou un compte immobilier : refus si des opérations sont dans l'ancienne, elles ne compteraient plus.
+
+**Portefeuille crypto personnel.** Un retrait est possible dans la limite des espèces que ses ventes ont laissées : l'app affichait le produit d'une vente sans permettre de l'envoyer vers une banque. Versement toujours refusé (D-104), comme un retrait lu dans un import, à saisir à la main.
+
+**Limite.** Changer la devise d'un actif convertit ses opérations (D-083) : sur un compte dans l'ancienne devise, hors crypto, elles ne comptent plus dans les espèces (D-041). Le solde est à ressaisir.

@@ -438,6 +438,189 @@ def test_demos_sans_anomalie(db_file, grand):
         assert coherence.current(conn) == []
 
 
+# --- Espèces conservées (D-191) --------------------------------------------------------------
+
+
+def especes(api, compte):
+    return D(next(a["cash"] for a in api.send("GET", "/api/accounts") if a["id"] == compte))
+
+
+def modifier(api, compte, kind, status=200, **champs):
+    """Le corps qu'envoie la fenêtre « Modifier » : tout le compte."""
+    old = next(a for a in api.send("GET", "/api/accounts") if a["id"] == compte)
+    body = {k: old[k] for k in ("name", "currency", "cash", "deposits_before", "opened_on")}
+    return api.send("PATCH", f"/api/accounts/{compte}", body | {"kind": kind, **champs}, status)
+
+
+def deplacer(api, compte, vers, status=204):
+    url = f"/api/accounts/{compte}?operations=deplacer&vers={vers}"
+    return api.send("DELETE", url, None, status)
+
+
+@pytest.mark.parametrize("sens", ["ancien vers recent", "recent vers ancien"])
+def test_fusion_de_livrets_additionne_les_soldes(api, sens):
+    a = api.compte("livret", "Livret A fictif", cash="1000")
+    api.argent(a, "versement", "100", 201, AUJOURDHUI)
+    b = api.compte("livret", "Livret B fictif", cash="500")
+    api.argent(a, "retrait", "50", 201, AUJOURDHUI, to_account_id=b)  # entre les deux : effacé
+    depart, arrivee = (a, b) if sens == "ancien vers recent" else (b, a)
+    deplacer(api, depart, arrivee)
+    assert especes(api, arrivee) == 1600
+    api.argent(arrivee, "retrait", "10", 201, AUJOURDHUI)  # et le solde bouge toujours
+    assert especes(api, arrivee) == 1590
+
+
+def test_fusion_garde_la_date_du_solde_le_plus_recent(api):
+    """Un dividende plus ancien que ce solde, validé après la fusion, y est déjà compté."""
+    a, b = api.compte("cto", "A fictif", cash="10"), api.compte("cto", "B fictif", cash="5")
+    with db.connection() as conn:
+        conn.execute("UPDATE account SET cash_date = '2026-01-15' WHERE id = ?", (a,))
+        conn.execute("UPDATE account SET cash_date = '2026-06-01' WHERE id = ?", (b,))
+    deplacer(api, a, b)
+    [compte] = api.send("GET", "/api/accounts")
+    assert (compte["cash"], compte["cash_date"]) == ("15", "2026-06-01")
+
+
+def test_fusion_de_livrets_sans_operation_ni_date(api):
+    """Solde seul, et livret d'avant la date de saisie du solde."""
+    a, b = api.compte("livret", "A fictif", cash="1000"), api.compte("livret", "B fictif")
+    with db.connection() as conn:
+        conn.execute("UPDATE account SET cash_date = NULL")
+    deplacer(api, a, b)
+    assert especes(api, b) == 1000
+
+
+@pytest.mark.parametrize("arrivee", ["cto", "pea", "assurance_vie"])
+@pytest.mark.parametrize("depart", ["cto", "pea", "livret"])
+def test_fusion_conserve_les_especes(api, depart, arrivee):
+    """Soldes saisis ou déduits des versements, avec des versements supposés des deux côtés."""
+    a, b = api.compte(depart, "Départ fictif"), api.compte(arrivee, "Arrivée fictive")
+    if depart == "livret":
+        api.argent(a, "versement", "300", 201)
+    else:
+        # 100 € payés par un versement supposé, la veille de la vente
+        api.titres(a, "etf", 201, jour=HIER - timedelta(days=1))
+        api.titres(a, "etf", 201, "vente", unit_price="130")
+    api.argent(b, "versement", "40", 201, jour=HIER - timedelta(days=5))
+    api.titres(b, "action", 201, jour=HIER - timedelta(days=3))
+    api.titres(b, "action", 201, "vente", unit_price="110")
+    total = especes(api, a) + especes(api, b)
+    assert total > 200
+    deplacer(api, a, b)
+    assert especes(api, b) == total
+
+
+def test_fusion_de_pea_garde_les_versements(api):
+    a = api.compte("pea", "PEA A fictif", deposits_before="1000")
+    b = api.compte("pea", "PEA B fictif", deposits_before="200")
+    api.titres(a, "etf", 201)
+    deplacer(api, a, b)
+    [compte] = api.send("GET", "/api/accounts")
+    assert (compte["cash"], compte["deposits"]) == ("1100", "1200")
+    assert compte["deposits_before"] == "1200"
+
+
+def test_fusion_garde_l_annee_des_versements_supposes(api):
+    """PER : les versements de l'année sont déductibles, leur date compte."""
+    a = api.compte("per", "PER A fictif")
+    b = api.compte("per", "PER B fictif", deposits_before="500")
+    api.titres(a, "etf", 201)  # 100 € supposés versés ce jour-là
+    deplacer(api, a, b)
+    [compte] = api.send("GET", "/api/accounts")
+    assert (compte["cash"], compte["deposits"], compte["deposits_before"]) == ("500", "600", "500")
+    [versement] = [o for o in api.operations() if o["op_type"] == "versement"]
+    assert (versement["op_date"], versement["amount"]) == (HIER.isoformat(), "100")
+
+
+def test_fusion_vers_un_compte_immobilier(api):
+    """Il n'a pas de champ où garder un solde : refus, rien n'est perdu."""
+    livret, immo = api.compte("livret", cash="1000"), api.compte("immobilier")
+    api.argent(livret, "versement", "1", 201)
+    assert "immobilier" in deplacer(api, livret, immo, 422)["detail"]
+    assert especes(api, livret) == 1001
+
+
+def test_fusion_refusee_si_le_total_serait_faux(api):
+    """Solde remis à zéro après une vente (argent parti sans retrait saisi) : dans un PEA, les
+    espèces se déduisent des opérations et cet argent reviendrait."""
+    cto, pea = api.compte("cto"), api.compte("pea")
+    api.titres(cto, "etf", 201, jour=HIER - timedelta(days=1))
+    api.titres(cto, "etf", 201, "vente")
+    modifier(api, cto, "cto", cash="0")
+    detail = deplacer(api, cto, pea, 422)["detail"]
+    assert detail.startswith("Déplacement refusé") and "100.00 EUR" in detail
+    # De même en changeant son type : l'argent reviendrait.
+    assert "Il manque sans doute un retrait" in modifier(api, cto, "pea", 422)["detail"]
+    assert especes(api, pea) == 0 and len(api.send("GET", "/api/accounts")) == 2
+
+
+@pytest.mark.parametrize("kind", ["pea", "assurance_vie", "per"])
+def test_livret_change_en_compte_a_versements(api, kind):
+    livret = api.compte("livret", cash="1000")
+    api.argent(livret, "retrait", "200", 201, AUJOURDHUI)
+    detail = modifier(api, livret, kind, 422, cash="0", deposits_before="0")["detail"]
+    assert "de 800.00 à 0.00 EUR" in detail and "ou 1000.00 EUR" in detail
+    assert especes(api, livret) == 800
+    modifier(api, livret, kind, cash="0", deposits_before="1000")
+    assert especes(api, livret) == 800
+
+
+def test_changement_de_type_avec_un_total_verse_indique(api):
+    """Total versé lu à la banque : c'est lui qui compte, même s'il donne moins d'espèces."""
+    cto = api.compte("cto", cash="1000")
+    modifier(api, cto, "pea", cash="0", deposits_before="700")
+    assert especes(api, cto) == 700
+
+
+def test_compte_avec_des_especes_change_en_immobilier(api):
+    cto = api.compte("cto", cash="1000")
+    assert "retrait" in modifier(api, cto, "immobilier", 422, cash="0")["detail"]
+    api.argent(cto, "retrait", "1000", 201, AUJOURDHUI)
+    modifier(api, cto, "immobilier", cash="0")
+
+
+def test_changer_la_devise_garde_le_solde_affiche(api):
+    cto = api.compte("cto", cash="1000")
+    api.titres(cto, "etf", 201)
+    api.titres(cto, "etf", 201, "vente", unit_price="600")
+    assert especes(api, cto) == 1500
+    modifier(api, cto, "cto", currency="USD")
+    assert especes(api, cto) == 1500
+    pea = api.compte("pea", deposits_before="1000")
+    api.titres(pea, "etf", 201)
+    api.titres(pea, "etf", 201, "vente", unit_price="600")
+    assert "opérations en EUR" in modifier(api, pea, "pea", 422, currency="USD")["detail"]
+    vide = api.compte("pea", "PEA vide fictif", deposits_before="1000")
+    modifier(api, vide, "pea", currency="USD")
+    assert especes(api, vide) == 1000
+
+
+def test_livret_devenu_pea_puis_compte_titres(api):
+    """Le vieux solde du livret ne revient pas."""
+    compte = api.compte("livret", cash="1000")
+    modifier(api, compte, "pea", cash="0", deposits_before="1000")
+    api.argent(compte, "retrait", "400", 201, AUJOURDHUI)
+    modifier(api, compte, "cto")
+    assert especes(api, compte) == 600
+
+
+def test_retirer_le_produit_d_une_vente_d_un_portefeuille(api):
+    ledger = api.compte("crypto", "Ledger fictif", custody="wallet")
+    banque = api.compte("livret")
+    api.titres(ledger, "crypto", 201, jour=HIER - timedelta(days=2))
+    api.argent(ledger, "retrait", "50", 422, to_account_id=banque)  # rien n'a été vendu
+    api.titres(ledger, "crypto", 201, "vente", unit_price="150")
+    api.argent(ledger, "retrait", "150", 422, HIER - timedelta(days=1))  # avant la vente
+    api.argent(ledger, "retrait", "151", 422, to_account_id=banque)  # plus que la vente
+    api.argent(ledger, "retrait", "150", 201, to_account_id=banque)
+    assert (especes(api, ledger), especes(api, banque)) == (0, 150)
+    api.argent(ledger, "versement", "10", 422)
+    assert api.anomalies() == []
+    # L'actif peut partir avec ses opérations ; le retrait qui reste est signalé.
+    api.send("DELETE", f"/api/assets/{api.actif('crypto')}?operations=supprimer", None, 204)
+    assert len(api.anomalies()) == 1
+
+
 # --- Aucune route oubliée --------------------------------------------------------------------
 
 ECRITURES = {
