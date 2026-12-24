@@ -60,6 +60,18 @@ def test_vue_d_ensemble_affiche_le_patrimoine(page):
 
 def test_alerte_du_jour_cite_chaque_actif_une_fois(page):
     """Le Bitcoin fictif, détenu sur deux comptes, n'est cité qu'une fois."""
+
+    # Variation imposée : celle de la démo change avec la date et reste parfois sous le seuil.
+    def forte_variation(route):
+        reponse = route.fetch()
+        donnees = reponse.json()
+        lignes = [p for p in donnees["positions"] if p["asset"] == "Bitcoin fictif"]
+        assert len(lignes) == 2
+        for ligne in lignes:
+            ligne["day_change_pct"] = "5.00"
+        route.fulfill(response=reponse, json=donnees)
+
+    page.route("**/api/portfolio*", forte_variation)
     page.goto(f"{page.adresse}/#apercu")
     alerte = page.locator("#alert [data-text]")
     expect(alerte).to_contain_text("Bitcoin fictif")
