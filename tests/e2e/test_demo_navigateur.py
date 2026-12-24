@@ -245,6 +245,21 @@ def test_logo_noir_ou_blanc_garde_un_fond_lisible(page, tmp_path):
     }
 
 
+def test_point_de_couleur_devant_le_logo(page):
+    """D-193 : la couleur des graphiques reste visible, qu'il y ait un logo ou des initiales."""
+    page.goto(f"{page.adresse}/#gerer")
+    for liste in ("accounts-list", "assets-list"):
+        page.wait_for_function(  # couleurs posées quand les parts sont chargées
+            """(liste) => {
+              const points = [...document.querySelectorAll(`#${liste} .badge .dot`)];
+              return new Set(points.map((p) => getComputedStyle(p).backgroundColor)).size > 2;
+            }""",
+            arg=liste,
+        )
+    expect(page.locator("#debts-list .logo").first).to_be_visible()
+    expect(page.locator("#debts-list .dot")).to_have_count(0)
+
+
 def test_boutons_des_dettes_entiers(page):
     page.goto(f"{page.adresse}/#gerer")
     expect(page.locator("#debts-list tr").first).to_be_visible()

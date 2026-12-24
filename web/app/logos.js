@@ -1,5 +1,5 @@
 // --- Logos des actifs, comptes et dettes (D-173, D-193) -----------------------------------
-// Devant un nom : son logo, sinon ses initiales sur un fond de sa couleur dans les graphiques.
+// Devant un nom : un point de sa couleur dans les graphiques, puis son logo, sinon ses initiales.
 // Les images viennent de l'app ou de la base du profil, jamais d'un autre site.
 
 let logos = {}; // {id de l'actif: {source, src}}
@@ -53,7 +53,7 @@ function paintTone(el, img, src) {
 }
 
 function paintBadge(el, name, color, src) {
-  el.style.setProperty("--tint", color);
+  el.previousElementSibling?.style.setProperty("--tint", color);
   // Initiales hors du texte de la page (attribut lu par la feuille de style) : ni le tri, ni la
   // copie, ni un lecteur d'écran ne les ajoutent au nom.
   el.dataset.initials = src ? "" : initials(name);
@@ -69,12 +69,16 @@ function paintBadge(el, name, color, src) {
 }
 
 function badge(kind, name, id = "") {
-  const el = document.createElement("span");
-  el.className = "logo";
-  el.setAttribute("aria-hidden", "true");
+  const [box, dot, el] = ["badge", "dot", "logo"].map((className) => {
+    const span = document.createElement("span");
+    span.className = className;
+    return span;
+  });
+  box.setAttribute("aria-hidden", "true");
   Object.assign(el.dataset, { kind, name, id });
+  box.append(...(kind === "debt" ? [] : [dot]), el); // une dette n'a pas de couleur dans les graphiques
   repaintBadge(el);
-  return el;
+  return box;
 }
 const assetBadge = (name) => badge("asset", name);
 const accountBadge = (name) => badge("account", name);

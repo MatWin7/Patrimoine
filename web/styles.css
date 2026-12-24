@@ -405,11 +405,11 @@ label.inline input { padding: var(--s-2) var(--s-2); }
 .color-pick { display: flex; align-items: center; gap: var(--s-1); }
 .color-pick select { flex: 1; }
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: var(--s-2); vertical-align: 1px; }
-/* Logo ou initiales d'un actif (D-173), cerclé de sa couleur dans les graphiques (--tint). */
+/* Logo ou initiales d'un actif, d'un compte ou d'une dette (D-173, D-193). */
 .logo {
   --logo-size: 24px; display: inline-flex; align-items: center; justify-content: center; flex: none; overflow: hidden;
   box-sizing: border-box; width: var(--logo-size); height: var(--logo-size); margin-right: var(--s-2); vertical-align: middle;
-  border-radius: var(--r-xs); background: color-mix(in srgb, var(--tint) 24%, var(--surface));
+  border-radius: var(--r-xs); background: var(--surface-2);
 }
 .logo::before { content: attr(data-initials); font-size: calc(var(--logo-size) * 0.4); font-weight: 600; line-height: 1; color: var(--text); }
 /* Logo posé à même la page (D-193) ; un fond seulement quand il s'y perdrait : blanc sous un logo
@@ -418,6 +418,9 @@ label.inline input { padding: var(--s-2) var(--s-2); }
 :root[data-theme="dark"] .logo.tone-dark, :root:not([data-theme="dark"]) .logo.tone-light { padding: 2px; background: var(--logo-plate); }
 .logo.has-image::before { content: none; }
 .logo img { width: 100%; height: 100%; object-fit: contain; }
+/* Point de la couleur des graphiques, puis logo ou initiales. */
+.badge { display: inline-flex; align-items: center; vertical-align: middle; }
+.badge .dot { flex: none; background: var(--tint); }
 .logo-pick { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
 .logo-pick .lab { color: var(--text-2); font-size: var(--t-sm); }
 .logo-pick .big-logo { --logo-size: 40px; }
