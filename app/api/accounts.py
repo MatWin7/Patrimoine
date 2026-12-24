@@ -73,7 +73,8 @@ def create_account(body: AccountIn) -> dict:
 def update_account(account_id: int, body: AccountIn) -> dict:
     try:
         with db.connection() as conn:
-            if repository.get_account(conn, account_id) is None:
+            old = repository.get_account(conn, account_id)
+            if old is None:
                 raise HTTPException(status_code=404, detail="Compte introuvable. Recharge la page.")
             # Type, devise, garde ou date d'ouverture : ses opérations doivent rester possibles.
             with coherence.guard(conn):
@@ -91,6 +92,7 @@ def update_account(account_id: int, body: AccountIn) -> dict:
                 )
                 _set_custody(conn, account, body, created=False)
             account = repository.get_account(conn, account_id)
+            coherence.keep_cash(conn, old, account)
     except db.IntegrityError as err:
         raise conflict(err) from err
     return account_out(account)
@@ -111,7 +113,7 @@ def _remove(kind: str, item_id: int, operations: str | None, vers: int | None) -
         if item is None:
             raise HTTPException(status_code=404, detail=f"{noun} introuvable. Recharge la page.")
         used = repository.count_operations(conn, **{f"{kind}_id": item_id})
-    if not used:
+    if not used and operations != "deplacer":
         with db.connection() as conn:
             (repository.delete_account if kind == "account" else repository.delete_asset)(
                 conn, item_id
@@ -139,8 +141,9 @@ def _remove(kind: str, item_id: int, operations: str | None, vers: int | None) -
     try:
         # Suppression d'un compte qui avait alimenté un livret, ou envoyé des titres à un autre : le
         # livret peut passer sous zéro, un dividende rester sans titre. Pas de refus, le compte ne
-        # pourrait plus partir ; « Santé des données » le dit.
-        ignore = () if target else ("solde", "orphelin")
+        # pourrait plus partir ; « Santé des données » le dit. De même un retrait d'un portefeuille
+        # personnel, si l'actif dont la vente l'avait payé s'en va.
+        ignore = () if target else ("solde", "orphelin", "portefeuille")
         with db.connection() as conn, coherence.guard(conn, ignore=ignore):
             repository.remove_with_operations(
                 conn, f"{kind}_id", item_id, target.id if target else None

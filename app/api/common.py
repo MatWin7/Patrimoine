@@ -54,7 +54,7 @@ def conflict(err: sqlite3.IntegrityError) -> HTTPException:
 
 def account_out(account: Account) -> dict:
     out = asdict(account)
-    del out["cash_backdated"]  # ne sert qu'au contrôle des opérations
+    del out["cash_backdated"], out["unfunded"]  # ne servent qu'au contrôle des opérations
     out["cash"] = plain(account.cash)  # jamais de float en JSON
     out["cash_date"] = account.cash_date.isoformat() if account.cash_date else None
     out["opened_on"] = account.opened_on.isoformat() if account.opened_on else None

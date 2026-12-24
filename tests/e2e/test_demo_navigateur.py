@@ -383,3 +383,21 @@ def test_modifier_garde_l_arrivee_d_un_ancien_transfert(page):
         }"""
     )
     assert garde[0] == garde[1]
+
+
+def test_changer_un_livret_en_pea_ne_perd_pas_son_solde(page):
+    """D-191 : refus avec le montant à indiquer, la fenêtre reste ouverte et rien n'est perdu."""
+    page.goto(f"{page.adresse}/#gerer")
+    expect(page.locator("#new-operation [name=account_id] option").first).to_be_attached()
+    page.evaluate("openAccount(lists.accounts.find((a) => a.kind === 'livret'))")
+    avant = page.evaluate("lists.accounts.find((a) => a.kind === 'livret').cash")
+    dialogue = page.locator("#dlg-account")
+    dialogue.locator("[name=kind]").select_option("pea")
+    dialogue.locator("button[type=submit]").click()
+    expect(page.get_by_text("Remplis « Versements »")).to_be_visible()
+    expect(dialogue).to_be_visible()
+    livrets = page.evaluate(
+        "api('/api/accounts').then((l) => l.filter((a) => a.kind === 'livret').map((a) => a.cash))"
+    )
+    assert avant in livrets
+    page.problemes[:] = [p for p in page.problemes if "status of 422" not in p]

@@ -57,7 +57,10 @@ const LEAVING = ["vente", "transfert_sortant"];
 function restrictTypes(form) {
   const account = lists.accounts.find((a) => String(a.id) === form.account_id.value);
   let allowed = TYPES_BY_KIND[account?.kind] ?? form.typeOptions.map((o) => o.value);
-  if (account && isWallet(account)) allowed = allowed.filter((t) => !CASH_TYPES.includes(t));
+  // Portefeuille personnel : pas d'argent en banque, sauf le produit d'une vente, à retirer (D-191).
+  if (account && isWallet(account)) {
+    allowed = allowed.filter((t) => !CASH_TYPES.includes(t) || (t === "retrait" && Number(account.cash) >= 0.01));
+  }
   // Titres enregistrés à tort sur un livret, avant ce contrôle : ils peuvent en sortir.
   if (account?.kind === "livret" && enteredAssets(account).size) allowed = [...allowed, ...LEAVING];
   const current = form.op_type.value;
