@@ -10,7 +10,7 @@ from typing import Annotated
 import httpx2
 from fastapi import APIRouter, HTTPException, Query
 
-from app import config, db, defi, defi_sync, prices, providers, repository
+from app import coherence, config, db, defi, defi_sync, prices, providers, repository
 from app.api.common import backup_before_delete, money_or_none, offline_state, pct, quantity_text
 from app.api.deps import HttpClient
 from app.api.operations import save_operation
@@ -202,6 +202,8 @@ def create_aave_line(body: DefiLineIn, client: HttpClient) -> list[dict]:
             )
         if asset.asset_class != "crypto":
             raise HTTPException(status_code=422, detail="Seul un actif crypto peut être suivi.")
+        if message := coherence.class_problem(account, asset):
+            raise HTTPException(status_code=422, detail=message[0].upper() + message[1:])
         try:
             defi_sync.create_line(
                 conn,
@@ -299,7 +301,8 @@ def _defi_move(
             note="Retrait d'Aave",
             **common,
         )
-    return save_operation(conn, trade)
+    with coherence.guard(conn):
+        return save_operation(conn, trade)
 
 
 @router.post("/api/aave/lines/{line_id}/moves", status_code=201)

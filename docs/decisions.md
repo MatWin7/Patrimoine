@@ -1604,3 +1604,29 @@ Complète D-121. Publier demandait de pousser une étiquette depuis un terminal,
 **Écarté.** Fusion automatique des PR sans risque : elles sont trop rares pour le gain. Relecture par un service extérieur sur chaque PR : réservée aux offres d'équipe.
 
 **Limite.** Chaque relecture consomme du quota : à retirer si elle ne trouve rien d'utile sur une dizaine de PR.
+
+## D-189 · 2026-12-24 · Une opération enregistrée est une opération possible
+
+**Pourquoi.** À l'essai de la préversion sur Mac, l'app a accepté un achat d'ETF sur un livret A. Le formulaire filtrait les types et les actifs selon le compte (D-103), mais pas quand le livret était le premier compte de la liste, et le serveur ne contrôlait rien.
+
+**Principe.** `app/coherence.py` tient une seule table (classes admises par type de compte) et une seule liste de contrôles (`problems`). `coherence.guard(conn)` entoure toute écriture de l'API : il compare les situations impossibles avant et après, et refuse (422, rien n'est écrit) si l'écriture en crée une. Comparer plutôt que vérifier la seule opération couvre d'un coup l'ajout, la modification, le transfert, le changement de type d'un compte ou de classe d'un actif, le déplacement avant suppression et l'import. Un test lit `app/api/` et échoue si une route qui écrit oublie le contrôle.
+
+**Refusé, car impossible :**
+- un actif dans un compte qui ne peut pas le contenir : rien sur un livret ; ni crypto, ni fonds euros, ni SCPI, ni or, ni immobilier sur un PEA ; ni crypto, ni fonds euros, ni bien immobilier sur un compte-titres ; pas d'action ni d'ETF sur un compte crypto (une action « tokenisée » est une crypto) ; pas de crypto en direct dans une assurance-vie ou un PER ;
+- des titres transférés vers un PEA depuis autre chose qu'un PEA (il ne reçoit que de l'argent) ; « Autre » passe, ce peut être un PEA ailleurs ;
+- un livret sous zéro (voir plus bas pour un retrait daté d'avant le solde saisi) ; un versement ou un retrait sur un portefeuille crypto personnel (D-104) ;
+- une opération avant l'ouverture du compte, sauf « titres déjà détenus » (achetés ailleurs avant) ; une date d'ouverture ou un capital restant dû daté du futur ;
+- un dividende d'un actif jamais entré sur ce compte, ou d'une crypto (une récompense est un achat offert, D-092) ;
+- un virement entre deux comptes de devises différentes, ou un changement de devise d'un compte qui a des mouvements d'argent : ces montants disparaissaient du patrimoine sans rien dire (hors comptes crypto, convertis par D-085).
+
+**Accepté, car l'app ne peut pas savoir :** l'éligibilité exacte d'un titre au PEA (une action à l'ISIN hors de l'EEE est signalée « à vérifier » dans Santé des données), les supports d'un contrat, les obligations sur un PEA (PEA-PME), une SCI en assurance-vie, un dividende daté d'avant le premier achat saisi, les plafonds de versement. Un achat sans assez d'espèces compte toujours un versement supposé (D-062, D-075). Un retrait de livret daté d'avant la saisie de son solde passe aussi : ce solde, lu à la banque, le comprenait peut-être déjà. Le refus attend un découvert certain, avec ou sans ces vieilles opérations (`cash_backdated`).
+
+**Données d'avant.** Rien n'est modifié ni supprimé. Santé des données liste chaque situation impossible, en alerte. Elle ne bloque pas le reste : seule une nouvelle anomalie est refusée, et la ligne fautive peut être corrigée, supprimée, vendue ou transférée. Une opération modifiée doit devenir possible ; un dividende que sa correction laisse sans titre ne la bloque pas (achat et dividende sur le mauvais compte se corrigent l'un après l'autre). Une suppression n'est jamais refusée à cause du solde d'un livret quand elle retire des titres ou un compte entier (sinon un achat et une vente mis à tort sur un livret ne partiraient plus) ; Santé des données le signale alors.
+
+**Import.** Une ligne impossible est « erreur » dans l'aperçu, avec la raison ; les autres s'importent. Un compte d'arrivée impossible est dit dans son bloc « Fonds sortis » et bloque la validation. Les dividendes détachés avant l'ouverture du compte ne sont plus proposés (D-171). Le solde négatif d'un livret n'y bloque pas : un historique peut précéder le solde saisi ; Santé des données le signale.
+
+**Formulaires.** `/api/accounts` donne `accepts` : les listes ne montrent que les actifs, types et comptes d'arrivée possibles, et les choix exclus sont retirés plutôt que masqués (Safari et la fenêtre Mac montrent une option masquée). Pour une vente, un transfert ou un dividende, seulement les actifs entrés sur le compte.
+
+**Écarté.** Contraintes dans le schéma SQLite : elles demanderaient une migration, échoueraient sur les données existantes et ne sauraient pas dire quoi faire. Un simple avertissement à confirmer : l'utilisateur veut un refus.
+
+**Limites connues, antérieures à cette décision.** De l'argent peut encore disparaître d'un total sans avertissement quand on fusionne deux comptes à solde saisi, quand on change un livret ou un compte-titres en PEA, assurance-vie ou PER, ou quand on change la devise d'un compte-titres qui a des ventes. Le produit d'une vente faite sur un portefeuille crypto personnel ne peut pas en être retiré. À traiter à part.

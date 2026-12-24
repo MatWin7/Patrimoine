@@ -6,7 +6,7 @@ from datetime import date
 
 from fastapi import APIRouter, HTTPException
 
-from app import db, prices, repository
+from app import coherence, db, prices, repository
 from app import recurring as dca
 from app.api.common import operation_out, price_text
 from app.portfolio import PositionError
@@ -75,7 +75,7 @@ def list_recurring() -> dict:
 
 
 def _save_recurring(body: RecurringIn, recurring_id: int | None = None) -> dict:
-    with db.connection() as conn:
+    with db.connection() as conn, coherence.guard(conn):
         if recurring_id is not None and repository.get_recurring(conn, recurring_id) is None:
             raise HTTPException(
                 status_code=404, detail="Achat programmé introuvable. Recharge la page."
@@ -142,7 +142,7 @@ def _oldest_due(conn, recurring_id: int, due_date: date) -> dict:
 def confirm_recurring(recurring_id: int, body: RecurringConfirmIn) -> dict:
     """Enregistre l'achat de l'échéance, avec le prix et la quantité réellement exécutés."""
     try:
-        with db.connection() as conn:
+        with db.connection() as conn, coherence.guard(conn):
             r = _oldest_due(conn, recurring_id, body.due_date)
             asset = repository.get_asset(conn, r["asset_id"])
             op = repository.create_operation(

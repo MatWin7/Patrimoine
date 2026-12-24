@@ -19,7 +19,7 @@ from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal
 
-from app import dividends, repository, valuations
+from app import coherence, dividends, repository, valuations
 from app.importers.csv_generique import CsvLine
 from app.models import Account, Asset, Operation
 from app.portfolio import PositionError, RateHistory, compute_positions
@@ -157,6 +157,10 @@ def prepare(
                 )
             out.append(Prepared(line, "erreur", message, account=account, asset=asset))
             continue
+        if found := coherence.line_problem(account, asset, line.op_type, line.op_date):
+            message = found[1][0].upper() + found[1][1:]
+            out.append(Prepared(line, "erreur", message, asset, account=account))
+            continue
         if line.snapshot and line.quantity is None:
             # Valeur saisie (D-056) : le montant devient des parts au dernier prix connu, comme
             # dans le formulaire ; un titre coté doit avoir sa quantité.
@@ -202,7 +206,27 @@ def prepare(
     out = _validated_dividends(conn, out, operations)
     # Positions d'une fusion : en actions d'aujourd'hui (D-163), comme tous les calculs ;
     # `operations` (telles que saisies) sert aux doublons, comparées aux lignes du relevé.
-    return _price_mergers(out, operations if adjusted is None else adjusted)
+    out = _price_mergers(out, operations if adjusted is None else adjusted)
+    return _orphan_dividends(out, operations)  # en dernier : une fusion refusée n'apporte rien
+
+
+def _orphan_dividends(prepared: list[Prepared], operations: list[Operation]) -> list[Prepared]:
+    """Dividende d'un actif que le compte n'a jamais détenu, ni dans l'app ni dans le fichier."""
+    held = {(o.account_id, o.asset_id) for o in operations if o.op_type in coherence.ENTRIES}
+    held |= {(o.to_account_id, o.asset_id) for o in operations if o.to_account_id}
+    held |= {
+        (p.account.id, p.asset.id)
+        for p in prepared
+        if p.status == "ok" and p.csv.op_type in coherence.ENTRIES
+    }
+    return [
+        replace(p, status="erreur", message=coherence.never_held(p.account, p.asset))
+        if p.status == "ok"
+        and p.csv.op_type == "dividende"
+        and (p.account.id, p.asset.id) not in held
+        else p
+        for p in prepared
+    ]
 
 
 def _validated_dividends(

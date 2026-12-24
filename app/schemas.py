@@ -140,6 +140,13 @@ class AccountIn(Entree):
     custody: Literal["exchange", "wallet"] | None = None
     abroad: bool | None = None
 
+    @field_validator("opened_on")
+    @classmethod
+    def ouvert_au_plus_tard_aujourdhui(cls, value: date | None) -> date | None:
+        if value is not None and value > date.today():
+            raise ValueError("La date d'ouverture ne peut pas être dans le futur.")
+        return value
+
     @field_validator("cash", "deposits_before")
     @classmethod
     def nombre_fini(cls, value: Decimal) -> Decimal:
@@ -783,6 +790,11 @@ class DebtBalanceIn(Entree):
 
     balance_date: date
     balance: Decimal = Field(ge=0)
+
+    @field_validator("balance_date")
+    @classmethod
+    def pas_dans_le_futur(cls, value: date) -> date:
+        return TradeIn.pas_dans_le_futur(value)
 
     @field_validator("balance")
     @classmethod

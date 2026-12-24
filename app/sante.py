@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
 
+from app import coherence
 from app.models import CASH_ENTERED, Account, Asset, Operation
 from app.splits import Probable
 
@@ -32,7 +33,8 @@ APERCU = ("apercu", "Vue d'ensemble")
 
 @dataclass(frozen=True)
 class Point:
-    check: str  # clé stable : cours, taux, transfert, division, echeance, categorie, compte
+    # Clé stable : cours, taux, transfert, division, echeance, categorie, compte, impossible, pea
+    check: str
     severity: str
     label: str  # nom court du contrôle, affiché
     subject: str  # actif, compte ou devise concerné
@@ -130,6 +132,48 @@ def transfers_without_arrival(
             _point("transfert", ALERTE, what, account.name if account else "?", detail, POSITIONS)
         )
     return out
+
+
+def impossible(
+    found: Iterable[coherence.Problem], accounts: dict[int, Account], assets: dict[int, Asset]
+) -> list[Point]:
+    """Situations impossibles déjà enregistrées (D-189) : l'app les refuse désormais, celles
+    d'avant restent telles quelles. Une ligne par règle, compte et actif, la première opération à
+    l'appui. Un livret à découvert parce que des titres y ont été « achetés » : seuls les titres
+    sont signalés, le reste en découle."""
+    found = list(found)
+    misplaced = {p.account_id for p in found if p.rule == "classe"}
+    groups: dict[tuple, list[coherence.Problem]] = {}
+    for p in found:
+        if p.rule == "solde" and p.account_id in misplaced:
+            continue
+        groups.setdefault((p.rule, p.account_id, p.asset_id), []).append(p)
+    out = []
+    for (rule, account_id, asset_id), items in groups.items():
+        where = GERER if rule in ("solde", "programme") else POSITIONS
+        subject = assets[asset_id].name if asset_id else accounts[account_id].name
+        more = f" (et {len(items) - 1} autres opérations)" if len(items) > 2 else ""
+        more = more or (" (et une autre opération)" if len(items) == 2 else "")
+        detail = items[0].detail + more
+        out.append(_point("impossible", ALERTE, "Opération impossible", subject, detail, where))
+    return out
+
+
+def pea_outside_eea(found: Iterable[tuple[Account, Asset]]) -> list[Point]:
+    """Action d'un PEA à l'ISIN d'un pays hors de l'Espace économique européen : non éligible,
+    sauf si le siège de la société est ailleurs que ne le dit l'ISIN."""
+    return [
+        _point(
+            "pea",
+            INFO,
+            "PEA à vérifier",
+            asset.name,
+            f"ISIN {asset.isin[:2]} sur « {account.name} » : un PEA n'admet que des sociétés de"
+            " l'Union européenne ou de l'EEE.",
+            POSITIONS,
+        )
+        for account, asset in found
+    ]
 
 
 def uncategorized(held: Iterable[Asset]) -> list[Point]:

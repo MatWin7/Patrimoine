@@ -134,7 +134,7 @@ const decimalInput = (v) => v.replace(",", ".").replace(/\s/g, "");
 const aaveToday = () => new Date().toISOString().slice(0, 10);
 
 function fillOtherAccounts(select, excludeId, outside) {
-  const items = [{ id: "", name: outside }, ...aaveLists.accounts.filter((a) => a.id !== excludeId)];
+  const items = [{ id: "", name: outside }, ...aaveLists.accounts.filter((a) => a.id !== excludeId && a.accepts.includes("crypto"))];
   fillSelect(select, items, (a) => a.name);
 }
 
