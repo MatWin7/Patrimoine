@@ -217,7 +217,11 @@ def test_dividendes_a_valider(client):
 def test_dividendes_estimes_et_reperes(client):
     """D-172 : estimation des 12 prochains mois et repères d'un titre qui verse."""
     forecast = client.get("/api/income").json()["forecast"]
-    assert D(forecast["total"]) == sum(D(line["amount"]) for line in forecast["lines"]) > 0
+    amounts = [D(line["amount"]) for line in forecast["lines"]]
+    assert amounts and all(a > 0 for a in amounts)
+    # Le total arrondit la somme exacte, chaque ligne est arrondie à part : un demi-centime d'écart
+    # au plus par arrondi. Les montants de la démo changent avec la date du jour.
+    assert abs(D(forecast["total"]) - sum(amounts)) <= D("0.005") * (len(amounts) + 1)
     assert {"trimestriel", "annuel"} <= {line["rhythm"] for line in forecast["lines"]}
     assets = {a["name"]: a["id"] for a in client.get("/api/assets").json()}
     facts = client.get(f"/api/assets/{assets['Banque Alpha']}/facts").json()
