@@ -1579,3 +1579,16 @@ Même PR, deux défauts d'import sans lien avec la sécurité : une opération B
 **Écarté.** Rendre les contrôles Mac obligatoires (une pénurie bloquerait toute fusion). Retirer les tests Mac. Découper Windows en plusieurs travaux : le nom `tests (windows-latest)` est exigé par la règle de `main`.
 
 **Limite.** Un défaut propre à la puce Apple ne se voit plus dans les tests, seulement à la construction de l'app ou sur un vrai Mac.
+
+## D-187 · 2026-12-24 · Publier une version depuis un bouton
+
+Complète D-121. Publier demandait de pousser une étiquette depuis un terminal, donc un ordinateur. Demande de l'utilisateur : pouvoir le faire depuis GitHub, même sur un téléphone.
+
+- **Bouton** « Run workflow » (`workflow_dispatch`) sur `release.yml`, le même workflow que pour une étiquette poussée, avec les mêmes contrôles. Refusé ailleurs que sur `main`.
+- **Aucun champ à remplir** : l'étiquette est tirée de `app/version.py`, dont le numéro a déjà été relu dans une PR. Un numéro déjà étiqueté est refusé, donc un second appui ne republie rien.
+- **Étiquette posée à la fin**, par `gh release create --target`, sur le commit contrôlé. Un échec ne laisse ni étiquette ni page à supprimer. Une étiquette créée ainsi ne relance pas de workflow (règle de GitHub pour son propre jeton).
+- **Droits inchangés** : seul le travail `release` peut écrire, et il n'installe rien (D-185). Lancer un workflow demande le droit d'écriture sur le dépôt.
+
+**Écarté.** Accepter une release créée à la main sur le site : elle serait publique, sans les applications, pendant toute la construction.
+
+**Limite.** L'étiquette posée par le bouton est « légère » : elle n'a ni auteur ni message, contrairement à `git tag -a`.
