@@ -51,7 +51,9 @@ function cleanFilter() {
 
 const filterActive = () => lineFilter.lines.length > 0 || lineFilter.accounts.length > 0;
 
+// Lignes retirées et périmètre choisi (D-197), pour toute route qui les suit.
 function addExclude(params) {
+  params.set("scope", totalScope.scope);
   for (const key of lineFilter.lines) params.append("exclude_line", key);
   for (const id of lineFilter.accounts) params.append("exclude_account", id);
   return params;

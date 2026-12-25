@@ -57,10 +57,11 @@ def estimate(
     rates: dict[date, Decimal],
     checks: dict[date, Decimal],
     today: date,
+    daily: dict[date, Decimal] | None = None,
 ) -> Estimate | None:
     """Intérêts par mois d'une ligne suivie. `flows` : variation de quantité de chaque jour
     (dépôts, retraits, transferts), hors intérêts déjà estimés ; `checks` : soldes vérifiés.
-    None sans aucun taux connu."""
+    `daily`, s'il est donné, reçoit le solde de chaque soir. None sans aucun taux connu."""
     if not rates:
         return None
     days = sorted(rates)
@@ -88,6 +89,8 @@ def estimate(
             by_month[key] += checks[day] - balance
             balance = checks[day]
             verified.add(key)
+        if daily is not None:
+            daily[day] = balance
         day += timedelta(days=1)
 
     # Mois négatifs : ramenés à zéro, l'écart réduit les mois précédents.

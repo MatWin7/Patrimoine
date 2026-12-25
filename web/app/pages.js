@@ -231,17 +231,30 @@ let ttlMinutes = 5;
 // Ce que montre Vue d'ensemble : le filtre de lignes (D-069) et le périmètre financier (D-143)
 // demandent un second appel, servi par le cache des cours ; brut et net reprennent `portfolio`.
 async function overviewView(portfolio) {
-  const scope = totalScope.scope;
-  if (!filterActive() && scope !== "financier") return { ...portfolio, scope };
-  const params = filterActive() ? addExclude(new URLSearchParams()) : new URLSearchParams();
-  params.set("scope", scope);
-  return api(`/api/portfolio?${params}`);
+  for (;;) {
+    const scope = totalScope.scope;
+    const view = !filterActive() && scope !== "financier"
+      ? { ...portfolio, scope }
+      : await api(`/api/portfolio?${addExclude(new URLSearchParams())}`);
+    if (scope === totalScope.scope) return view; // sinon, choix changé pendant l'attente : on relit
+  }
 }
 
-// Changement de périmètre : seule la Vue d'ensemble est redessinée.
-async function refreshOverview() {
-  if (!lastPortfolio) return;
-  renderPortfolio(lastPortfolio, await overviewView(lastPortfolio));
+// Changement de périmètre (D-197) : d'abord ce que montre l'onglet ouvert. Un calcul après l'autre :
+// ensemble, ils se ralentissent sur le serveur et tout arrive en dernier.
+let scopeRun = 0;
+async function refreshScope() {
+  const run = ++scopeRun;
+  const openPage = () => (currentPage === "projection" ? refreshProjection() : PAGES[currentPage]?.());
+  const steps = currentPage === "performance" ? [refreshPerformance, openPage, refreshHistory]
+    : currentPage === "apercu" ? [refreshHistory, refreshPerformance]
+      : [openPage, refreshHistory, refreshPerformance];
+  if (lastPortfolio) steps.unshift(async () => renderPortfolio(lastPortfolio, await overviewView(lastPortfolio)));
+  for (const step of steps) {
+    if (run !== scopeRun) return; // un autre choix est arrivé entre-temps
+    // Une carte en échec n'empêche pas les suivantes de suivre le nouveau périmètre.
+    await Promise.resolve().then(step).catch((err) => showMessage(err.message, true));
+  }
 }
 
 async function refresh(force = false) {

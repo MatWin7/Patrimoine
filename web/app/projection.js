@@ -23,7 +23,9 @@ function syncBenchControls() {
 let lastBenchDates = null; // dates de la dernière comparaison affichée, donc valides (D-148)
 const benchCustom = () => ({ ticker: bench.custom, rate: bench.rate });
 
+let benchRun = 0; // une réponse arrivée après un autre choix est ignorée
 async function refreshBenchmark() {
+  const run = ++benchRun;
   if (!benchList.length) await loadBenchList();
   syncBenchControls();
   const ref = referenceParams(bench.choice, benchCustom());
@@ -41,13 +43,16 @@ async function refreshBenchmark() {
   try {
     data = await api(`/api/benchmark?${params}`);
   } catch (err) {
+    if (run !== benchRun) return;
     $("bench-status").textContent = `Comparaison indisponible : ${frenchError(err.message)}`;
     $("bench-kpis").replaceChildren();
     return;
   }
+  if (run !== benchRun) return;
   lastBenchDates = { start: data.start, end: data.end };
   // Date choisie ramenée par le serveur dans la période qui a des données : on garde la sienne.
-  if (data.start && ((bench.start && bench.start !== data.start) || (bench.end && bench.end !== data.end))) {
+  // Pas en Financier : elle peut avoir des données en Brut (D-197).
+  if (totalScope.scope !== "financier" && data.start && ((bench.start && bench.start !== data.start) || (bench.end && bench.end !== data.end))) {
     if (bench.start) bench.start = data.start;
     if (bench.end) bench.end = data.end;
     savePref(BENCH_KEY, bench);
@@ -61,9 +66,9 @@ async function refreshBenchmark() {
   const tone = (v) => (v ? toneClass(v) : "ok");
   const tiles = [];
   if (s) {
-    tiles.push(kpi("Ton portefeuille", formatPct(s.portfolio_performance), "performance sur la période", tone(s.portfolio_performance)));
+    tiles.push(kpi("Ton portefeuille", formatPct(s.portfolio_performance), `${totalScope.scope === "financier" ? "patrimoine financier" : "patrimoine brut"}, sur la période`, tone(s.portfolio_performance)));
     tiles.push(kpi(label, formatPct(s.benchmark_performance), isLivret ? "livret, intérêts capitalisés" : `indice (${data.ticker})`, tone(s.benchmark_performance)));
-    if (s.value_difference) tiles.push(kpi("Écart", formatPct(s.value_difference), benchVerdict(s, label), tone(s.value_difference)));
+    if (s.value_difference) tiles.push(kpi("Écart de valeur", formatPct(s.value_difference), benchVerdict(s, label), tone(s.value_difference)));
     if (s.portfolio_value) tiles.push(kpi("Valeur réelle", formatDecimal(s.portfolio_value, "EUR")));
     if (s.benchmark_value) tiles.push(kpi(isLivret ? "Si placé sur le livret" : "Si placé dans l'indice", formatDecimal(s.benchmark_value, "EUR"), "mêmes versements, mêmes dates"));
   }
@@ -75,7 +80,7 @@ async function refreshBenchmark() {
       : ["Un indice « prix » ne compte pas les dividendes, ta performance si : l'écart te favorise un peu.", ""];
   $("bench-status").replaceChildren(benchLine, ...(benchDetail ? [" ", makeTip(benchDetail)] : []));
   const points = data.points;
-  if (chartEmpty("chart-benchmark", points.length ? "" : "La comparaison partira de ta première opération.")) {
+  if (chartEmpty("chart-benchmark", points.length ? "" : emptyScope("La comparaison partira de ta première opération."))) {
     $("bench-status").replaceChildren();
     return;
   }
@@ -111,13 +116,12 @@ async function refreshBenchmark() {
   });
 }
 
-// Phrase sous « Écart » : qui fait mieux, et de combien de points de performance.
+// Phrase sous « Écart de valeur » : qui fait mieux.
 function benchVerdict(s, label) {
-  const pts = s.difference ? ` (${formatDecimal(signed(s.difference))} pts de perf.)` : "";
   if (/^-?0(\.0+)?$/.test(s.value_difference)) return `à égalité avec ${label}`;
   return s.value_difference.startsWith("-")
-    ? `${label} fait mieux que toi${pts}`
-    : `tu fais mieux que ${label}${pts}`;
+    ? `${label} fait mieux que toi`
+    : `tu fais mieux que ${label}`;
 }
 
 function changeBench(update) {
@@ -161,7 +165,9 @@ for (const [key, value] of Object.entries(loadPref(PROJ_KEY, {}))) {
   if (projForm.elements[key]) projForm.elements[key].value = value;
 }
 
+let projRun = 0;
 async function refreshProjection() {
+  const run = ++projRun;
   const f = Object.fromEntries(new FormData(projForm));
   savePref(PROJ_KEY, f);
   const rates = [f.r1, f.r2, f.r3].map((r) => cleanDecimal(r) ?? "0");
@@ -176,11 +182,12 @@ async function refreshProjection() {
     showMessage(`Projection : ${err.message}`, true);
     return;
   }
+  if (run !== projRun) return;
   const monthLabel = (m) => m.split("-").reverse().join("/"); // 2031-03 -> 03/2031
-  const tiles = [kpi("Point de départ", formatDecimal(data.start_value, "EUR"), "titres et espèces aujourd'hui")];
+  const tiles = [kpi("Point de départ", formatDecimal(data.start_value, "EUR"), `${scopeName()} aujourd'hui`)];
   data.scenarios.forEach((sc, i) => {
-    const reach = data.target ? (sc.reach ? `objectif atteint en ${monthLabel(sc.reach)}` : "objectif non atteint") : `à ${formatDecimal(sc.rate)} % par an`;
-    tiles.push(kpi(`${SCENARIOS[i].name} (${formatDecimal(sc.rate)} %)`, formatDecimal(sc.final, "EUR"), reach));
+    const reach = data.target ? (sc.reach ? `, objectif atteint en ${monthLabel(sc.reach)}` : ", objectif non atteint") : "";
+    tiles.push(kpi(SCENARIOS[i].name, formatDecimal(sc.final, "EUR"), `à ${formatDecimal(sc.rate)} % par an${reach}`));
   });
   tiles.push(kpi("Total versé", formatDecimal(data.invested.at(-1), "EUR"), "départ + versements"));
   $("proj-kpis").replaceChildren(...tiles);

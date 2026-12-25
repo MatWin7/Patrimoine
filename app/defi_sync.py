@@ -239,14 +239,20 @@ def delete_borrow_check(conn: sqlite3.Connection, borrow_id: int, day: date) -> 
     )
 
 
-def estimate_borrow(conn: sqlite3.Connection, borrow: Borrow, today: date):
+def estimate_borrow(
+    conn: sqlite3.Connection,
+    borrow: Borrow,
+    today: date,
+    daily: dict[date, Decimal] | None = None,
+):
     """Dette estimée : mêmes calculs que les dépôts (D-095), au taux d'emprunt du jour. Les
-    intérêts s'ajoutent à la dette au lieu du solde."""
+    intérêts s'ajoutent à la dette au lieu du solde. `daily` reçoit la dette de chaque soir."""
     return defi.estimate(
         borrow_flows(conn, borrow.id),
         load_rates(conn, borrow, "borrow"),
         borrow_checks(conn, borrow.id),
         today,
+        daily,
     )
 
 

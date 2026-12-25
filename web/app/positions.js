@@ -581,29 +581,37 @@ $("positions-account").addEventListener("change", (e) => {
   renderPositions();
 });
 
-// Patrimoine affiché par Vue d'ensemble (D-143) : financier (par défaut), brut ou net. Le
-// financier est demandé au serveur (`scope=financier`) ; brut et net ont les mêmes lignes.
+// Patrimoine affiché par Vue d'ensemble (D-143), sa courbe, Performance, Visualisations et
+// Projection (D-197) : financier (par défaut), brut ou net. Le financier est demandé au serveur (`scope=financier`) ; brut et net ont les mêmes lignes.
 const SCOPE_KEY = "patrimoine";
 const SCOPE_LABELS = { financier: "Patrimoine financier", brut: "Patrimoine brut", net: "Patrimoine net" };
 const totalScope = loadPref(SCOPE_KEY, { scope: "financier" });
 if (!SCOPE_LABELS[totalScope.scope]) totalScope.scope = "financier";
 
+const scopeName = () => SCOPE_LABELS[totalScope.scope].toLowerCase();
+
+// Le même choix sur chaque onglet qui le suit (D-197). Sans bouton « Net » (Performance,
+// Visualisations), les lignes sont celles du brut.
 function showScope() {
-  for (const b of $("total-scope").querySelectorAll("button")) {
-    const chosen = b.dataset.scope === totalScope.scope;
-    b.classList.toggle("active", chosen);
-    b.setAttribute("aria-pressed", String(chosen));
+  for (const group of document.querySelectorAll("[data-scopes]")) {
+    const own = group.querySelector(`[data-scope="${totalScope.scope}"]`) ?? group.querySelector('[data-scope="brut"]');
+    for (const b of group.querySelectorAll("button")) {
+      b.classList.toggle("active", b === own);
+      b.setAttribute("aria-pressed", String(b === own));
+    }
   }
 }
 showScope();
-$("total-scope").addEventListener("click", (e) => {
-  const button = e.target.closest("button[data-scope]");
-  if (!button || button.dataset.scope === totalScope.scope) return;
-  totalScope.scope = button.dataset.scope;
-  savePref(SCOPE_KEY, totalScope);
-  showScope();
-  refreshOverview().catch((err) => showMessage(err.message, true));
-});
+for (const group of document.querySelectorAll("[data-scopes]")) {
+  group.addEventListener("click", (e) => {
+    const button = e.target.closest("button[data-scope]");
+    if (!button || button.classList.contains("active")) return;
+    totalScope.scope = button.dataset.scope;
+    savePref(SCOPE_KEY, totalScope);
+    showScope();
+    refreshScope();
+  });
+}
 
 // `view` : ce que montre Vue d'ensemble, limité aux lignes cochées (filtre, D-069) et au
 // périmètre choisi (D-143) ; Positions, Gérer, alertes et couleurs restent calculés sur le

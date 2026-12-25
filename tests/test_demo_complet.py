@@ -47,6 +47,13 @@ def test_vue_d_ensemble(client):
     assert scopes["financier"] < scopes["net"] < scopes["brut"]
     points = client.get("/api/history").json()["points"]
     assert points[0]["date"] < "2018-01-01"  # assurance-vie ouverte en 2017
+    for scope, total in scopes.items():  # la courbe et Projection suivent le périmètre (D-197)
+        view = client.get(f"/api/portfolio?scope={scope}").json()["totals"]["EUR"]
+        last = client.get(f"/api/history?scope={scope}").json()["points"][-1]
+        end = D(last["net"] if scope == "net" else last["value"])
+        assert abs(end + D(view["cash"]) - total) <= D("0.02")
+        start = client.get(f"/api/projection?scope={scope}").json()["start_value"]
+        assert abs(D(start) - total) <= D("0.02")
 
 
 def test_performance_sur_plusieurs_annees(client):
