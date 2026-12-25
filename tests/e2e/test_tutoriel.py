@@ -195,3 +195,21 @@ def test_reprendre_sans_profil_ramene_a_l_accueil(navigateur, tmp_path):
         page.locator("#card-start").get_by_role("button", name="Reprendre").first.click()
         titre(page, "Bienvenue")
         ctx.close()
+
+
+def test_revenir_de_la_demo_a_son_profil(tutoriel):
+    """Le bandeau de la Démo ramène au profil existant, sans proposer d'en créer un (D-195)."""
+    page = tutoriel
+    page.locator("#dlg-tutorial [data-close]").click()
+    page.goto(page.url.split("#")[0] + "#reglages")
+    page.get_by_role("button", name="+ Profil Démo").click()
+    page.get_by_text("Profil Démo enregistré.").wait_for(timeout=30000)
+    page.locator("#profile-toggle").click()
+    page.locator("#profile-others").get_by_role("button", name="Démo").click()
+    retour = page.locator("#demo-back")
+    retour.wait_for()
+    assert retour.inner_text() == "Revenir à Camille"
+    assert page.locator("#demo-leave").is_hidden()
+    retour.click()
+    page.locator("#demo-banner").wait_for(state="hidden")
+    expect(page.locator("#profile-toggle")).to_contain_text("Camille")

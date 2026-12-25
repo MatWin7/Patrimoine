@@ -15,6 +15,7 @@ from app.portfolio import (
     RateHistory,
     compute_positions,
     current_cash,
+    held_gains,
     implied_deposits,
     replay_cash,
     unfunded_withdrawals,
@@ -38,11 +39,13 @@ def _replayed(
     # achat sans assez d'espèces compte un versement supposé, comme D-062.
     # Dividende proposé puis validé après coup (D-171) : versé avant la saisie du solde, il y
     # est déjà ; le compter gonflerait les espèces de tous les dividendes passés.
+    # Titres déjà détenus (D-195) : payés avant, le solde lu à la banque n'en contient plus le prix.
     cash_date = date.fromisoformat(row["cash_date"])
     return from_db(row["cash"]), [
         o
         for o in mine
         if o.id > row["cash_op_id"]
+        and o.op_type != "solde_initial"
         and not (o.source == dividends.SOURCE and o.op_date <= cash_date)
     ]
 
@@ -73,7 +76,7 @@ def _account(
     before = from_db(row["deposits_before"])
     entered = sum((o.amount for o in mine if o.op_type == "versement"), Decimal("0"))
     cash_date = date.fromisoformat(row["cash_date"]) if row["cash_date"] else None
-    backdated, unfunded = Decimal("0"), frozenset()
+    backdated, unfunded, gains = Decimal("0"), frozenset(), Decimal("0")
     if row["kind"] == "livret":
         cash = current_cash(from_db(row["cash"]), row["cash_op_id"], row["currency"], mine)
         if cash_date is not None:
@@ -83,6 +86,7 @@ def _account(
     else:
         start, replayed = _replayed(row, operations, fx)
         cash, implied = replay_cash(start, row["currency"], replayed)
+        gains = held_gains(start, row["currency"], replayed)
         if row["custody"] == "wallet":
             unfunded = unfunded_withdrawals(start, row["currency"], replayed)
         if row["kind"] in CASH_ENTERED and cash_date is not None:
@@ -99,6 +103,7 @@ def _account(
         before,
         entered,
         implied,
+        held_gains=gains,
         custody=row["custody"],
         abroad=bool(row["abroad"]),
         cash_backdated=backdated,
@@ -572,12 +577,19 @@ def _merge_cash(
     if target.kind != "immobilier":
         _set_deposits_before(conn, target.id, gone.deposits_before + target.deposits_before)
     now = get_account(conn, target.id)
-    if abs(now.cash - cash) >= CENT:
-        # L'argent d'un compte paierait les achats de l'autre : les versements supposés avant la
+    lost = now.held_gains - gone.held_gains - target.held_gains
+    if abs(now.cash - cash) >= CENT or lost >= CENT:
+        # L'argent d'un compte paierait les achats de l'autre, ou ses versements saisis feraient
+        # passer pour des gains (D-195) les titres de l'autre : les versements supposés avant la
         # réunion deviennent des opérations, à leur date (celle qui compte pour l'impôt du PER).
         for day, amount in implied:
             args = (conn, target.id, None, day, "versement", None, None, amount, Decimal("0"))
             create_operation(*args, target.currency, IMPLIED_NOTE, check=False)
+        now = get_account(conn, target.id)
+    # Titres venus d'un compte à solde saisi, qui ne suppose aucun versement : ils ont été payés.
+    lost = now.held_gains - gone.held_gains - target.held_gains
+    if lost >= CENT and target.kind != "immobilier":
+        _set_deposits_before(conn, target.id, now.deposits_before + lost)
         now = get_account(conn, target.id)
     if abs(now.cash - cash) < CENT:
         return
@@ -602,7 +614,8 @@ def _merge_cash(
 def deposits_for(account: Account, cash: Decimal) -> Decimal:
     """Champ « Versements » qui donnerait `cash` d'espèces à un compte où elles se déduisent des
     opérations (D-062)."""
-    return account.deposits_before + account.deposits_implied + cash - account.cash
+    missing = account.deposits_implied + account.held_gains
+    return account.deposits_before + missing + cash - account.cash
 
 
 def _set_deposits_before(conn: sqlite3.Connection, account_id: int, value: Decimal) -> None:

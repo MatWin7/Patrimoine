@@ -62,6 +62,8 @@ USD = [
     (date(2026, 10, 31), D("1.16")),
 ]
 GROWTH_AFTER = D("1.05")  # au-delà du dernier repère : +5 % par an, sans à-coup
+# Nom aussi long que ceux des vrais ETF : il a déjà fait sortir des boutons de leur carte (D-195).
+EMERGENTS = "ETF Émergents fictif, MSCI Emerging Markets ESG UCITS EUR (Acc)"
 
 
 def _business(day: date) -> date:
@@ -331,7 +333,7 @@ def dividendes_proposes(b: Builder) -> None:
     for name, back, amount in [
         ("ETF S&P 500 fictif", 104, "1.42"),
         ("ETF S&P 500 fictif", 13, "1.51"),
-        ("ETF Émergents fictif", 20, "0.38"),
+        (EMERGENTS, 20, "0.38"),
     ]:
         asset = b.lines[name].asset
         b.conn.execute(
@@ -372,7 +374,7 @@ def pea(b: Builder, recent: date) -> None:
     repository.set_account_tax_info(b.conn, acc.id, date(2019, 1, 15), ZERO)
     b.quoted("ETF Monde fictif", "etf", "DEMO~MONDE.PA", "EUR", date(2018, 6, 1), "14.20",
              seed=1)  # fmt: skip
-    b.quoted("ETF Émergents fictif", "etf", "DEMO~EMERG.PA", "EUR", date(2018, 6, 1), "21.50",
+    b.quoted(EMERGENTS, "etf", "DEMO~EMERG.PA", "EUR", date(2018, 6, 1), "21.50",
              beta="0.8", drift="-0.03", seed=2)  # fmt: skip
     b.quoted("Banque Alpha", "action", "DEMO~ALPHA.PA", "EUR", date(2018, 6, 1), "48.00",
              beta="1.3", seed=3)  # fmt: skip
@@ -389,7 +391,7 @@ def pea(b: Builder, recent: date) -> None:
         b.cash(acc, day, "320")
         b.buy(acc, "ETF Monde fictif", day + timedelta(days=1), eur="250", fees="0.5")
         if day.month % 3 == 0:
-            b.buy(acc, "ETF Émergents fictif", day + timedelta(days=1), eur="190", fees="0.5")
+            b.buy(acc, EMERGENTS, day + timedelta(days=1), eur="190", fees="0.5")
     b.cash(acc, date(2020, 3, 18), "2000", note="versement fictif pendant le creux")
     b.buy(acc, "ETF Monde fictif", date(2020, 3, 19), eur="1990")
     b.cash(acc, date(2021, 6, 9), "1200")
@@ -565,14 +567,14 @@ def livrets_et_biens(b: Builder) -> None:
 def reglages(b: Builder) -> None:
     """Frais courants, catégories, couleurs, cibles, listes de suivi, livret de comparaison."""
     conn, lines = b.conn, b.lines
-    for name, ter in [("ETF Monde fictif", "0.20"), ("ETF Émergents fictif", "0.30"),
+    for name, ter in [("ETF Monde fictif", "0.20"), (EMERGENTS, "0.30"),
                       ("ETF S&P 500 fictif", "0.07"), ("UC Actions monde fictive", "0.85"),
                       ("Fonds retraite fictif", "0.60")]:  # fmt: skip
         repository.set_asset_ter(conn, lines[name].asset.id, D(ter))
     for name, category in [
         ("ETF Monde fictif", "Monde"),
         ("UC Actions monde fictive", "Monde"),
-        ("ETF Émergents fictif", "Émergents"),
+        (EMERGENTS, "Émergents"),
         ("ETF S&P 500 fictif", "États-Unis"),
         ("Logiciel Lambda", "États-Unis"),
         ("Puces Mu", "États-Unis"),
@@ -598,7 +600,7 @@ def reglages(b: Builder) -> None:
     biggest = sorted(value_by_asset, key=lambda i: value_by_asset[i], reverse=True)[:12]
     for color, asset_id in enumerate(biggest, start=1):
         conn.execute("UPDATE asset SET color = ? WHERE id = ?", (color, asset_id))
-    targets = {"ETF Monde fictif": "45", "ETF Émergents fictif": "10", "ETF S&P 500 fictif": "20"}
+    targets = {"ETF Monde fictif": "45", EMERGENTS: "10", "ETF S&P 500 fictif": "20"}
     repository.save_targets(conn, {lines[n].asset.id: D(p) for n, p in targets.items()})
     repository.save_category_targets(conn, {"Monde": D("50"), "États-Unis": D("20"),
                                             "Émergents": D("10"), "Sécurisé": D("20")})  # fmt: skip

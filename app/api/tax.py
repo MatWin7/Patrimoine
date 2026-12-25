@@ -11,12 +11,11 @@ from app import life_insurance as av
 from app.api.common import offline_state, pct
 from app.models import Account, Operation
 from app.portfolio import (
-    INFLOWS,
     TRADES,
     ZERO,
-    cash_movement,
     convert,
     eur_costs,
+    implied_deposits,
     ratio,
     replay_cash,
     value_history,
@@ -368,21 +367,7 @@ def _paid_by_purchases(a: Account, mine: list[Operation]) -> list[tuple[date, De
     """Versements que supposent les achats payés sans espèces, comme D-062. Un retrait ou des frais
     sans espèces ne sont pas des versements : l'argent vient d'unités vendues sans vente saisie
     (rachat) ou des unités elles-mêmes (frais de gestion) ; les espèces repartent de zéro."""
-    ops = sorted(
-        (o for o in mine if o.currency == a.currency),
-        key=lambda o: (o.op_date, o.op_type not in INFLOWS, o.id),
-    )
-    running, paid = a.deposits_before, []
-    for o in ops:
-        if o.op_type == "solde_initial":
-            running -= (o.quantity or ZERO) * (o.unit_price or ZERO) + o.fees
-        else:
-            running += cash_movement(o)
-        if running < 0:
-            if o.op_type in ("achat", "solde_initial"):
-                paid.append((o.op_date, -running))
-            running = ZERO
-    return paid
+    return implied_deposits(a.deposits_before, a.currency, mine, ("achat", "solde_initial"))
 
 
 def _life_insurance(state, rows, year, today, couple, value_of, eur) -> dict:

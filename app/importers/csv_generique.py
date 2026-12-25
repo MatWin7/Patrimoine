@@ -51,8 +51,10 @@ def read_rows(text: str, *, nested: bool = False, limit: int = MAX_ROWS) -> list
         text = text.replace("\r", "\n")
     sample = text[:4096]
     try:
-        dialect = csv.Sniffer().sniff(sample, delimiters=";,\t")
-        delimiter = dialect.delimiter
+        if "\t" in text.split("\n", 1)[0]:  # lignes d'un tableur : jamais dans un titre (D-195)
+            delimiter = "\t"
+        else:
+            delimiter = csv.Sniffer().sniff(sample, delimiters=";,\t").delimiter
     except csv.Error:
         # Un seul champ par ligne, ou échantillon ambigu : le plus fréquent l'emporte.
         delimiter = max(";,\t", key=sample.count)

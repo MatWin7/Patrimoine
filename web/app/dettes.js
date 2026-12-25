@@ -79,7 +79,7 @@ function openDebt(debt = null) {
   fillForm(form, debt, { kind: "immobilier", currency: "EUR" });
   for (const name of ["principal", "rate_pct"]) form[name].value = form[name].value.replace(".", ",");
   $("dlg-debt-title").textContent = debt ? `Modifier « ${debt.name} »` : "Ajouter une dette";
-  $("dlg-debt").showModal();
+  openForm($("dlg-debt"));
 }
 
 $("form-debt").addEventListener("submit", async (event) => {
@@ -142,7 +142,7 @@ function openDebtBalance(d) {
     tr.append(cell(frDate(b.date)), cell(formatDecimal(b.balance, d.currency), "num"), actions);
     return tr;
   }));
-  $("dlg-debt-balance").showModal();
+  openForm($("dlg-debt-balance"));
   form.balance.focus();
 }
 

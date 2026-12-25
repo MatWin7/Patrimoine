@@ -58,7 +58,7 @@ async function refreshBenchmark() {
   const s = data.summary;
   const label = referenceName(bench.choice, benchCustom());
   const isLivret = data.rate !== null && data.rate !== undefined;
-  const tone = (v) => (v && v.startsWith("-") ? "ko" : "ok");
+  const tone = (v) => (v ? toneClass(v) : "ok");
   const tiles = [];
   if (s) {
     tiles.push(kpi("Ton portefeuille", formatPct(s.portfolio_performance), "performance sur la période", tone(s.portfolio_performance)));
@@ -75,6 +75,10 @@ async function refreshBenchmark() {
       : ["Un indice « prix » ne compte pas les dividendes, ta performance si : l'écart te favorise un peu.", ""];
   $("bench-status").replaceChildren(benchLine, ...(benchDetail ? [" ", makeTip(benchDetail)] : []));
   const points = data.points;
+  if (chartEmpty("chart-benchmark", points.length ? "" : "La comparaison partira de ta première opération.")) {
+    $("bench-status").replaceChildren();
+    return;
+  }
   drawChart("chart-benchmark", {
     type: "line",
     data: {
@@ -101,7 +105,7 @@ async function refreshBenchmark() {
       },
       scales: {
         x: { grid: { display: false }, ticks: { maxTicksLimit: isNarrow() ? 3 : 8, maxRotation: 0 } },
-        y: { border: { display: false }, ticks: { callback: (v) => euros.format(v) } },
+        y: { border: { display: false }, ticks: { callback: euroTick } },
       },
     },
   });
@@ -213,7 +217,7 @@ async function refreshProjection() {
       },
       scales: {
         x: { grid: { display: false }, ticks: { maxTicksLimit: isNarrow() ? 3 : 10, maxRotation: 0 } },
-        y: { border: { display: false }, ticks: { callback: (v) => euros.format(v) } },
+        y: { border: { display: false }, ticks: { callback: euroTick } },
       },
     },
   });

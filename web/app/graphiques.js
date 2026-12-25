@@ -139,6 +139,24 @@ $("theme-choice").addEventListener("click", (e) => {
 });
 renderThemeChoice();
 const euros = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
+// Graduation d'un axe en euros : au centime quand le pas est plus petit que l'euro, sinon l'axe
+// répétait « 1 €, 1 €, 0 € » (D-195).
+const centimes = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
+const euroTick = (v, i, ticks) => (ticks.length > 1 && Math.abs(ticks[1].value - ticks[0].value) < 1 ? centimes : euros).format(v);
+
+// Rien à dessiner : une phrase à la place d'une grille vide (D-195). `text` vide : le graphique.
+function chartEmpty(id, text) {
+  const box = $(id).parentElement;
+  let note = box.nextElementSibling;
+  if (!note?.classList.contains("chart-note")) {
+    note = Object.assign(document.createElement("p"), { className: "muted chart-note" });
+    box.after(note);
+  }
+  note.textContent = text;
+  note.hidden = !text;
+  box.hidden = Boolean(text);
+  return Boolean(text);
+}
 
 // Crée le graphique au premier appel, puis remplace seulement ses données (sans animation)
 // pour que l'actualisation automatique ne fasse pas « sauter » la page.
@@ -256,7 +274,7 @@ const shadeColor = (base) => (p, i) => `color-mix(in srgb, ${css(base)} ${Math.m
 
 // Plus-values par ligne ; `horizontal` pour la vue agrandie, lisible même avec 30 lignes.
 function gainsConfig(lines, horizontal = false, onPick = null) {
-  const value = { border: { display: false }, ticks: { callback: (v) => euros.format(v) } };
+  const value = { border: { display: false }, ticks: { callback: euroTick } };
   const names = { grid: { display: false } };
   return {
     type: "bar",
@@ -334,14 +352,15 @@ function renderCharts(portfolio) {
   const parts = groupedParts(portfolio, by);
   // Patrimoine net : l'anneau montre ce que tu possèdes, le centre le même total que le titre.
   const center = portfolio.scope === "net" && portfolio.scopes ? { label: "Net", value: Number(portfolio.scopes.net) } : null;
-  drawChart("chart-allocation", doughnutConfig(parts, (p) => partColor(by, p.label), (label) => pickPart(by, label), center));
+  if (!chartEmpty("chart-allocation", parts.length ? "" : "Rien à répartir pour l'instant.")) drawChart("chart-allocation", doughnutConfig(parts, (p) => partColor(by, p.label), (label) => pickPart(by, label), center));
   const others = portfolio.groupings?.[by]?.others ?? 0;
+  $("allocation-note").hidden = !parts.length;
   $("allocation-note").textContent = others
     ? `Les ${others} plus petites ${GROUP_NAMES[by][1]} sont regroupées dans « Autres » : clique dessus pour tout voir.`
     : "Clique sur une part pour voir son détail.";
   const lines = gainLines(portfolio);
   const shown = biggestGains(lines);
-  drawChart("chart-gains", gainsConfig(shown, false, () => openZoom("gains")));
+  if (!chartEmpty("chart-gains", shown.length ? "" : "Aucune plus-value à montrer pour l'instant.")) drawChart("chart-gains", gainsConfig(shown, false, () => openZoom("gains")));
   $("gains-note").hidden = shown.length === lines.length;
   $("gains-note").textContent = `Les ${shown.length} plus gros écarts sur ${lines.length} lignes : agrandis pour tout voir.`;
   if ($("zoom").open) renderZoom(); // actualisation automatique : la fenêtre suit
@@ -383,7 +402,7 @@ function partsBarConfig(parts, by) {
         },
       },
       scales: {
-        x: { border: { display: false }, ticks: { callback: (v) => euros.format(v) } },
+        x: { border: { display: false }, ticks: { callback: euroTick } },
         y: { grid: { display: false } },
       },
     },
@@ -498,6 +517,7 @@ async function refreshHistory() {
 
 function drawHistory(points) {
   lastHistory = points;
+  if (chartEmpty("chart-history", points.length > 1 ? "" : points.length ? "La courbe se dessinera à partir de demain." : "La courbe partira de ta première opération.")) return;
   drawChart("chart-history", {
     type: "line",
     data: {
@@ -557,7 +577,7 @@ function drawHistory(points) {
       },
       scales: {
         x: { grid: { display: false }, ticks: { maxTicksLimit: isNarrow() ? 3 : 8, maxRotation: 0 } },
-        y: { border: { display: false }, ticks: { callback: (v) => euros.format(v) } },
+        y: { border: { display: false }, ticks: { callback: euroTick } },
       },
     },
   });

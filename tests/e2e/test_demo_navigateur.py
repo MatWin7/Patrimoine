@@ -118,7 +118,9 @@ def test_dividendes_a_valider(page):
     page.locator("#dividends-table th[data-sort=asset] button").click()
     expect(ligne.locator("[data-key$=amount]")).to_have_value(net)
     ligne.get_by_role("button", name="Valider").click()
-    expect(page.get_by_text("Dividende de ETF Émergents fictif enregistré.")).to_be_visible()
+    expect(
+        page.get_by_text(re.compile("Dividende de ETF Émergents fictif, .* enregistré"))
+    ).to_be_visible()
     expect(lignes).to_have_count(2)
     assert operations(page) == avant + 1
     page.locator("#dividends-skip-all").click()
@@ -157,6 +159,7 @@ def test_fiche_remplie_sans_clic(page):
     expect(form.locator("[name=asset_class]")).to_have_value("action")
     expect(page.locator("#asset-facts")).to_contain_text("Trimestriel")
     page.locator("#dlg-asset [data-close]").click()
+    page.get_by_role("button", name="Abandonner").click()  # saisie commencée (D-195)
 
     page.locator('[data-add="asset"]').click()
     expect(page.locator("#asset-facts-box")).to_be_hidden()
@@ -579,3 +582,96 @@ def test_clic_a_cote_ne_ferme_aucune_fenetre(page):
         assert fenetre.evaluate("d => d.open") == tenue, nom
         fenetre.evaluate("d => d.close()")
     assert page.locator("dialog[data-hold]").count() == 2
+
+
+def test_saisie_commencee_pas_perdue(page):
+    """D-195 : curseur dans le premier champ ; Échap demande avant de perdre une saisie."""
+    page.goto(f"{page.adresse}/#gerer")
+    page.locator('[data-add="account"]').click()
+    fenetre, nom = page.locator("#dlg-account"), page.locator("#form-account [name=name]")
+    expect(nom).to_be_focused()
+    page.keyboard.press("Escape")  # rien de saisi : la fenêtre se ferme sans question
+    expect(fenetre).to_be_hidden()
+
+    page.locator('[data-add="account"]').click()
+    page.keyboard.type("Livret")
+    for _ in range(3):  # Échap ouvre la question, puis la referme : la saisie reste
+        page.keyboard.press("Escape")
+        expect(page.locator("#dlg-ask")).to_be_visible()
+        page.keyboard.press("Escape")
+        expect(page.locator("#dlg-ask")).to_be_hidden()
+    expect(nom).to_have_value("Livret")
+    page.locator("#dlg-account button.icon[data-close]").click()
+    page.get_by_role("button", name="Abandonner").click()
+    expect(fenetre).to_be_hidden()
+    assert page.problemes == []
+
+
+def test_frais_trop_eleves_a_confirmer(page):
+    """D-195 : des frais au-delà de 10 % du montant demandent une confirmation."""
+    page.goto(f"{page.adresse}/#gerer")
+    avant = operations(page)
+    form = page.locator("#new-operation form")
+    form.locator("[name=quantity]").fill("2")
+    form.locator("[name=unit_price]").fill("710")
+    form.locator("[name=fees]").fill("200000")
+    form.locator("button[type=submit]").click()
+    question = page.locator("#dlg-ask")
+    expect(question).to_contain_text("plus de 10 % du montant (1 420,00 €)")
+    question.get_by_role("button", name="Annuler").click()
+    assert operations(page) == avant
+    form.locator("[name=fees]").fill("2")
+    form.locator("button[type=submit]").click()
+    expect(page.locator("#message")).to_contain_text("enregistré")
+    assert operations(page) == avant + 1
+
+
+@pytest.mark.parametrize("largeur", [1280, 1440])
+def test_actions_des_listes_dans_leur_carte(page, largeur):
+    """D-195 : un nom long se coupe, « Modifier » et « Supprimer » restent visibles."""
+    page.set_viewport_size({"width": largeur, "height": 860})
+    page.goto(f"{page.adresse}/#gerer")
+    for liste in ("#accounts-list", "#assets-list", "#debts-list"):
+        expect(page.locator(f"{liste} td.actions").first).to_be_visible()
+        assert page.locator(liste).evaluate(
+            "e => { const z = e.closest('.table-scroll'); return z.scrollWidth <= z.clientWidth; }"
+        ), liste
+
+
+def test_messages_sous_la_barre(page):
+    """D-195 : un message ne couvre jamais les onglets ni les icônes du haut."""
+    page.goto(f"{page.adresse}/#apercu")
+    page.wait_for_load_state("networkidle")
+    page.evaluate("showMessage('Compte créé.')")
+    bas = page.locator(".topbar").evaluate("e => e.getBoundingClientRect().bottom")
+    assert page.locator("#toasts").evaluate("e => e.getBoundingClientRect().top") >= bas
+
+
+def test_symbole_crypto_change_en_id_avant_d_enregistrer(page):
+    """D-195 : « ETH » tapé dans la fiche n'est jamais enregistré tel quel comme id CoinGecko."""
+    choix = {"id": "jeton-fictif", "name": "Jeton fictif", "symbol": "ETH"}
+
+    def reponse(route):
+        trouve = "jeton-fictif" in route.request.url
+        coin = {"id": "jeton-fictif", "name": "Jeton fictif"} if trouve else None
+        route.fulfill(json={"coin": coin, "choices": [] if trouve else [choix]})
+
+    page.route("**/api/coins/info**", reponse)
+    envois = []
+    page.on("request", lambda r: envois.append(r) if r.method in ("POST", "PATCH") else None)
+    page.goto(f"{page.adresse}/#gerer")
+    page.locator('[data-add="asset"]').click()
+    form = page.locator("#form-asset")
+    form.locator("[name=asset_class]").select_option("crypto")
+    form.locator("[name=coingecko_id]").fill("ETH")
+    form.locator("[name=name]").fill("Mon jeton")
+    form.get_by_role("button", name="Enregistrer").click()
+    expect(page.locator("#asset-ticker-choices button")).to_have_count(1)
+    expect(page.locator("#dlg-asset")).to_be_visible()
+    assert not [r for r in envois if r.url.endswith("/api/assets")]
+    page.locator("#asset-ticker-choices button").click()
+    expect(form.locator("[name=coingecko_id]")).to_have_value("jeton-fictif")
+    form.get_by_role("button", name="Enregistrer").click()
+    expect(page.locator("#dlg-asset")).to_be_hidden()
+    [envoi] = [r for r in envois if r.url.endswith("/api/assets")]
+    assert envoi.post_data_json["coingecko_id"] == "jeton-fictif"

@@ -16,7 +16,7 @@ async function openReconcile(account) {
   $("reconcile-result").replaceChildren();
   const data = await api(reconcileUrl(), { method: "POST", body: "{}" });
   renderReconcileLines(data.lines);
-  $("dlg-reconcile").showModal();
+  openForm($("dlg-reconcile"));
 }
 
 function renderReconcileLines(lines) {
@@ -55,6 +55,7 @@ $("form-reconcile").addEventListener("submit", async (event) => {
   try {
     const data = await api(reconcileUrl(), { method: "POST", body: JSON.stringify(reconcileBody(event.target)) });
     showReconcile(data);
+    formSaved($("dlg-reconcile")); // la comparaison est faite : rien à perdre en fermant
   } catch (err) {
     showMessage(err.message, true);
   }
@@ -183,7 +184,7 @@ function openAsset(asset = null, preset = {}) {
   openAssetLogo(); // logo ou initiales (D-173)
   openAssetGeo(form.dataset.id); // répartition par pays (D-156), chargée sans bloquer
   $("dlg-asset-title").textContent = asset ? `Modifier « ${asset.name} »` : "Ajouter un actif";
-  $("dlg-asset").showModal();
+  openForm($("dlg-asset"));
 }
 
 // Aide du formulaire d'actif, selon sa classe.
@@ -191,7 +192,7 @@ const ASSET_HELP = {
   action: "Ticker à vérifier sur finance.yahoo.com/quote/TICKER (.PA = Paris, .DE = Xetra, sans suffixe = États-Unis).",
   etf: "Ticker à vérifier sur finance.yahoo.com/quote/TICKER (.PA = Paris). Frais courants : sur le DIC ou la fiche du fonds.",
   fonds: "OPCVM ou unité de compte : coté sur Yahoo, renseigne son ticker ; sinon laisse-le vide, sa valeur se saisit à la main (bouton « Valeur »). Frais courants : sur le DIC.",
-  crypto: "Saisis le symbole (BTC) ou l'id CoinGecko (bitcoin) : la fiche se complète, avec un choix si plusieurs cryptos correspondent.",
+  crypto: "Saisis le nom (Bitcoin) ou le symbole (BTC) : la fiche se complète, avec un choix si plusieurs cryptos correspondent.",
   obligation: "Cotée : renseigne son ticker. Sinon laisse-le vide : sa valeur se saisit à la main (bouton « Valeur » de la liste).",
   fonds_euros: "Pas de cours public : sa valeur se saisit à la main, d'après le relevé (bouton « Valeur » de la liste).",
   scpi: "SCPI non cotée : laisse le ticker vide, sa valeur se saisit à la main (prix de retrait, bouton « Valeur »).",
@@ -207,7 +208,21 @@ function syncAssetForm() {
   syncFieldsFor(form, cls, lists.assets.find((a) => String(a.id) === form.dataset.id) ?? presetAsset);
   form.ticker.required = cls === "action" || cls === "etf";
   form.coingecko_id.required = cls === "crypto";
-  form.querySelector("[data-crypto-tip]").hidden = cls !== "crypto";
+  // Crypto : on la cherche par son nom ou son symbole, premier champ ; le ticker Yahoo, utile au
+  // seul historique, passe avec les détails (D-195).
+  const crypto = cls === "crypto";
+  const [coin, ticker] = [form.coingecko_id.closest("label"), form.ticker.closest("label")];
+  if (crypto) {
+    form.asset_class.closest("label").after(coin);
+    form.color.closest("label").after(ticker);
+  } else {
+    form.name.closest("label").before(ticker);
+    form.currency.closest("label").before(coin);
+  }
+  $("asset-coin-label").textContent = crypto ? "Nom ou symbole" : "Id CoinGecko";
+  $("asset-ticker-label").textContent = crypto ? "Ticker Yahoo" : "Ticker Yahoo ou ISIN";
+  form.querySelector("[data-crypto-tip]").hidden = !crypto;
+  form.querySelector("[data-ticker-tip]").hidden = crypto;
   form.ticker.placeholder = cls === "crypto" ? "auto, ex. BTC-EUR" : "ex. CW8.PA";
   checkTickerField();
   const note = "Si le ticker change, les cours en cache de l'actif sont effacés. Changer la devise convertit ses opérations au taux BCE de leur jour.";
@@ -371,7 +386,8 @@ document.querySelector('[data-add="asset"]').addEventListener("click", () => ope
 // Croix ✕ et « Annuler » ferment la fenêtre (Échap aussi, nativement). Jamais un clic à côté : il
 // ferait perdre la saisie par erreur (D-192).
 for (const dialog of document.querySelectorAll("dialog.form-dialog")) {
-  for (const close of dialog.querySelectorAll("[data-close]")) close.addEventListener("click", () => dialog.close());
+  // La croix demande avant de perdre une saisie commencée (D-195), pas « Annuler ».
+  for (const close of dialog.querySelectorAll("[data-close]")) close.addEventListener("click", () => (close.classList.contains("icon") ? leaveForm(dialog) : dialog.close()));
 }
 
 makeReorderable($("accounts-list"), "tr[data-id]", ".drag-handle", (rows, moved) => saveOrder("accounts", rows, moved));

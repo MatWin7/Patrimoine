@@ -113,7 +113,7 @@ function openSplit() {
   const options = lists.assets.filter((a) => !a.manual).map((a) => new Option(a.name, a.id));
   form.asset_id.replaceChildren(...options);
   form.split_date.max = isoDate(new Date());
-  $("dlg-split").showModal();
+  openForm($("dlg-split"));
   form.asset_id.focus();
 }
 

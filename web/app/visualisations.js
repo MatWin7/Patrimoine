@@ -60,7 +60,7 @@ function renderTreemap() {
     return raw && raw.l === (group ? 1 : 0) ? raw._data.children?.[0] : null;
   };
   const textColor = css("--text");
-  drawChart("chart-treemap", {
+  if (!chartEmpty("chart-treemap", rows.length ? "" : "Aucune ligne valorisée pour l'instant.")) drawChart("chart-treemap", {
     type: "treemap",
     data: {
       datasets: [{
@@ -117,7 +117,6 @@ function renderTreemap() {
     },
   });
   const notes = [];
-  if (!rows.length) notes.push("Aucune ligne valorisée pour l'instant.");
   if (group === "class" || group === "category") notes.push("Une même ligne détenue dans deux comptes forme une seule tuile.");
   if (mode !== "line") notes.push("Vert : hausse, rouge : baisse (plus vif, plus fort), gris : pas de cours.");
   $("treemap-note").textContent = notes.join(" ");
@@ -188,7 +187,7 @@ function watchRow(row) {
   for (const key of WATCH_PERIODS) {
     const v = row[key];
     const td = cell(v === null || v === undefined ? "–" : formatPct(v), "num");
-    if (v) td.classList.add(v.startsWith("-") ? "ko" : "ok");
+    if (v && !isZero(v)) td.classList.add(toneClass(v));
     tr.append(td);
   }
   if (row.error) {

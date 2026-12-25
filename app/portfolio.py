@@ -64,17 +64,34 @@ def replay_cash(
     et les espèces repartent de zéro. Les titres déjà détenus consomment donc des versements
     (ils ont été payés un jour), contrairement à `cash_movement`. Opérations dans une autre devise
     que le compte : laissées de côté (taux appliqué par la banque inconnu).
+
+    Exception (D-195) : versements saisis (`start` > 0) et titres déjà détenus qui coûtent plus.
+    Le total de la banque fait foi, l'excédent est un gain passé : voir `held_gains`.
     """
-    running, implied = _replay(start, currency, operations)
+    running, implied, _ = _replay(start, currency, operations)
     return running, sum((amount for _, amount in implied), ZERO)
 
 
+def held_gains(start: Decimal, currency: str, operations: Iterable[Operation]) -> Decimal:
+    """Part des titres déjà détenus que les versements saisis ne paient pas (D-195) : ligne
+    saisie à son montant actuel, ou gains réinvestis avant le suivi. Ce n'est pas un versement."""
+    return _replay(start, currency, operations)[2]
+
+
 def implied_deposits(
-    start: Decimal, currency: str, operations: Iterable[Operation]
+    start: Decimal,
+    currency: str,
+    operations: Iterable[Operation],
+    types: Iterable[str] | None = None,
 ) -> list[tuple[date, Decimal]]:
     """Versements supposés par `replay_cash`, datés du jour de l'opération qui les a rendus
-    nécessaires (fiscalité du PER : versements de l'année, D-064)."""
-    return [(op.op_date, amount) for op, amount in _replay(start, currency, operations)[1]]
+    nécessaires (fiscalité du PER : versements de l'année, D-064). `types` : seulement ceux que
+    ces types d'opérations ont rendus nécessaires."""
+    return [
+        (op.op_date, amount)
+        for op, amount in _replay(start, currency, operations)[1]
+        if types is None or op.op_type in types
+    ]
 
 
 def unfunded_withdrawals(
@@ -91,21 +108,26 @@ CENT = Decimal("0.01")
 
 def _replay(
     start: Decimal, currency: str, operations: Iterable[Operation]
-) -> tuple[Decimal, list[tuple[Operation, Decimal]]]:
+) -> tuple[Decimal, list[tuple[Operation, Decimal]], Decimal]:
+    # Le même jour : l'argent qui entre, puis les titres déjà détenus, puis le reste. Un achat saisi
+    # avant eux leur prendrait sinon les versements saisis, et le total changerait (D-195).
     ops = sorted(
         (o for o in operations if o.currency == currency),
-        key=lambda o: (o.op_date, o.op_type not in INFLOWS, o.id),
+        key=lambda o: (o.op_date, o.op_type not in INFLOWS, o.op_type != "solde_initial", o.id),
     )
-    running, implied = start, []
+    running, implied, gains = start, [], ZERO
     for op in ops:
         if op.op_type == "solde_initial":
             running -= (op.quantity or ZERO) * (op.unit_price or ZERO) + op.fees
         else:
             running += cash_movement(op)
         if running < 0:
-            implied.append((op, -running))
+            if op.op_type == "solde_initial" and start > 0:
+                gains -= running
+            else:
+                implied.append((op, -running))
             running = ZERO
-    return running, implied
+    return running, implied, gains
 
 
 def current_cash(

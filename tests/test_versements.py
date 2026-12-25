@@ -229,3 +229,98 @@ def test_rejeu_des_especes_dans_l_ordre():
         op(5, 4, "achat", "999", "USD"),  # autre devise que le compte : ignorée
     ]
     assert replay_cash(D("30"), "EUR", ops) == (D("0"), D("120"))
+
+
+def detenus(client, compte, titre, quantite, prix, **champs):
+    body = {
+        "account_id": compte,
+        "asset_id": titre,
+        "op_date": "2025-01-02",
+        "op_type": "solde_initial",
+    }
+    body |= {"quantity": quantite, "unit_price": prix, **champs}
+    res = client.post("/api/operations", json=body)
+    assert res.status_code == 201, res.text
+
+
+def test_titres_deja_detenus_ne_gonflent_pas_les_versements_saisis(client):
+    """10 000 € versés, ligne saisie à son montant actuel de 10 500 € : 500 € de gain (D-195)."""
+    body = {"name": "PEA test", "kind": "pea", "deposits_before": "10000"}
+    pea = client.post("/api/accounts", json=body).json()["id"]
+    etf = client.post(
+        "/api/assets", json={"name": "ETF fictif", "asset_class": "etf", "ticker": "fake.pa"}
+    ).json()["id"]
+    detenus(client, pea, etf, "10", "1050")
+    [acc] = client.get("/api/accounts").json()
+    assert (acc["cash"], acc["deposits"], acc["deposits_implied"]) == ("0", "10000", "0")
+    [ligne] = client.get("/api/tax").json()["pea"]
+    assert (ligne["deposits"], ligne["deposits_implied"]) == ("10000.00", "0.00")
+    # Un achat qui dépasse les espèces suppose toujours un versement (D-062).
+    operation(client, (pea, etf), "achat", quantity="1", unit_price="100", op_date="2025-02-03")
+    [acc] = client.get("/api/accounts").json()
+    assert (acc["cash"], acc["deposits"], acc["deposits_implied"]) == ("0", "10100", "100")
+
+
+@pytest.mark.parametrize("kind", ["cto", "autre"])
+def test_titres_deja_detenus_ne_debitent_pas_un_solde_saisi(client, kind):
+    """Le solde lu à la banque ne contient plus le prix de titres achetés avant (D-195)."""
+    body = {"name": "Compte test", "kind": kind, "cash": "5000"}
+    compte = client.post("/api/accounts", json=body).json()["id"]
+    etf = client.post(
+        "/api/assets", json={"name": "ETF fictif", "asset_class": "etf", "ticker": "fake.pa"}
+    ).json()["id"]
+    detenus(client, compte, etf, "10", "300")
+    [acc] = client.get("/api/accounts").json()
+    assert (acc["cash"], acc["deposits_implied"]) == ("5000", "0")
+    operation(client, (compte, etf), "achat", quantity="1", unit_price="100")
+    assert cash(client) == "4900"
+
+
+def test_versements_supposes_gardes_en_reunissant_deux_pea(client):
+    """Les versements saisis d'un compte ne font pas passer pour un gain les titres de l'autre."""
+    etf = client.post(
+        "/api/assets", json={"name": "ETF fictif", "asset_class": "etf", "ticker": "fake.pa"}
+    ).json()["id"]
+    body = {"name": "PEA plein", "kind": "pea", "deposits_before": "10000"}
+    garde = client.post("/api/accounts", json=body).json()["id"]
+    operation(client, (garde, etf), "achat", quantity="100", unit_price="100")
+    vide = client.post("/api/accounts", json={"name": "PEA sans versement", "kind": "pea"}).json()
+    detenus(client, vide["id"], etf, "50", "100", op_date="2025-03-03")
+    res = client.delete(f"/api/accounts/{vide['id']}?operations=deplacer&vers={garde}")
+    assert res.status_code in (200, 204), res.text
+    [acc] = client.get("/api/accounts").json()
+    assert (acc["cash"], acc["deposits"]) == ("0", "15000")
+
+
+def test_titres_d_un_solde_saisi_reunis_a_des_versements(client):
+    """Titres d'un compte à solde saisi déplacés vers un PEA : payés, donc versés (D-195)."""
+    etf = client.post(
+        "/api/assets", json={"name": "ETF fictif", "asset_class": "etf", "ticker": "fake.pa"}
+    ).json()["id"]
+    body = {"name": "PEA plein", "kind": "pea", "deposits_before": "10000"}
+    pea = client.post("/api/accounts", json=body).json()["id"]
+    operation(client, (pea, etf), "achat", quantity="100", unit_price="100")
+    body = {"name": "CTO test", "kind": "cto", "cash": "200"}
+    cto = client.post("/api/accounts", json=body).json()["id"]
+    detenus(client, cto, etf, "10", "300")
+    res = client.delete(f"/api/accounts/{cto}?operations=deplacer&vers={pea}")
+    assert res.status_code == 204, res.text
+    [acc] = client.get("/api/accounts").json()
+    assert (acc["cash"], acc["deposits"]) == ("200", "13200")
+
+
+@pytest.mark.parametrize("premier", ["solde_initial", "achat"])
+def test_l_ordre_de_saisie_du_jour_ne_change_rien(client, premier):
+    """10 000 € versés, titres à 10 500 € et achat de 2 000 € le même jour : 12 000 € versés."""
+    body = {"name": "PEA test", "kind": "pea", "deposits_before": "10000"}
+    pea = client.post("/api/accounts", json=body).json()["id"]
+    etf = client.post(
+        "/api/assets", json={"name": "ETF fictif", "asset_class": "etf", "ticker": "fake.pa"}
+    ).json()["id"]
+    if premier == "solde_initial":
+        detenus(client, pea, etf, "10", "1050")
+    operation(client, (pea, etf), "achat", quantity="2", unit_price="1000")
+    if premier == "achat":
+        detenus(client, pea, etf, "10", "1050")
+    [acc] = client.get("/api/accounts").json()
+    assert (acc["cash"], acc["deposits"]) == ("0", "12000")

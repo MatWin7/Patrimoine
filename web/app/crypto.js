@@ -291,7 +291,7 @@ async function refreshRewards() {
     cell(qtyText(i.held), "num"),
     cell(formatDecimal(i.value, "EUR"), "num"),
     cell(i.share_pct === null ? "–" : pctText(i.share_pct.toFixed(2)), "num"),
-  ), "Toutes tes cryptos rapportent.");
+  ), d.placements.length ? "Toutes tes cryptos rapportent." : "Aucune crypto pour l'instant.");
   const years = d.fees.years.map((y) => `${y.year} : ${formatDecimal(y.fees, "EUR")}`).join(" · ");
   const other = d.fees.other !== "0.00" ? ` · frais de compte : ${formatDecimal(d.fees.other, "EUR")}` : "";
   const total = $("crypto-fees-total");
@@ -336,6 +336,7 @@ function renderRewardsChart() {
       maxBarThickness: 28,
     });
   }
+  if (chartEmpty("chart-rewards", ranked.length ? "" : "Aucun revenu crypto reçu ces derniers mois.")) return;
   drawChart("chart-rewards", {
     type: "bar",
     data: { labels: d.months.map((m) => monthLabel(m.month)), datasets },
@@ -352,7 +353,7 @@ function renderRewardsChart() {
       },
       scales: {
         x: { stacked: true, grid: { display: false } },
-        y: { stacked: true, border: { display: false }, ticks: { callback: (v) => euros.format(v) } },
+        y: { stacked: true, border: { display: false }, ticks: { callback: euroTick } },
       },
     },
   });

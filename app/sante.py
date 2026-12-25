@@ -33,7 +33,8 @@ APERCU = ("apercu", "Vue d'ensemble")
 
 @dataclass(frozen=True)
 class Point:
-    # Clé stable : cours, taux, transfert, division, echeance, categorie, compte, impossible, pea
+    # Clé stable : cours, taux, transfert, division, echeance, categorie, compte, vide, impossible,
+    # pea
     check: str
     severity: str
     label: str  # nom court du contrôle, affiché
@@ -41,6 +42,7 @@ class Point:
     detail: str
     page: str  # ancre de l'écran qui corrige
     page_label: str
+    account_id: int | None = None  # compte dont la page ouvre la fiche, s'il y en a un
 
 
 def _point(check: str, severity: str, label: str, subject: str, detail: str, where) -> Point:
@@ -230,6 +232,25 @@ def unreconciled(
             continue
         out.append(_point("compte", INFO, "Compte à rapprocher", account.name, detail, GERER))
     return out
+
+
+def empty_accounts(accounts: Iterable[Account], used: set[int]) -> list[Point]:
+    """Comptes sans opération ni montant saisi (D-195) : ils comptent pour 0 € sans que rien ne
+    le dise. `used` : comptes d'une opération, ou qui en reçoivent un transfert. Un compte soldé
+    a des opérations : il n'est pas signalé."""
+    return [
+        Point(
+            "vide",
+            INFO,
+            "Compte vide",
+            account.name,
+            "Il compte pour 0 € : indique son solde ou ajoute ses placements.",
+            *GERER,
+            account_id=account.id,
+        )
+        for account in accounts
+        if account.id not in used and not account.cash and not account.deposits_before
+    ]
 
 
 def probable_divisions(probables: Iterable[Probable], names: dict[int, str]) -> list[Point]:

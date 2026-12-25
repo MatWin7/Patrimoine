@@ -161,7 +161,7 @@
 
   <!-- Avis (D-133) : en bas à gauche de l'écran, par-dessus la page, sans la décaler. -->
   <div id="notices" class="notices">
-  <p id="demo-banner" class="notice" hidden>Profil Démo : données fictives. <button type="button" id="demo-leave" class="link-plain">Créer mon profil</button> <button type="button" id="demo-banner-close" class="icon" aria-label="Masquer cet avis"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></p>
+  <p id="demo-banner" class="notice" hidden>Profil Démo : données fictives. <button type="button" id="demo-leave" class="link-plain">Créer mon profil</button><button type="button" id="demo-back" class="link-plain" hidden></button> <button type="button" id="demo-banner-close" class="icon" aria-label="Masquer cet avis"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></p>
   <!-- Avis de mise à jour (D-129) : question posée une fois, puis bandeau quand une version sort. -->
   <p id="update-ask" class="notice" hidden>Prévenir quand une nouvelle version de Patrimoine sort ? <button type="button" class="tip" data-tip="Une fois par jour au plus, l'app demande à GitHub le numéro de la dernière version publiée. Rien d'autre ne part : ni montant, ni compte, ni version ; GitHub voit l'adresse IP, comme pour toute page web. Rien n'est téléchargé ni installé : tu choisis de télécharger. Modifiable dans Réglages." aria-label="Plus d'infos">?</button> <button type="button" class="link-plain" data-updates="yes">Oui</button> <button type="button" class="link-plain" data-updates="no">Non</button></p>
   <p id="update-banner" class="notice" hidden>Patrimoine <span id="update-latest"></span> est disponible (version actuelle <span id="update-current"></span>). <a id="update-link" class="link-plain" target="_blank" rel="noopener noreferrer">Voir la version</a> <button type="button" id="update-later" class="link-plain">Plus tard</button></p>
@@ -504,7 +504,7 @@
     <section class="card half" data-card="par-ligne">
       <div class="card-head"><h2>Par ligne</h2><span class="muted small">Rendement = 12 derniers mois ÷ prix de revient</span></div>
       <div class="table-scroll"><table id="income-lines-table">
-        <thead><tr><th data-sort="asset"><button type="button" class="sort">Ligne</button></th><th class="num" data-sort="total"><button type="button" class="sort">Total reçu</button></th><th class="num" data-sort="last_12m"><button type="button" class="sort">12 derniers mois</button></th><th class="num" data-sort="yield_pct"><button type="button" class="sort">Rendement sur PRU</button></th><th class="num" data-sort="withheld"><button type="button" class="sort" title="Impôt prélevé à la source par le pays de la société (ou par la banque), déjà déduit du montant reçu">Impôt retenu</button></th></tr></thead>
+        <thead><tr><th data-sort="asset"><button type="button" class="sort">Ligne</button></th><th class="num" data-sort="total"><button type="button" class="sort">Total reçu</button></th><th class="num" data-sort="last_12m"><button type="button" class="sort" title="12 derniers mois">12 mois</button></th><th class="num" data-sort="yield_pct"><button type="button" class="sort" title="12 derniers mois ÷ prix de revient">Rendement</button></th><th class="num" data-sort="withheld"><button type="button" class="sort" title="Impôt prélevé à la source par le pays de la société (ou par la banque), déjà déduit du montant reçu">Impôt retenu</button></th></tr></thead>
         <tbody id="income-lines"></tbody>
       </table></div>
     </section>
@@ -841,7 +841,7 @@
       <div id="card-import">
         <form id="form-import-start" class="import-start" autocomplete="off">
           <label>Compte <select name="account_id"></select></label>
-          <label>Fichier CSV <input type="file" name="file" accept=".csv,.txt,text/csv"></label>
+          <label>Fichier CSV ou Excel <input type="file" name="file" accept=".csv,.txt,.xlsx,.xls,text/csv"></label>
           <div class="form-actions">
             <button type="submit">Lire le fichier</button>
             <button type="button" id="import-paste-open">Coller depuis un tableur</button>
@@ -1523,13 +1523,13 @@
           <option value="autre">Divers</option>
         </select>
       </label>
-      <label data-for="action etf fonds obligation scpi or crypto autre"><span class="lab">Ticker Yahoo ou ISIN <button type="button" class="tip" data-tip="Dès le ticker ou l'ISIN saisi, nom, devise, classe et repères sont complétés d'après Yahoo, sans toucher à ce que tu as rempli ; « Remplir » relance la recherche. Seul l'identifiant part chez Yahoo, jamais un montant. Le ticker sert au cours ; vide (fonds non coté, SCPI, or physique), la valeur se saisit à la main. L'ISIN est gardé (visible au survol du champ) : il sert aussi à reconnaître l'actif dans un relevé importé. Fonds sans cours : laisse son ISIN dans ce champ." aria-label="Plus d'infos">?</button><button type="button" class="tip" data-crypto-tip hidden data-tip="Sert à l'historique (Listes de suivi, Calendrier), pas au cours du jour. Vide : l'app le trouve pour les cryptos courantes. Une crypto inconnue garde un an d'historique via CoinGecko." aria-label="Plus d'infos">?</button></span>
+      <label data-for="action etf fonds obligation scpi or crypto autre"><span class="lab"><span id="asset-ticker-label">Ticker Yahoo ou ISIN</span> <button type="button" class="tip" data-ticker-tip data-tip="Dès le ticker ou l'ISIN saisi, nom, devise, classe et repères sont complétés d'après Yahoo, sans toucher à ce que tu as rempli ; « Remplir » relance la recherche. Seul l'identifiant part chez Yahoo, jamais un montant. Le ticker sert au cours ; vide (fonds non coté, SCPI, or physique), la valeur se saisit à la main. L'ISIN est gardé (visible au survol du champ) : il sert aussi à reconnaître l'actif dans un relevé importé. Fonds sans cours : laisse son ISIN dans ce champ." aria-label="Plus d'infos">?</button><button type="button" class="tip" data-crypto-tip hidden data-tip="Facultatif. Sert à l'historique (Listes de suivi, Calendrier), pas au cours du jour. Vide : l'app le trouve pour les cryptos courantes. Une crypto inconnue garde un an d'historique via CoinGecko." aria-label="Plus d'infos">?</button></span>
         <input name="ticker" placeholder="ex. CW8.PA">
       </label>
       <label>Nom <input name="name" required></label>
       <p class="wide filter-banner" id="asset-currency-hint" hidden></p>
       <input type="hidden" name="isin">
-      <label data-for="crypto autre"><span class="lab">Id CoinGecko <button type="button" class="tip" data-tip="Saisis l'id ou le symbole (BTC) : l'app propose les cryptos qui correspondent. Seul ce texte part chez CoinGecko." aria-label="Plus d'infos">?</button></span> <input name="coingecko_id" placeholder="ex. bitcoin ou BTC"></label>
+      <label data-for="crypto autre"><span class="lab"><span id="asset-coin-label">Id CoinGecko</span> <button type="button" class="tip" data-tip="Saisis le nom ou le symbole (BTC) : l'app propose les cryptos qui correspondent. Seul ce texte part chez CoinGecko." aria-label="Plus d'infos">?</button></span> <input name="coingecko_id" placeholder="ex. BTC ou Bitcoin"></label>
       <label>Devise de cotation <input name="currency" value="EUR" maxlength="3" required></label>
       <label data-for="etf fonds autre">Frais courants (TER, %/an) <input name="ter" inputmode="decimal" placeholder="ex. 0,2"></label>
       <label>Catégorie <input name="category" list="category-list" maxlength="40" placeholder="vide = la classe"></label>

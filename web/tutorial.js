@@ -514,6 +514,9 @@
     $("tutorial-step").textContent = i < 0 ? "" : `Étape ${i + 1} sur ${STEPS.length}`;
     $("tutorial-content").replaceChildren(box, footer);
     if (!dialog.open) dialog.showModal();
+    // Le curseur dans le premier champ, sinon sur l'action de l'étape : jamais sur la croix (D-195).
+    const fields = [...box.querySelectorAll("input:not([type=hidden], [type=checkbox]), select")];
+    (fields.find((f) => f.checkVisibility()) ?? footer.lastElementChild).focus();
   }
 
   const start = () => show(canCreateProfile() ? -1 : 0);

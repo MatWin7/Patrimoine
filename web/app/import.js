@@ -11,6 +11,10 @@ const IMPORT_STATUS = {
   ok: "À importer", erreur: "Erreur", actif_inconnu: "Actif inconnu", sans_compte: "Sans compte",
   deja_importee: "Déjà importée", deja_saisie: "Déjà saisie", deja_detenue: "Déjà détenue", ignoree: "Ignorée",
 };
+const IMPORT_STATUS_MANY = {
+  erreur: "erreurs", actif_inconnu: "actifs inconnus", deja_importee: "déjà importées", deja_saisie: "déjà saisies",
+  deja_detenue: "déjà détenues", ignoree: "ignorées",
+};
 // Relevé de positions (D-165) : sans type ni frais, libellés propres à un prix de revient.
 const POSITION_FIELDS = {
   date: "Date (sinon celle des positions)", asset: "Actif (ISIN, ticker ou nom)", asset_name: "Nom de l'actif",
@@ -35,6 +39,20 @@ function decodeFile(buffer) {
   }
 }
 
+// Classeur Excel (D-195), reconnu à ses premiers octets (.xlsx, ancien .xls) ou à son nom : le
+// serveur de l'app en tire le texte, lu ensuite comme un CSV.
+async function readImportFile(file) {
+  const buffer = await file.arrayBuffer();
+  const head = [...new Uint8Array(buffer.slice(0, 4))].map((b) => b.toString(16).padStart(2, "0")).join("");
+  if (head !== "504b0304" && head !== "d0cf11e0" && !/\.xlsx?$/i.test(file.name)) return decodeFile(buffer);
+  const res = await api("/api/import/excel", {
+    method: "POST",
+    headers: { ...profileHeaders(), "Content-Type": "application/octet-stream" },
+    body: buffer,
+  });
+  return res.text;
+}
+
 $("form-import-start").addEventListener("submit", async (event) => {
   event.preventDefault();
   const form = event.target;
@@ -47,9 +65,16 @@ $("form-import-start").addEventListener("submit", async (event) => {
     showMessage("Fichier trop gros (2 Mo au plus) : découpe-le par années.", true);
     return;
   }
+  let text;
+  try {
+    text = await readImportFile(file);
+  } catch (err) {
+    showMessage(err.message, true);
+    return;
+  }
   Object.assign(importState, {
     fromFile: true, // rappel de supprimer le fichier d'origine après l'import (D-167)
-    text: decodeFile(await file.arrayBuffer()),
+    text,
     accountId: form.account_id.value ? Number(form.account_id.value) : null,
     mapping: null,
     profile: null,
@@ -72,7 +97,7 @@ $("form-import-start").addEventListener("submit", async (event) => {
   $("dlg-import-title").textContent = importState.title;
   renderImport({ profile: null, columns: [], mapping: {}, parts: [], rows: [], ignored: [], counts: {}, plans: [] });
   $("import-generic").hidden = true;
-  $("dlg-import").showModal();
+  openForm($("dlg-import"));
   try {
     await previewImport();
   } catch (err) {
@@ -96,7 +121,7 @@ $("import-paste-open").addEventListener("click", () => {
   $("dlg-import-title").textContent = `Coller des lignes dans ${form.account_id.selectedOptions[0]?.text ?? "le compte"}`;
   renderImport({ profile: null, columns: [], mapping: {}, parts: [], rows: [], ignored: [], counts: {}, plans: [] });
   $("import-summary").textContent = "Colle tes lignes ci-dessus : l'aperçu s'affiche aussitôt.";
-  $("dlg-import").showModal();
+  openForm($("dlg-import"));
   $("import-paste").focus();
 });
 
@@ -447,7 +472,7 @@ function renderImport(data) {
   importState.ready = c.ok ?? 0;
   const parts = [`${importState.ready} ${importNoun(importState.ready)} à importer`];
   for (const [status, label] of Object.entries(IMPORT_STATUS)) {
-    if (status !== "ok" && c[status]) parts.push(`${c[status]} ${label.toLowerCase()}${status === "ignoree" && c[status] > 1 ? "s" : ""}`);
+    if (status !== "ok" && c[status]) parts.push(`${c[status]} ${(c[status] > 1 && IMPORT_STATUS_MANY[status]) || label.toLowerCase()}`);
   }
   // Cryptos déjà revendues dans le relevé (D-085) : créées à l'import, rangées en « soldés ».
   const auto = data.auto_assets ?? [];
