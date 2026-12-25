@@ -172,6 +172,38 @@ la page de la release sur GitHub.
 - Dépendances à jour (FastAPI 0.162, Starlette 1.10, httpx2 2.16...) et revues chaque semaine
   par Dependabot, avec 7 jours de recul sauf alerte de sécurité (D-123).
 
+## 0.2.0-rc.2 - 2026-12-24
+
+Deuxième préversion d'essai de la 0.2.0, avec les retours du premier essai sur Mac. Le détail est
+sous « Non publié » dans `CHANGELOG.md`.
+
+- **Total du patrimoine** : réunir deux comptes, ou changer le type ou la devise d'un compte, ne
+  fait plus disparaître d'argent. L'app additionne, ou refuse et dit quoi remplir (D-191).
+- **Opérations impossibles refusées**, avec la raison : un ETF sur un livret, une crypto sur un PEA,
+  un retrait supérieur au solde d'un livret... Celles déjà enregistrées ne sont pas modifiées :
+  « Santé des données » les signale (D-189).
+- **Tutoriel refait** : après le profil, quatre étapes que l'on peut toutes passer (D-190).
+- **Logos** des grandes actions, des émetteurs d'ETF et des banques, fournis avec l'app. Ceux qui
+  manquent peuvent être cherchés en ligne, chez Wikimedia : c'est coupé au départ, à activer dans
+  Réglages, Logos. Wikimedia reçoit alors l'ISIN des actions concernées, jamais un montant
+  (D-193, D-194).
+- **Boutons et fenêtres** : plus de contour bleu autour des boutons, un clic à côté ne ferme plus
+  une fenêtre, et l'aide pour chiffrer le disque n'explique que ton système (D-192).
+
+Avant d'essayer :
+
+- Depuis la 0.2.0-rc.1, la base ne change pas de format. Depuis une version plus ancienne, chaque
+  base est copiée dans `sauvegardes/` puis mise à jour, et l'ancienne version ne pourra plus
+  l'ouvrir.
+- **Windows** : `Patrimoine-0.2.0-rc.2-windows.zip`, à extraire, puis lancer `Patrimoine.exe`.
+  « Windows a protégé votre ordinateur » : Informations complémentaires, puis Exécuter quand même.
+- **Mac à puce Apple** : `Patrimoine-0.2.0-rc.2-macos.dmg`, glisser l'app dans Applications en
+  remplaçant l'ancienne, puis « Ouvrir quand même » dans Réglages Système > Confidentialité et
+  sécurité.
+- Ni l'un ni l'autre n'est encore signé : comparer l'empreinte du fichier à `SHA256SUMS.txt`.
+- L'avis de mise à jour n'annonce pas les préversions, ni la 0.2.0 à qui a une préversion : les
+  télécharger à la main.
+
 ## 0.2.0-rc.1 - 2026-12-24
 
 Préversion d'essai de la 0.2.0, à réserver aux tests : fenêtre d'application sous Windows et Mac,
