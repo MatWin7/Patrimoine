@@ -14,16 +14,19 @@ def resultat(nom, classe, **champs):
 
 ETF = resultat("ETF Planète fictif", "etf", ticker="PLANETE.PA", place="Paris")
 ACTION = resultat("Société US fictive", "action", ticker="SOCUS", place="NYSE")
+# La base sert à tous les essais : ceux qui veulent des titres jamais suivis ont les leurs.
+ETF_NEUF = resultat("ETF Lagune fictif", "etf", ticker="LAGUNE.PA", place="Paris")
+ACTION_NEUVE = resultat("Société Delta fictive", "action", ticker="SODEL", place="NYSE")
 
 
 @pytest.fixture
 def fenetre(page):
     """Fenêtre ouverte ; Yahoo répond 200 € l'ETF, 50 $ l'action ."""
-    page.cherche = []
+    page.cherche, page.titres = [], [ETF, ACTION]
 
     def cherche(route):
         page.cherche.append(route.request.post_data_json["q"])
-        route.fulfill(json=[ETF, ACTION])
+        route.fulfill(json=page.titres)
 
     def fiche(route):
         titre, prix, devise = (
@@ -126,17 +129,17 @@ def test_fonds_euros_en_un_ecran(page, fenetre):
 
 
 def test_recherche_muette_puis_reessayer(page, fenetre):
-    form = fenetre
+    form, page.titres = fenetre, [ETF_NEUF, ACTION_NEUVE]
     page.route(
         "**/api/placements/search",
         lambda r: r.fulfill(status=502, json={"detail": "La recherche ne répond pas."}),
         times=1,
     )
     expect(form.get_by_role("button", name="Réessayer")).to_have_count(0)
-    form.locator("#placement-query").fill("planete")
+    form.locator("#placement-query").fill("lagune")
     form.locator("#placement-query").press("Enter")  # ni envoi, ni attente
     form.get_by_role("button", name="Réessayer").click()
-    expect(form.get_by_role("button", name="ETF Planète fictif")).to_be_visible()
+    expect(form.get_by_role("button", name="ETF Lagune fictif")).to_be_visible()
     form.locator("#placement-query").press("Enter")
     expect(form.locator("[name=account_id]")).to_be_focused()
     # Une autre recherche oublie le choix.
@@ -150,16 +153,17 @@ def test_recherche_muette_puis_reessayer(page, fenetre):
 def test_secteur_et_devise_suivent_le_choix(page, fenetre):
     """Changer d'avis ne garde pas le secteur du premier choix ; enregistrer attend la devise."""
     form, retenues = fenetre, []
+    page.titres = [ETF_NEUF, ACTION_NEUVE]
     page.route(
         "**/api/tickers/info?*",
         lambda r: (
             retenues.append(r)
-            if "SOCUS" in r.request.url
-            else r.fulfill(json={**ETF, "price": "200", "currency": "EUR", "exchange": "X"})
+            if "SODEL" in r.request.url
+            else r.fulfill(json={**ETF_NEUF, "price": "200", "currency": "EUR", "exchange": "X"})
         ),
     )
     form.locator("#placement-query").fill("fictif")
-    form.get_by_role("button", name="Société US fictive").click()
+    form.get_by_role("button", name="Société Delta fictive").click()
     form.locator("[name=account_id]").select_option(label="CTO démo")
     form.locator("[name=quantity]").fill("3")
     form.locator("[name=unit_price]").fill("40")
@@ -174,6 +178,6 @@ def test_secteur_et_devise_suivent_le_choix(page, fenetre):
     expect(form.locator("#asset-retry")).to_be_visible()
     secteur = form.locator("#asset-sector-model")
     secteur.select_option(index=1)
-    form.get_by_role("button", name="ETF Planète fictif").click()
+    form.get_by_role("button", name="ETF Lagune fictif").click()
     expect(secteur).to_have_value("auto")
     expect(form.locator("[name=currency]")).to_have_value("EUR")
