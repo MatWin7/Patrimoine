@@ -29,6 +29,8 @@ class Account:
     deposits_before: Decimal = Decimal("0")  # champ « Versements » : total saisi pour le compte
     deposits_entered: Decimal = Decimal("0")  # opérations « Versement » saisies
     deposits_implied: Decimal = Decimal("0")  # versements que les achats supposent (D-062)
+    # Titres déjà détenus au-delà des versements saisis : un gain passé, pas un versement (D-195).
+    held_gains: Decimal = Decimal("0")
     # Garde d'un compte crypto (D-104) : 'exchange' (plateforme), 'wallet' (portefeuille
     # personnel) ou None (à préciser ; toujours None hors crypto). `abroad` : établissement à
     # l'étranger, à déclarer (3916 ou 3916-bis).

@@ -10,13 +10,17 @@ const OP_HINTS = {
   transfert_sortant:
     "Titres ou crypto envoyés hors de ce compte (ton wallet, un autre courtier) : la quantité baisse sans vente ni espèces. Vers un autre de tes comptes de l'app : ils y arrivent au même prix de revient (ni gain ni perte). Prix = valeur unitaire ce jour-là, pour la performance. Vendus ailleurs ? Saisis plutôt une vente.",
   solde_initial:
-    "Titres détenus avant le suivi, sans toucher aux espèces. Saisis ton PRU si tu l'as ; sinon le montant actuel de la ligne : le PRU devient montant ÷ quantité et la plus-value part de zéro à cette date.",
+    "Titres détenus avant le suivi. Saisis ton PRU si tu l'as ; sinon le montant actuel de la ligne : le PRU devient montant ÷ quantité et la plus-value part de zéro à cette date.",
 };
+// Titres déjà détenus : payés par les versements du compte, ou avant le solde saisi (D-195).
+const heldHint = (account) => account?.kind in DEPOSITS_WHY
+  ? " Ils comptent comme payés par le champ « Versements » du compte, qui ne change pas s'il est rempli."
+  : " Les espèces du compte ne changent pas.";
 // Actif à valeur saisie (fonds euros, bien immobilier...) : un montant, pas de quantité (D-056).
 const VALUED_HINTS = {
   achat: "Montant investi, débité des espèces du compte. Mets ensuite à jour la valeur de la ligne (Gérer > Actifs > Valeur).",
   vente: "Montant retiré de la ligne (rachat, vente), crédité aux espèces du compte.",
-  solde_initial: "Ce que tu as investi dans cette ligne avant le suivi (prix d'achat du bien, versements...), sans toucher aux espèces. Saisis ensuite sa valeur actuelle avec le bouton « Valeur ».",
+  solde_initial: "Ce que tu as investi dans cette ligne avant le suivi (prix d'achat du bien, versements...). Saisis ensuite sa valeur actuelle avec le bouton « Valeur ».",
 };
 
 function fillOperationSelects(form) {
@@ -130,11 +134,12 @@ function syncOperationForm(form) {
   form.querySelector("[data-amount-label]").textContent = valued || want === "income"
     ? `${type === "solde_initial" ? "Montant investi" : "Montant"}${asset ? `, en ${asset.currency}` : ""}`
     : "Montant";
+  const account = lists.accounts.find((a) => String(a.id) === form.account_id.value);
   const nothing = nothingToPick(form, type);
-  form.querySelector("[data-hint]").textContent = nothing || ((valued ? VALUED_HINTS[type] : OP_HINTS[type]) ?? "");
+  const hint = ((valued ? VALUED_HINTS : OP_HINTS)[type] ?? "") + (type === "solde_initial" ? heldHint(account) : "");
+  form.querySelector("[data-hint]").textContent = nothing || hint;
   form.querySelector("button[type=submit]").disabled = Boolean(nothing);
   // Vente d'un compte crypto (D-066) : échange non imposable, valeur globale du portefeuille.
-  const account = lists.accounts.find((a) => String(a.id) === form.account_id.value);
   const cryptoSale = type === "vente" && account?.kind === "crypto" && !valued;
   for (const label of form.querySelectorAll("[data-crypto-sale]")) {
     const on = cryptoSale && !(label.hasAttribute("data-crypto-value") && form.crypto_swap.checked);
