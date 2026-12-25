@@ -915,6 +915,7 @@ button.tip:hover { color: var(--text); background: var(--surface-2); }
 details.note { margin-top: var(--s-3); }
 details.note summary { cursor: pointer; color: var(--text-2); font-size: var(--t-md); }
 details.note p { margin: var(--s-2) 0 0; }
+details.note .kpis { margin-top: var(--s-3); }
 button.tip[hidden] { display: none; }
 
 /* Profils (D-098) : écran « Qui consulte ? », nom du profil en haut de la page, carte de Gérer. */
@@ -1177,6 +1178,9 @@ button.link, button.link-plain, button.icon, button.tip, .segmented button, th b
 .label { font-size: var(--t-sm); }
 .big { font-size: var(--t-3xl); font-weight: 600; letter-spacing: -0.03em; margin: var(--s-1) 0; }
 .kpis, #perf-card .kpis { gap: var(--s-3); grid-template-columns: repeat(auto-fit, minmax(152px, 1fr)); }
+/* Six tuiles : une ligne, ou deux lignes de trois quand elles n'y tiennent pas (D-197). */
+@media (min-width: 721px) and (max-width: 1100px) { .kpis:has(> .kpi:nth-child(6):last-child), #perf-card .kpis:has(> .kpi:nth-child(6):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 721px) and (max-width: 1420px) { .hero .kpis:has(> .kpi:nth-child(6):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .kpi dd { white-space: nowrap; }
 .kpi dt { font-size: var(--t-xs); color: var(--text-3); margin-bottom: var(--s-1); }
 .kpi dd { font-size: var(--t-xl); font-weight: 500; letter-spacing: -0.01em; }

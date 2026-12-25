@@ -618,6 +618,8 @@ def daily_flows(
             amount = convert(op.quantity * close[0], close[1], op.currency, history.on(op.op_date))
             if amount is None:
                 amount = op.quantity * op.unit_price + op.fees
+        elif op.op_type == "solde_initial" and op.amount is not None:
+            amount = op.amount  # arrivée de transfert sans clôture : sa valeur estimée (D-197)
         else:
             amount = op.quantity * op.unit_price + op.fees
         in_eur = history.to_eur(amount, op.currency, op.op_date)

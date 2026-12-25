@@ -152,6 +152,8 @@ def test_api_historique_et_repartition(db_file):
         # Hors ligne : l'inflation suit le taux saisi (2 % par an par défaut, D-067).
         "invested_eroded": "51.00",
         "gain": "-1.00",
+        "debts": None,
+        "net": None,
         "inflation_loss": "0.00",
         "inflation_pct": "2.0",  # hors ligne : taux saisi (D-112)
     }

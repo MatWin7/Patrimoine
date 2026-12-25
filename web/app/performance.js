@@ -56,7 +56,9 @@ function syncPerfControls(data) {
   $("perf-end").value = data?.end ?? perf.end ?? "";
 }
 
+let perfRun = 0; // une réponse arrivée après un autre choix est ignorée
 async function refreshPerformance() {
+  const run = ++perfRun;
   // Période gardée à l'envers (ancien réglage) : on repart de « Depuis le début ».
   if (!perf.preset && perf.start && perf.end && perf.start > perf.end) Object.assign(perf, { preset: "all", start: null, end: null });
   const params = new URLSearchParams({ period: perf.period });
@@ -66,9 +68,12 @@ async function refreshPerformance() {
   addExclude(params);
   $("perf-csv").href = `/api/performance.csv?${params}`; // même découpage, mêmes dates
   const data = await api(`/api/performance?${params}`);
+  if (run !== perfRun) return;
   // Dates choisies à la main : on garde celles que le serveur a retenues, ramenées dans la
   // période qui a des données (D-148), pour ne pas redemander une date sans données.
-  if (!perf.preset && data.start && (data.start !== perf.start || data.end !== perf.end)) {
+  // En Financier, un achat immobilier plus ancien n'a pas de données : les dates choisies
+  // resserviront en Brut (D-197).
+  if (!perf.preset && totalScope.scope !== "financier" && data.start && (data.start !== perf.start || data.end !== perf.end)) {
     Object.assign(perf, { start: data.start, end: data.end });
     savePerf();
   }
@@ -110,23 +115,26 @@ function renderPerformance(data) {
   const s = data.summary;
   const tone = (v) => (v ? toneClass(v) : "ok");
   const tiles = [];
+  const more = []; // repliés sous « Plus de chiffres »
   if (s) {
     tiles.push(kpi("Gain sur la période", formatDecimal(signed(s.gain), "EUR"), `de ${formatDecimal(s.start_value, "EUR")} à ${formatDecimal(s.end_value, "EUR")}`, tone(s.gain)));
     tiles.push(kpi("Performance", formatPct(s.performance), s.annualized ? `soit ${formatPct(s.annualized)} par an` : "pondérée par le temps", tone(s.performance)));
     if (s.irr) tiles.push(kpi("Rendement personnel", `${formatPct(s.irr)} / an`, "TRI : tient compte de tes dates de versement", tone(s.irr)));
     tiles.push(kpi("Apports nets", formatDecimal(s.flows, "EUR"), "achats moins ventes"));
-    if (s.income !== "0.00") tiles.push(kpi("Dividendes − frais", formatDecimal(signed(s.income), "EUR"), "compris dans le gain et la performance", tone(s.income)));
+    if (s.income !== "0.00") more.push(kpi("Dividendes − frais", formatDecimal(signed(s.income), "EUR"), "compris dans le gain et la performance", tone(s.income)));
     if (s.volatility) tiles.push(kpi("Volatilité", `${formatDecimal(s.volatility)} %`, "par an : ampleur des secousses"));
-    if (s.risk_ratio) tiles.push(kpi("Rendement / risque", formatDecimal(s.risk_ratio), "performance annuelle ÷ volatilité"));
+    if (s.risk_ratio) more.push(kpi("Rendement / risque", formatDecimal(s.risk_ratio), "performance annuelle ÷ volatilité"));
     tiles.push(kpi("Baisse max", formatPct(s.max_drawdown), "depuis un plus haut", toneClass(s.max_drawdown).replace("ok", "")));
-    tiles.push(kpi("Meilleure période", formatPct(s.best.performance), periodLabel(data.periods.find((p) => p.label === s.best.label), perf.period), "ok"));
-    tiles.push(kpi("Pire période", formatPct(s.worst.performance), periodLabel(data.periods.find((p) => p.label === s.worst.label), perf.period), tone(s.worst.performance)));
-    tiles.push(kpi("Périodes en hausse", `${s.positive_periods} / ${s.count}`));
+    more.push(kpi("Meilleure période", formatPct(s.best.performance), periodLabel(data.periods.find((p) => p.label === s.best.label), perf.period), "ok"));
+    more.push(kpi("Pire période", formatPct(s.worst.performance), periodLabel(data.periods.find((p) => p.label === s.worst.label), perf.period), tone(s.worst.performance)));
+    more.push(kpi("Périodes en hausse", `${s.positive_periods} / ${s.count}`));
   }
   $("perf-kpis").replaceChildren(...tiles);
+  $("perf-more-kpis").replaceChildren(...more);
+  $("perf-more").hidden = !more.length;
   const rows = data.periods;
-  chartEmpty("chart-performance", rows.length ? "" : "Aucune opération sur cette période.");
-  $("perf-status").textContent = s || !rows.length ? "" : "Aucune opération sur cette période.";
+  chartEmpty("chart-performance", rows.length ? "" : emptyScope("Aucune opération sur cette période."));
+  $("perf-status").textContent = s || !rows.length ? "" : emptyScope("Aucune opération sur cette période.");
   const labels = rows.map((p) => periodLabel(p, perf.period, true));
   const title = (items) => periodLabel(rows[items[0].dataIndex], perf.period);
   const axes = (unit) => ({

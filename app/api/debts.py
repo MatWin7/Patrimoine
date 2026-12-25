@@ -7,10 +7,10 @@ from decimal import Decimal
 
 from fastapi import APIRouter, HTTPException
 
-from app import db, debts, prices, repository
-from app.api.aave import borrows_report
+from app import db, debts, defi_sync, prices, repository
+from app.api.aave import borrows_report, price_eur
 from app.api.common import backup_before_delete, money_or_none, pct, reorder
-from app.portfolio import ZERO, convert
+from app.portfolio import TRADES, ZERO, RateHistory, convert
 from app.schemas import DebtBalanceIn, DebtIn, OrderIn, money, plain
 
 router = APIRouter()
@@ -69,6 +69,61 @@ def debts_total_eur(conn: sqlite3.Connection, rates, today: date) -> Decimal | N
         )
         total += value or ZERO
     return total + (aave_debt or ZERO)
+
+
+def debts_series_eur(conn: sqlite3.Connection, days: list[date]) -> list[Decimal] | None:
+    """`debts_total_eur` jour par jour (D-197), aux taux de change et aux cours de chaque jour ;
+    `days` croissants. None sans dette."""
+    found, borrows = repository.list_debts(conn), defi_sync.list_borrows(conn)
+    if not found and not borrows:
+        return None
+    totals = [ZERO] * len(days)
+    balances = repository.debt_balances(conn)
+    currencies = {d.currency for d in found} | {a.currency for a in repository.list_assets(conn)}
+    rates = prices.stored_rates(conn, currencies | {"USD"})
+    fx = RateHistory(rates, prices.rate_series(conn, currencies | {"USD"}))
+    for d in found:
+        for i, balance in enumerate(debts.balance_series(d, balances.get(d.id, {}), days)):
+            if balance:
+                totals[i] += fx.to_eur(balance, d.currency, days[i]) or ZERO
+    operations = repository.list_operations(conn) if borrows else []
+    for b in borrows:
+        for i, value in enumerate(_borrow_values(conn, b, days, fx, operations)):
+            totals[i] += value
+    return totals
+
+
+def _borrow_values(conn, borrow, days: list[date], fx: RateHistory, operations) -> list[Decimal]:
+    """Un emprunt Aave (D-108) en EUR chaque jour : dette du soir × clôture du jeton, sinon
+    prix de sa dernière opération, comme les titres ; le dernier jour au dernier cours, comme le
+    patrimoine net."""
+    daily: dict[date, Decimal] = {}
+    defi_sync.estimate_borrow(conn, borrow, days[-1], daily)
+    if not daily:  # aucun taux connu : ce qui a été emprunté, moins les remboursements
+        balance = ZERO
+        for day, quantity in sorted(defi_sync.borrow_flows(conn, borrow.id).items()):
+            balance += quantity
+            daily[day] = balance
+    latest = price_eur(conn, borrow.asset_id, fx.latest, operations)
+    known, closes = sorted(daily.items()), prices.load_history(conn, borrow.asset_id)
+    if not closes:
+        closes = sorted(
+            (o.op_date, o.unit_price, o.currency)
+            for o in operations
+            if o.asset_id == borrow.asset_id and o.op_type in TRADES and o.unit_price
+        )
+    out, k, c = [], 0, 0
+    balance, close = ZERO, None
+    for day in days:
+        while k < len(known) and known[k][0] <= day:
+            balance, k = known[k][1], k + 1
+        while c < len(closes) and closes[c][0] <= day:
+            close, c = closes[c], c + 1
+        price = latest
+        if close and day != days[-1]:
+            price = fx.to_eur(close[1], close[2], day)
+        out.append(max(balance, ZERO) * (price or ZERO))
+    return out
 
 
 def _debt_values(body: DebtIn) -> dict:

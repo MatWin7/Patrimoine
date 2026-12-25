@@ -227,8 +227,9 @@ async function refreshCalendar() {
     body.append(tr);
   }
   $("calendar").replaceChildren(head, body);
-  if (!values.length) $("calendar").replaceChildren(cell(cal.choice === "portfolio" ? "Aucune opération pour l'instant." : "Pas encore assez d'historique."));
+  if (!values.length) $("calendar").replaceChildren(cell(cal.choice === "portfolio" ? emptyScope("Aucune opération pour l'instant.") : "Pas encore assez d'historique."));
   const notes = [];
+  if (cal.choice === "portfolio" && values.length) notes.push(`Sur ton patrimoine ${totalScope.scope === "financier" ? "financier" : "brut"}.`);
   if (estimated.size) notes.push("Cases grises : mois estimés d'avant ton premier achat (10 ans au plus).");
   if (data.currency !== "EUR") notes.push(`Rendements dans la devise de l'indice (${data.currency}), sans effet de change.`);
   $("cal-note").textContent = notes.join(" ");

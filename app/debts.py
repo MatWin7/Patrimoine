@@ -9,6 +9,7 @@ avec la même mensualité.
 """
 
 import calendar
+from bisect import bisect_right
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
@@ -74,6 +75,19 @@ def balance_at(debt: Debt, balances: dict[date, Decimal], day: date) -> Decimal:
     if day >= end and (anchor is None or anchor < end):
         return ZERO
     return max(balance, ZERO)
+
+
+def balance_series(debt: Debt, balances: dict[date, Decimal], days: list[date]) -> list[Decimal]:
+    """`balance_at` de chaque jour de `days` (croissants) : recalculé seulement quand une échéance,
+    une saisie ou le début du prêt est passé, il ne bouge pas entre-temps."""
+    events = sorted({debt.start_date, *balances, *due_dates(debt)})
+    out, passed, balance = [], -1, ZERO
+    for day in days:
+        now = bisect_right(events, day)
+        if now != passed:
+            passed, balance = now, balance_at(debt, balances, day)
+        out.append(balance)
+    return out
 
 
 def summary(debt: Debt, balances: dict[date, Decimal], day: date) -> dict:

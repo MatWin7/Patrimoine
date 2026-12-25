@@ -383,8 +383,9 @@ def delete_aave_check(line_id: int, check_date: date) -> None:
 # D-095), recalée par « Vérifier ». Facteur de santé estimé par marché avec les dépôts suivis.
 
 
-def _price_eur(conn: sqlite3.Connection, asset_id: int, rates, operations) -> Decimal | None:
-    """Dernier cours en EUR, sinon prix du dernier achat du jeton (comme une position)."""
+def price_eur(conn: sqlite3.Connection, asset_id: int, rates, operations) -> Decimal | None:
+    """Dernier cours en EUR, sinon prix du dernier achat du jeton (comme une position), sinon sa
+    dernière clôture : un jeton emprunté sans être détenu n'a qu'elle (D-197)."""
     latest = prices.latest_price(conn, asset_id)
     if latest is not None:
         return convert(latest.price, latest.currency, "EUR", rates)
@@ -394,7 +395,10 @@ def _price_eur(conn: sqlite3.Connection, asset_id: int, rates, operations) -> De
         if o.asset_id == asset_id and o.op_type in ("achat", "solde_initial") and o.unit_price
     ]
     last = max(buys, key=lambda o: o.op_date, default=None)
-    return None if last is None else convert(last.unit_price, last.currency, "EUR", rates)
+    if last is not None:
+        return convert(last.unit_price, last.currency, "EUR", rates)
+    close = prices.close_on(conn, asset_id, date.today())
+    return convert(*close, "EUR", rates) if close else None
 
 
 def borrows_report(conn: sqlite3.Connection, today: date) -> dict:
@@ -413,7 +417,7 @@ def borrows_report(conn: sqlite3.Connection, today: date) -> dict:
         est = defi_sync.estimate_borrow(conn, b, today)
         balance = est.balance if est else sum(defi_sync.borrow_flows(conn, b.id).values(), ZERO)
         balance = max(balance, ZERO)
-        price = _price_eur(conn, b.asset_id, rates, operations)
+        price = price_eur(conn, b.asset_id, rates, operations)
         value = None if price is None else balance * price
         apy_rates = defi_sync.load_rates(conn, b, "borrow")
         apy = apy_rates[max(apy_rates)] if apy_rates else None
@@ -454,7 +458,7 @@ def borrows_report(conn: sqlite3.Connection, today: date) -> dict:
         if market is None:
             continue
         est = defi_sync.estimate_line(conn, line, operations, today)
-        price = _price_eur(conn, line.asset_id, rates, operations)
+        price = price_eur(conn, line.asset_id, rates, operations)
         threshold = thresholds.get(line.key)
         if est is None or price is None or threshold is None:
             market["complete"] = False

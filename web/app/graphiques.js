@@ -145,6 +145,11 @@ const centimes = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "
 const euroTick = (v, i, ticks) => (ticks.length > 1 && Math.abs(ticks[1].value - ticks[0].value) < 1 ? centimes : euros).format(v);
 
 // Rien à dessiner : une phrase à la place d'une grille vide (D-195). `text` vide : le graphique.
+// Rien à tracer : le profil est vide, ou tout ce qu'il contient est hors du financier (D-197).
+const emptyScope = (text) => totalScope.scope === "financier" && !filterActive() && lastPortfolio?.positions.length
+  ? "Rien dans ton patrimoine financier : choisis « Brut » pour voir le reste."
+  : text;
+
 function chartEmpty(id, text) {
   const box = $(id).parentElement;
   let note = box.nextElementSibling;
@@ -490,26 +495,38 @@ $("inflation-rate").addEventListener("change", (e) => {
   refreshHistory().catch((err) => showMessage(err.message, true));
 });
 
+let historyRun = 0; // une réponse arrivée après un autre choix est ignorée
 async function refreshHistory() {
+  const run = ++historyRun;
   const data = await api(`/api/history?${addExclude(new URLSearchParams({ inflation_rate: inflationPref.rate }))}`);
+  if (run !== historyRun) return;
   const points = data.points;
+  const net = points.some((p) => p.net !== null); // périmètre Net, avec au moins une dette
+  $("inflation-label").hidden = net; // aucune courbe ne s'en sert
   const notes = [];
   if (data.without_history.length) {
     notes.push(`Sans cours (courbe au prix des opérations) : ${data.without_history.join(", ")}.`);
   }
   if (data.errors.length) notes.push(`Historique non complété : ${data.errors.join(" ; ")}.`);
-  notes.push("Titres seulement : les espèces n'ont pas d'historique.");
-  notes.push("Argent net placé : achats moins ventes ; cadeaux et récompenses exclus, un arbitrage ne le change pas.");
+  if (net) notes.push("Titres moins dettes : le capital restant dû est déduit chaque jour, celui des emprunts Aave est estimé. L'argent placé et l'inflation se lisent en Financier ou en Brut.");
+  else notes.push("Argent net placé : achats moins ventes ; cadeaux et récompenses exclus, un arbitrage ne le change pas.");
   const inflation = data.inflation;
   const rate = `${String(inflation?.rate ?? inflationPref.rate).replace(".", ",")} % par an`;
-  if (inflation?.last_month) {
+  if (net) {
+    // Ni argent placé ni inflation sur cette courbe.
+  } else if (inflation?.last_month) {
     const [y, m] = inflation.last_month.split("-");
     notes.push(`Inflation : ${inflation.source} jusqu'à ${m}/${y}, au taux sur 12 mois de chaque mois, puis ${rate} (taux saisi).`);
   } else if (inflation) {
     notes.push(`Eurostat indisponible : inflation au taux saisi de ${rate} sur toute la période.`);
   }
   const partial = data.without_history.length || data.errors.length;
-  $("history-status").textContent = partial ? "Historique incomplet pour certaines lignes." : "";
+  // Ce qui sépare la fin de la courbe du grand chiffre.
+  const cash = overviewPortfolio?.totals.EUR?.cash;
+  $("history-status").textContent = [
+    partial ? "Historique incomplet pour certaines lignes." : "",
+    points.length && cash ? `Titres seulement : les espèces (${formatDecimal(cash, "EUR")}) n'ont pas d'historique.` : "",
+  ].filter(Boolean).join(" ");
   $("history-tip").dataset.tip = notes.join(" ");
   $("history-tip").hidden = false;
   drawHistory(points);
@@ -517,12 +534,29 @@ async function refreshHistory() {
 
 function drawHistory(points) {
   lastHistory = points;
-  if (chartEmpty("chart-history", points.length > 1 ? "" : points.length ? "La courbe se dessinera à partir de demain." : "La courbe partira de ta première opération.")) return;
+  if (chartEmpty("chart-history", points.length > 1 ? "" : points.length ? "La courbe se dessinera à partir de demain." : emptyScope("La courbe partira de ta première opération."))) return;
+  const net = points.some((p) => p.net !== null); // périmètre Net, avec au moins une dette
   drawChart("chart-history", {
     type: "line",
     data: {
       labels: points.map((p) => p.date.split("-").reverse().join("/")), // 2025-06-02 -> 02/06/2025
-      datasets: [
+      datasets: net ? [
+        // La courbe bleue reste celle du grand chiffre ; l'écart avec la grise est la dette.
+        {
+          label: "Titres moins dettes",
+          data: points.map((p) => Number(p.net)),
+          borderColor: css("--series-1"),
+          backgroundColor: css("--series-1-fill"),
+          fill: true,
+        },
+        {
+          label: "Valeur des titres",
+          data: points.map((p) => Number(p.value)),
+          borderColor: css("--neutral"),
+          backgroundColor: css("--neutral"),
+          borderDash: [8, 4],
+        },
+      ] : [
         {
           label: "Valeur des titres",
           data: points.map((p) => Number(p.value)),
@@ -559,6 +593,7 @@ function drawHistory(points) {
           callbacks: {
             label: (ctx) => {
               const p = points[ctx.dataIndex];
+              if (net) return ` ${ctx.dataset.label} : ${formatDecimal(ctx.datasetIndex ? p.value : p.net, "EUR")}`;
               const amount = [p.value, p.invested, p.invested_eroded][ctx.datasetIndex];
               const line = ` ${ctx.dataset.label} : ${formatDecimal(amount, "EUR")}`;
               // Inflation sur un an du mois survolé (D-112).
@@ -567,6 +602,7 @@ function drawHistory(points) {
             },
             footer: (items) => {
               const p = points[items[0].dataIndex];
+              if (net) return [`Dettes : ${formatDecimal(p.debts, "EUR")}`];
               const lines = [`Gain total : ${formatDecimal(signed(p.gain), "EUR")}`];
               // Ce que l'inflation a pris à l'argent placé, en pouvoir d'achat.
               if (p.inflation_loss !== null) lines.push(`Perdu par l'inflation : ${formatDecimal(p.inflation_loss, "EUR")}`);

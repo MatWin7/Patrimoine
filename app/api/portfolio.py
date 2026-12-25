@@ -3,7 +3,7 @@
 (D-069)."""
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal
@@ -11,14 +11,16 @@ from typing import Annotated, Literal
 import httpx2
 from fastapi import APIRouter, Depends, HTTPException, Query
 
-from app import config, db, geo, prices, repository, secteurs
+from app import config, db, defi_sync, geo, prices, repository, secteurs
 from app.analytics import eroded_invested, extend_index, smooth_index, yearly_inflation
 from app.api.aave import update_defi
 from app.api.common import CLASS_LABELS, LIVRETS, category_of, money_or_none, pct, price_text
-from app.api.debts import debts_total_eur
+from app.api.debts import debts_series_eur, debts_total_eur
 from app.api.deps import HttpClient
 from app.models import Operation
 from app.portfolio import (
+    INCOMING,
+    OUTGOING,
     TRADES,
     ZERO,
     PositionError,
@@ -191,53 +193,11 @@ def _total_out(t: dict[str, Decimal]) -> dict:
     return out
 
 
-@dataclass(frozen=True)
-class LineFilter:
-    """Lignes laissées de côté (D-046, D-050, D-069) : un actif partout (`exclude`), un actif
-    dans un compte (`exclude_line=compte-actif`) ou un compte entier, espèces comprises
-    (`exclude_account`). Exclure plutôt que choisir : une ligne achetée plus tard apparaît
-    d'office."""
-
-    assets: frozenset[int] = frozenset()
-    lines: frozenset[tuple[int, int]] = frozenset()
-    accounts: frozenset[int] = frozenset()
-
-    def keep(self, account_id: int, asset_id: int | None) -> bool:
-        if account_id in self.accounts:
-            return False
-        return asset_id is None or (
-            asset_id not in self.assets and (account_id, asset_id) not in self.lines
-        )
-
-    def __bool__(self) -> bool:
-        return bool(self.assets or self.lines or self.accounts)
-
-
-LINE_PATTERN = r"\d{1,9}-\d{1,9}"
-
-
-def line_filter(
-    exclude: Annotated[list[int] | None, Query()] = None,
-    exclude_line: Annotated[list[str] | None, Query()] = None,
-    exclude_account: Annotated[list[int] | None, Query()] = None,
-) -> LineFilter:
-    if any(not re.fullmatch(LINE_PATTERN, text) for text in exclude_line or ()):
-        raise HTTPException(status_code=422, detail="Ligne à exclure invalide (compte-actif).")
-    pairs = (tuple(int(x) for x in text.split("-")) for text in exclude_line or ())
-    return LineFilter(frozenset(exclude or ()), frozenset(pairs), frozenset(exclude_account or ()))
-
-
-Filter = Annotated[LineFilter, Depends(line_filter)]
-
-
-NO_FILTER = LineFilter()
-
-
-# Périmètres de la Vue d'ensemble (D-143). Brut : tout ce qui est détenu ; net : brut moins le
-# capital restant dû (mêmes lignes, seul le chiffre principal change) ; financier : placements
-# placés sur les marchés et les contrats (bourse, crypto, assurance-vie, PER), sans
-# l'immobilier (en direct ou en SCPI), les livrets ni l'argent des comptes bancaires (espèces
-# d'un compte « Autre ») (choix de l'utilisateur, 2026-11-21).
+# Périmètres de la Vue d'ensemble (D-143), suivis par la courbe et les autres onglets (D-197).
+# Brut : tout ce qui est détenu ; net : brut moins le capital restant dû (mêmes lignes) ;
+# financier : placements placés sur les marchés et les contrats (bourse, crypto, assurance-vie,
+# PER), sans l'immobilier (en direct ou en SCPI), les livrets ni l'argent des comptes bancaires
+# (espèces d'un compte « Autre ») (choix de l'utilisateur, 2026-11-21).
 Scope = Literal["brut", "net", "financier"]
 NOT_FINANCIAL_CLASSES = frozenset({"immobilier", "scpi"})
 NOT_FINANCIAL_ACCOUNTS = frozenset({"immobilier", "livret"})  # le compte entier
@@ -254,6 +214,94 @@ def is_financial(account, asset) -> bool:
     return asset.asset_class not in NOT_FINANCIAL_CLASSES
 
 
+def financial_operations(operations: list[Operation], accounts: dict, assets: dict) -> list:
+    """Opérations du patrimoine financier. Les frais d'un compte « Autre » restent s'il porte des
+    titres comptés : ce sont leurs droits de garde, qui coûtent en performance."""
+
+    def counted(op: Operation) -> bool:
+        return is_financial(accounts[op.account_id], assets.get(op.asset_id))
+
+    holding = {o.account_id for o in operations if o.op_type in TRADES and counted(o)}
+    return [
+        o
+        for o in operations
+        if counted(o) or (o.asset_id is None and o.op_type == "frais" and o.account_id in holding)
+    ]
+
+
+def cut_transfers(operations: list[Operation]) -> list[Operation]:
+    """Transferts dont un seul côté reste après un tri (filtre ou périmètre), sur une liste déjà
+    passée par `with_transfers`. Départ seul : les titres sortent, sans recréer leur arrivée.
+    Arrivée seule : des titres déjà détenus, à leur prix de revient ; `amount` garde leur
+    valeur du jour, qui est l'apport."""
+    arrivals = {o.id for o in operations if o.op_type == INCOMING}
+    departures = {o.id for o in operations if o.op_type in OUTGOING and o.to_account_id}
+    out = []
+    for op in operations:
+        if op.to_account_id and op.id not in arrivals:
+            op = replace(op, to_account_id=None)
+        elif op.op_type == INCOMING and op.id not in departures:
+            op = replace(op, op_type="solde_initial")
+        out.append(op)
+    return out
+
+
+@dataclass(frozen=True)
+class LineFilter:
+    """Lignes laissées de côté (D-046, D-050, D-069) : un actif partout (`exclude`), un actif
+    dans un compte (`exclude_line=compte-actif`) ou un compte entier, espèces comprises
+    (`exclude_account`). Exclure plutôt que choisir : une ligne achetée plus tard apparaît
+    d'office."""
+
+    assets: frozenset[int] = frozenset()
+    lines: frozenset[tuple[int, int]] = frozenset()
+    accounts: frozenset[int] = frozenset()
+    scope: Scope = "brut"  # périmètre (D-143, D-197) : ce n'est pas un filtre, `bool` l'ignore
+
+    def keep(self, account_id: int, asset_id: int | None) -> bool:
+        if account_id in self.accounts:
+            return False
+        return asset_id is None or (
+            asset_id not in self.assets and (account_id, asset_id) not in self.lines
+        )
+
+    def __bool__(self) -> bool:
+        return bool(self.assets or self.lines or self.accounts)
+
+    def cash_accounts(self, accounts) -> list:
+        """Comptes dont les espèces comptent dans ce périmètre."""
+        return [
+            a
+            for a in accounts
+            if a.cash
+            and a.id not in self.accounts
+            and (self.scope != "financier" or is_financial(a, None))
+        ]
+
+
+LINE_PATTERN = r"\d{1,9}-\d{1,9}"
+
+
+def line_filter(
+    exclude: Annotated[list[int] | None, Query()] = None,
+    exclude_line: Annotated[list[str] | None, Query()] = None,
+    exclude_account: Annotated[list[int] | None, Query()] = None,
+    scope: Scope = "brut",
+) -> LineFilter:
+    if any(not re.fullmatch(LINE_PATTERN, text) for text in exclude_line or ()):
+        raise HTTPException(status_code=422, detail="Ligne à exclure invalide (compte-actif).")
+    pairs = (tuple(int(x) for x in text.split("-")) for text in exclude_line or ())
+    return LineFilter(
+        frozenset(exclude or ()), frozenset(pairs), frozenset(exclude_account or ()), scope
+    )
+
+
+Filter = Annotated[LineFilter, Depends(line_filter)]
+
+
+NO_FILTER = LineFilter()
+
+
 def _sum_eur(amounts: list[tuple[Decimal, str]], rates: dict[str, Decimal]) -> Decimal:
     """Somme en EUR ; un montant sans taux de change n'y entre pas (comme `totals` sans EUR)."""
     values = (convert(value, currency, "EUR", rates) for value, currency in amounts)
@@ -261,7 +309,7 @@ def _sum_eur(amounts: list[tuple[Decimal, str]], rates: dict[str, Decimal]) -> D
 
 
 @router.get("/api/portfolio")
-def portfolio(client: HttpClient, keep: Filter, force: bool = False, scope: Scope = "brut") -> dict:
+def portfolio(client: HttpClient, keep: Filter, force: bool = False) -> dict:
     """Positions et total en EUR, au cours en ligne (cache de PRICE_TTL_MINUTES).
 
     `keep` : lignes laissées de côté par le filtre de Vue d'ensemble (D-069) ; un compte
@@ -274,6 +322,7 @@ def portfolio(client: HttpClient, keep: Filter, force: bool = False, scope: Scop
     `force=true` (bouton « Actualiser ») ignore le cache. Seuls les tickers, ids CoinGecko et
     codes devises partent sur le réseau, jamais les quantités ni les montants (règle 3).
     """
+    scope = keep.scope
     now = datetime.now(UTC)  # horodatage du cache des prix, en UTC
     ttl = config.price_ttl()
     with db.connection() as conn:
@@ -296,6 +345,7 @@ def portfolio(client: HttpClient, keep: Filter, force: bool = False, scope: Scop
         currencies = {p.currency for p in positions}
         currencies |= {a.currency for a in accounts.values() if a.cash}
         currencies |= {q.price.currency for q in quotes.values() if q.price}
+        currencies |= {d.currency for d in repository.list_debts(conn)}  # patrimoine net
         rates, fx_error = prices.get_rates(
             conn,
             currencies,
@@ -459,14 +509,15 @@ def value_series(client: httpx2.Client, keep: LineFilter = NO_FILTER, placed: bo
     calculer. Complète au besoin les clôtures chez Yahoo (au plus une fois par actif et par
     jour) : seuls le ticker et deux dates partent sur le réseau (règle 3).
 
-    `keep` : lignes laissées de côté (filtre de Vue d'ensemble, D-069).
+    `keep` : lignes laissées de côté (filtre de Vue d'ensemble, D-069) et périmètre (D-197) ;
+    brut et net ont les mêmes lignes.
     """
     # Jour local, comme la date des opérations saisies (D-039) : en UTC, une opération du
     # jour saisie entre minuit et 2 h serait absente de la courbe jusqu'à 2 h.
     today = date.today()
     with db.connection() as conn:
         assets = {a.id: a for a in repository.list_assets(conn)}
-        operations = repository.list_operations(conn)
+        everything = operations = repository.list_operations(conn)
         traded = sorted({op.asset_id for op in operations if op.op_type in TRADES})
         # Arrivées des transferts avant le filtre : un compte gardé reçoit ce qu'on lui a envoyé
         # même si le compte de départ est laissé de côté (D-085).
@@ -477,17 +528,35 @@ def value_series(client: httpx2.Client, keep: LineFilter = NO_FILTER, placed: bo
         for op in operations:
             if op.op_type in TRADES:
                 starts[op.asset_id] = min(starts.get(op.asset_id, op.op_date), op.op_date)
+        # Cours et taux complétés avant le tri par périmètre : ce qui part sur le réseau, et les
+        # dividendes suivis, n'en dépendent pas. Jetons empruntés compris, pour la courbe nette.
+        borrowed: dict[int, date] = {}
+        for b in defi_sync.list_borrows(conn):
+            first = min(defi_sync.borrow_flows(conn, b.id), default=today)
+            borrowed[b.asset_id] = min(borrowed.get(b.asset_id, first), first)
+        wanted = {i: min(d, borrowed.get(i, d)) for i, d in {**borrowed, **starts}.items()}
         errors = prices.update_history(
-            conn, [(assets[i], d) for i, d in sorted(starts.items())], client, today=today
+            conn, [(assets[i], d) for i, d in sorted(wanted.items())], client, today=today
         )
-        closes = {i: prices.load_history(conn, i) for i in starts}
-        latest = {i: prices.latest_price(conn, i) for i in starts}
-        currencies = {op.currency for op in operations}
+        closes = {i: prices.load_history(conn, i) for i in wanted}
+        latest = {i: prices.latest_price(conn, i) for i in wanted}
+        currencies = {op.currency for op in everything}
         currencies |= {c for series in closes.values() for _, _, c in series}
         currencies |= {p.currency for p in latest.values() if p}
+        currencies |= {d.currency for d in repository.list_debts(conn)}
         rates = prices.stored_rates(conn, currencies)
-        fx_error = _update_fx_history(conn, operations, currencies, client, today)
+        fx_error = _update_fx_history(conn, everything, currencies, client, today)
         fx = RateHistory(rates, prices.rate_series(conn, currencies))
+        if keep.scope == "financier":
+            accounts = {a.id: a for a in repository.list_accounts(conn)}
+            operations = financial_operations(operations, accounts, assets)
+        operations = cut_transfers(operations)
+        lines = {op.asset_id for op in operations if op.op_type in TRADES}
+        shown = lines | set(borrowed) if keep.scope == "net" else lines
+        errors = {i: msg for i, msg in errors.items() if i in shown}
+        starts = {i: d for i, d in starts.items() if i in lines}
+        closes = {i: closes[i] for i in starts}
+        latest = {i: latest[i] for i in starts}
     if fx_error:
         errors[0] = fx_error
     try:
@@ -549,6 +618,8 @@ def history(client: HttpClient, keep: Filter, inflation_rate: Decimal = Decimal(
     `invested_eroded` : montant investi moins l'inflation. Indice Eurostat suivi au
     glissement sur 12 mois de chaque mois (D-145) pour les mois publiés, puis `inflation_rate`
     (% par an, saisi dans la page) au-delà ou en cas de panne.
+
+    En net (D-197), `debts` et `net` (titres moins dettes) de chaque jour ; ailleurs, None.
     """
     if not inflation_rate.is_finite() or not -10 <= inflation_rate <= 30:
         raise HTTPException(status_code=422, detail="Taux d'inflation invalide (-10 à 30 %).")
@@ -556,6 +627,10 @@ def history(client: HttpClient, keep: Filter, inflation_rate: Decimal = Decimal(
     # courbe érodée ne monte qu'avec de l'argent placé en plus.
     series = value_series(client, keep, placed=True)
     points = series["points"]
+    debts = None
+    if keep.scope == "net" and points:
+        with db.connection() as conn:
+            debts = debts_series_eur(conn, [day for day, _, _ in points])
     measured, error = prices.inflation_index(client) if points else ({}, None)
     # Indice au glissement sur 12 mois (D-145) : la courbe ne remonte pas aux mois de soldes,
     # seulement si les prix baissent sur un an ou si l'investi augmente.
@@ -571,13 +646,17 @@ def history(client: HttpClient, keep: Filter, inflation_rate: Decimal = Decimal(
                 "invested": money(invested),
                 "invested_eroded": money_or_none(e),
                 "gain": money(value - invested),
+                "debts": money_or_none(debt),
+                "net": None if debt is None else money(value - debt),
                 "inflation_loss": None if e is None else money(e - invested),
                 # Taux que suit la courbe ce jour-là : inflation sur 12 mois du mois (D-112, D-145).
                 "inflation_pct": plain(
                     yearly_inflation(index, day, inflation_rate).quantize(Decimal("0.1"))
                 ),
             }
-            for (day, value, invested), e in zip(points, eroded, strict=True)
+            for (day, value, invested), e, debt in zip(
+                points, eroded, debts or [None] * len(points), strict=True
+            )
         ],
         # Inflation : indice Eurostat, dont seul le nom de série part sur le réseau (D-045),
         # prolongé au taux saisi après le dernier mois publié (D-067).

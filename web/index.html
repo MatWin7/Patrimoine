@@ -186,10 +186,10 @@
       <div class="hero-main">
         <div class="hero-head">
           <h2 id="total-label">Patrimoine financier</h2>
-          <button type="button" class="tip" data-tip="Financier : bourse, crypto, assurance-vie et PER, sans l'immobilier, les SCPI, les livrets ni les espèces des comptes « Autre » (comptes bancaires). Brut : tout ce que tu possèdes. Net : brut moins le capital restant dû des dettes. Les tuiles suivent le même périmètre." aria-label="Plus d'infos">?</button>
+          <button type="button" class="tip" data-tip="Financier : bourse, crypto, assurance-vie et PER, sans l'immobilier, les SCPI, les livrets ni les espèces des comptes « Autre » (comptes bancaires). Brut : tout ce que tu possèdes. Net : brut moins le capital restant dû des dettes. La courbe, Performance, Visualisations et Projection suivent ce choix." aria-label="Plus d'infos">?</button>
         </div>
         <div id="total-value" class="big">–</div>
-        <div class="segmented" id="total-scope" role="group" aria-label="Patrimoine affiché">
+        <div class="segmented" id="total-scope" data-scopes role="group" aria-label="Patrimoine affiché">
           <button type="button" data-scope="financier">Financier</button>
           <button type="button" data-scope="brut">Brut</button>
           <button type="button" data-scope="net">Net</button>
@@ -212,7 +212,7 @@
       </div>
       <div class="chart wide-chart"><canvas id="chart-history" aria-label="Évolution de la valeur des titres et de l'argent net placé"></canvas></div>
       <p id="history-status" class="muted small"></p>
-      <label class="inline muted small">Inflation après les données Eurostat <input id="inflation-rate" autocomplete="off" type="number" step="0.1" min="-10" max="30" inputmode="decimal" class="narrow"> % par an <button type="button" class="tip" data-tip="Sert après le dernier mois publié par Eurostat, ou partout s'il ne répond pas." aria-label="Plus d'infos">?</button></label>
+      <label class="inline muted small" id="inflation-label">Inflation après les données Eurostat <input id="inflation-rate" autocomplete="off" type="number" step="0.1" min="-10" max="30" inputmode="decimal" class="narrow"> % par an <button type="button" class="tip" data-tip="Sert après le dernier mois publié par Eurostat, ou partout s'il ne répond pas." aria-label="Plus d'infos">?</button></label>
     </section>
     <section class="card half" data-card="repartition">
       <div class="card-head">
@@ -242,8 +242,11 @@
   <div class="page" data-page="performance" hidden>
     <section class="card" id="perf-card" data-card="performance">
       <div class="card-head">
-        <h2>Performance <button type="button" class="tip" data-tip="Performance « pondérée par le temps » : un achat ou une vente ne compte ni comme gain ni comme perte. Comptent la variation des cours, les dividendes reçus et les frais payés (droits de garde...)." aria-label="Plus d'infos">?</button></h2>
-        <span class="muted small">Gain et performance par période, achats et ventes neutralisés</span>
+        <h2>Performance <button type="button" class="tip" data-tip="Performance « pondérée par le temps » : un achat ou une vente ne compte ni comme gain ni comme perte. Comptent la variation des cours, les dividendes reçus et les frais payés (droits de garde...). Financier : sans l'immobilier, les SCPI ni les livrets. Une dette ne change pas la performance de tes placements : « Net » compte ici comme « Brut »." aria-label="Plus d'infos">?</button></h2>
+        <div class="segmented" data-scopes role="group" aria-label="Patrimoine compté">
+          <button type="button" data-scope="financier">Financier</button>
+          <button type="button" data-scope="brut">Brut</button>
+        </div>
       </div>
       <div class="perf-controls">
         <div class="segmented" role="group" aria-label="Découpage">
@@ -264,6 +267,10 @@
         </div>
       </div>
       <dl id="perf-kpis" class="kpis"></dl>
+      <details class="note" id="perf-more">
+        <summary>Plus de chiffres</summary>
+        <dl id="perf-more-kpis" class="kpis"></dl>
+      </details>
       <div class="card-head perf-chart-head">
         <div class="segmented small-seg" role="group" aria-label="Graphique">
           <button type="button" data-perf-chart="pct">Performance %</button>
@@ -315,7 +322,10 @@
     <section class="card" data-card="carte-du-portefeuille">
       <div class="card-head">
         <h2>Carte du portefeuille</h2>
-        <span class="muted small">Surface selon le poids de la ligne ; couleur au choix</span>
+        <div class="segmented" data-scopes role="group" aria-label="Patrimoine compté">
+          <button type="button" data-scope="financier">Financier</button>
+          <button type="button" data-scope="brut">Brut</button>
+        </div>
       </div>
       <div class="perf-controls">
         <label class="inline">Regrouper par
@@ -419,7 +429,11 @@
     <section class="card" data-card="projection-et-objectif">
       <div class="card-head">
         <h2>Projection et objectif</h2>
-        <span class="muted small">Simulation à rendement constant, pas une prévision</span>
+        <div class="segmented" data-scopes role="group" aria-label="Patrimoine de départ">
+          <button type="button" data-scope="financier">Financier</button>
+          <button type="button" data-scope="brut">Brut</button>
+          <button type="button" data-scope="net">Net</button>
+        </div>
       </div>
       <!-- Bandeau du filtre dans la carte : l'allocation cible, elle, compte tout le patrimoine. -->
       <form id="form-projection" class="projection-form" autocomplete="off">
@@ -441,7 +455,7 @@
       </form>
       <dl id="proj-kpis" class="kpis"></dl>
       <div class="chart wide-chart"><canvas id="chart-projection" aria-label="Projection de la valeur du patrimoine"></canvas></div>
-      <p class="muted small">Départ : ta valeur actuelle, titres et espèces. <button type="button" class="tip" data-tip="Les marchés ne montent jamais à taux constant : à 8 % par an en moyenne, une année à −20 % reste courante." aria-label="Plus d'infos">?</button></p>
+      <p class="muted small">Simulation à rendement constant, pas une prévision. <button type="button" class="tip" data-tip="Les marchés ne montent jamais à taux constant : à 8 % par an en moyenne, une année à −20 % reste courante. En Brut, l'immobilier et les livrets grossissent au même taux que le reste ; en Net, les dettes d'aujourd'hui sont déduites et restent fixes, sans suivre leurs remboursements." aria-label="Plus d'infos">?</button></p>
     </section>
     <section class="card" data-card="allocation-cible">
       <div class="card-head">
