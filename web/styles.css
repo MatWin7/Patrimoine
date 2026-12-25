@@ -221,7 +221,7 @@ h2 { font-size: var(--t-lg); font-weight: 600; letter-spacing: -0.01em; margin: 
 h3 { font-size: var(--t-md); font-weight: 600; margin: 0; }
 /* Parties d'une même carte : un titre plus petit sous un filet. */
 .card-part { margin: var(--s-5) 0 var(--s-3); padding-top: var(--s-4); border-top: 1px solid var(--border); }
-.card-head + .card-part { margin-top: 0; padding-top: 0; border-top: 0; }
+.card-head + .card-part, .card-head + [hidden] + .card-part { margin-top: 0; padding-top: 0; border-top: 0; }
 /* Partie de carte avec son bouton (Dettes, dans la carte Comptes) : titre à gauche, action à droite. */
 .part-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); flex-wrap: wrap; }
 .section-title { font-size: var(--t-sm); color: var(--text-3); margin: var(--s-1) var(--s-1) var(--s-3); }
@@ -271,12 +271,21 @@ label.check input { width: auto; }
 .block { display: block; margin-top: var(--s-1); }
 /* Listes de « Gérer » : le détail passe à la ligne plutôt que de pousser les boutons dehors. */
 #accounts-list .block, #assets-list .block, #assets-sold .block, #debts-list .block { white-space: normal; }
+/* Un nom long se coupe (« … », entier au survol) : il poussait « Modifier » et « Supprimer » hors de
+   la carte (D-195). `max-width: 0` : la cellule prend la place qui reste, jamais plus. */
+#accounts-list td.name, #assets-list td.name, #assets-sold td.name, #debts-list td.name {
+  width: 100%; max-width: 0; overflow: hidden; text-overflow: ellipsis;
+}
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 /* Boutons « Modifier » (bleu) et « Supprimer » (rouge) en fin de ligne de tableau */
 td.actions { text-align: right; }
 td.actions button + button { margin-left: var(--s-3); }
 td.note, td.clip { max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
 td.clip { max-width: 260px; }
+td.empty-row { white-space: normal; }
+/* Dividendes par ligne : le nom prend la place qui reste, sans barre horizontale (D-195). */
+#income-lines-table td.clip { width: 100%; max-width: 0; }
+@media (max-width: 1200px) { .card.half[data-card="par-ligne"], .card.half[data-card="par-annee"] { grid-column: 1 / -1; } }
 #operations-table th, #operations-table td { padding-left: var(--s-2); padding-right: var(--s-2); }
 button.link.edit { color: var(--accent); }
 button.link:hover { background: none; text-decoration: underline; }
@@ -364,12 +373,13 @@ button.link { border: none; background: none; box-shadow: none; color: var(--ko)
 }
 .toast[hidden] { display: none; }
 #toasts {
-  position: fixed; inset: 16px 16px auto auto; margin: 0; padding: 0; border: 0;
+  position: fixed; inset: 16px 16px auto auto; margin: 0; /* `top` : sous la barre, placeToasts() */ padding: 0; border: 0;
   background: none; overflow: visible; width: min(460px, calc(100vw - 32px));
 }
 #toasts:popover-open { display: grid; gap: var(--s-2); }
 #toasts .toast { margin: 0; box-shadow: var(--shadow); }
 .toast.fading { opacity: 0; }
+.chart-note { padding: var(--s-5) 0; text-align: center; }
 .toast button.icon { flex: none; padding: 0 var(--s-1); }
 /* Messages (bandeaux, toasts) : cadre de la couleur du message, épais à gauche et à droite,
    fin en haut et en bas ; texte en couleur du texte (D-157, D-158). */
@@ -845,11 +855,16 @@ select.inline { padding: var(--s-1) var(--s-1); font: inherit; font-size: var(--
 .import-dialog .import-part label { flex: 1 1 14rem; min-width: 0; }
 .import-dialog .import-plans li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-3); }
 .import-dialog .import-plans label.check { margin: 0; }
-.import-dialog > .form-actions { position: sticky; bottom: 0; padding: var(--s-3) 0 0; background: var(--floating); }
+/* Descend jusqu'au bord de la fenêtre, par-dessus sa marge : les lignes du tableau y passaient (D-195). */
+.import-dialog > .form-actions {
+  position: sticky; bottom: calc(var(--s-5) * -1); z-index: 1;
+  margin: 0 0 calc(var(--s-5) * -1); padding: var(--s-3) 0 var(--s-5);
+  background: var(--floating); border-top: 1px solid var(--border);
+}
 
 /* D-090 : sur écran étroit, le bouton Importer reste dans le flux (il ne masque plus la liste). */
 @media (max-width: 640px) {
-  .import-dialog > .form-actions { position: static; }
+  .import-dialog > .form-actions { position: static; margin: 0; padding-bottom: 0; }
 }
 
 /* Bouton « Vérifier » d'un compte : vert, comme l'état « ok » (D-090). */
@@ -1183,6 +1198,7 @@ td { padding: var(--s-2) var(--s-3); font-size: var(--t-sm); }
   #accounts-list td.actions, #assets-list td.actions, #assets-sold td.actions, #debts-list td.actions { grid-column: 2 / -1; text-align: left; }
   #accounts-list td.actions button, #assets-list td.actions button, #assets-sold td.actions button, #debts-list td.actions button { display: inline; margin: 0 var(--s-4) 0 0; }
   #accounts-list td:only-child, #assets-list td:only-child, #assets-sold td:only-child, #debts-list td:only-child { grid-column: 1 / -1; }
+  #accounts-list td.name, #assets-list td.name, #assets-sold td.name, #debts-list td.name { width: auto; max-width: none; }
   .account-block .card-head > .muted { margin-left: 0; flex-basis: 100%; }
 }
 /* Carte Réglages (D-130) : chaque champ occupe trois rangées partagées (libellé, saisie, note

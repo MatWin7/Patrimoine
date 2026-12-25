@@ -586,6 +586,11 @@ def _merge_cash(
             args = (conn, target.id, None, day, "versement", None, None, amount, Decimal("0"))
             create_operation(*args, target.currency, IMPLIED_NOTE, check=False)
         now = get_account(conn, target.id)
+    # Titres venus d'un compte à solde saisi, qui ne suppose aucun versement : ils ont été payés.
+    lost = now.held_gains - gone.held_gains - target.held_gains
+    if lost >= CENT and target.kind != "immobilier":
+        _set_deposits_before(conn, target.id, now.deposits_before + lost)
+        now = get_account(conn, target.id)
     if abs(now.cash - cash) < CENT:
         return
     # Reste le solde saisi du compte réuni, à compter comme versé.

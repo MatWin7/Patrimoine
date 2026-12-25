@@ -12,6 +12,7 @@ Lecture : ligne d'en-tête repérée par une colonne de poids et une colonne de 
 poids additionnés par pays, liquidités et dérivés ignorés, total remis à 100 %.
 """
 
+import csv
 import io
 import pyexpat
 import re
@@ -19,8 +20,8 @@ import zipfile
 import zlib
 from collections.abc import Iterable
 from dataclasses import dataclass, field
-from datetime import date
-from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from datetime import date, datetime, time, timedelta
+from decimal import ROUND_HALF_UP, Context, Decimal, InvalidOperation
 from functools import lru_cache
 from xml.etree import ElementTree
 
@@ -448,8 +449,53 @@ _NS_REL = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}
 _NS_PKG = "{http://schemas.openxmlformats.org/package/2006/relationships}"
 
 
-def read_xlsx(data: bytes) -> list[list[str]]:
-    """Première feuille d'un .xlsx, cellules en texte (nombres tels qu'écrits dans le XML)."""
+# Excel garde une date comme un nombre de jours : seul le format de la cellule la distingue d'un
+# montant. Formats de date fournis par Excel, puis ceux du classeur (« dd/mm/yyyy »).
+_DATE_FORMATS = {*range(14, 18), 22, *range(27, 37), *range(50, 59)}
+
+
+def _date_styles(styles: ElementTree.Element) -> set[int]:
+    """Numéros des styles de cellule qui affichent une date."""
+    custom = set()
+    for fmt in styles.iter(f"{_NS_MAIN}numFmt"):
+        # Hors texte entre guillemets, caractère échappé et [couleur] : un « d » ou un « y ».
+        code = re.sub(r'"[^"]*"|\\.|\[[^\]]*\]', "", fmt.get("formatCode", "")[:MAX_CELL])
+        if re.search(r"[dy]", code, re.IGNORECASE):
+            custom.add(_small_int(fmt.get("numFmtId", "")))
+    cells = styles.find(f"{_NS_MAIN}cellXfs")
+    formats = [] if cells is None else cells.findall(f"{_NS_MAIN}xf")
+    return {
+        i
+        for i, xf in enumerate(formats)
+        if (n := _small_int(xf.get("numFmtId", ""))) in _DATE_FORMATS or n in custom
+    }
+
+
+def _typed_number(text: str, is_date: bool, since: date) -> str:
+    """Nombre d'une cellule : date en AAAA-MM-JJ, avec l'heure s'il y en a une (elle sépare deux
+    échanges d'un même jour), sinon les 15 chiffres qu'Excel affiche
+    (« 0.30000000000000004 » redevient « 0.3 »), sans notation scientifique."""
+    try:
+        number = Decimal(text)
+        if is_date and 0 < number < 2_958_466:  # 31/12/9999
+            start = datetime.combine(since, time())
+            moment = start + timedelta(seconds=int((number * 86_400).to_integral_value()))
+            if number < 1:
+                return moment.time().isoformat()
+            return (
+                moment.isoformat(sep=" ") if moment.time() != time() else moment.date().isoformat()
+            )
+        if not number.is_finite() or abs(number.adjusted()) > 30:
+            return text
+        rounded = Context(prec=15).plus(number)
+        return f"{rounded.normalize():f}" if rounded else "0"
+    except (InvalidOperation, OverflowError):
+        return text
+
+
+def read_xlsx(data: bytes, typed: bool = False) -> list[list[str]]:
+    """Première feuille d'un .xlsx, cellules en texte (nombres tels qu'écrits dans le XML).
+    `typed` (import d'opérations, D-195) : dates et nombres comme Excel les affiche."""
     try:
         archive = zipfile.ZipFile(io.BytesIO(data))
     except zipfile.BadZipFile:
@@ -480,8 +526,15 @@ def read_xlsx(data: bytes) -> list[list[str]]:
             return bytes(out)
 
         sheet = "xl/worksheets/sheet1.xml"
+        dated: set[int] = set()
+        since = date(1899, 12, 30)
+        if typed and "xl/styles.xml" in names:
+            dated = _date_styles(_parse_xml(part("xl/styles.xml")))
         if "xl/workbook.xml" in names and "xl/_rels/workbook.xml.rels" in names:
             workbook = _parse_xml(part("xl/workbook.xml"))
+            properties = workbook.find(f"{_NS_MAIN}workbookPr")
+            if properties is not None and properties.get("date1904") in ("1", "true"):
+                since = date(1904, 1, 1)  # classeurs des anciens Excel pour Mac
             first = workbook.find(f"{_NS_MAIN}sheets/{_NS_MAIN}sheet")
             rels = _parse_xml(part("xl/_rels/workbook.xml.rels"))
             if first is not None:
@@ -516,6 +569,8 @@ def read_xlsx(data: bytes) -> list[list[str]]:
                 text = shared[position] if 0 <= position < len(shared) else ""
             else:
                 text = _cell_text([value.text])
+                if typed and kind in (None, "n"):
+                    text = _typed_number(text, _small_int(cell.get("s", "")) in dated, since)
             if not 0 <= index <= MAX_COLUMNS:
                 continue
             cells.extend([""] * (index - len(cells)))
@@ -581,6 +636,29 @@ def read_table(data: bytes) -> tuple[str, list[list[str]]]:
     if len(rows) > MAX_ROWS:
         raise CompositionError(f"Ce fichier a trop de lignes ({MAX_ROWS} au plus).")
     return "csv", [[cell[:MAX_CELL] for cell in row] for row in rows]
+
+
+def spreadsheet_text(data: bytes, limit: int = 2_000_000) -> str | None:
+    """Classeur Excel en texte séparé par des tabulations, que l'import CSV lit comme des lignes
+    collées depuis un tableur (D-195) ; None au-delà de `limit` caractères. Compté ligne par ligne :
+    un petit classeur peut répéter un long texte dans des milliers de cellules."""
+    if data.startswith(b"PK\x03\x04"):
+        try:
+            rows = read_xlsx(data, typed=True)
+        except CompositionError as error:
+            raise CompositionError(f"{error} Enregistre-le en CSV et réessaie.") from None
+    else:
+        rows = read_table(data)[1]
+    out = io.StringIO()
+    writer = csv.writer(out, delimiter="\t", lineterminator="\n")
+    # Toutes les lignes à la même largeur : sans tabulation en première ligne, l'import devinerait
+    # un autre séparateur, par exemple la virgule d'un nom.
+    width = max(map(len, rows), default=0)
+    for row in rows:
+        writer.writerow([" ".join(cell.split()) for cell in row] + [""] * (width - len(row)))
+        if out.tell() > limit:
+            return None
+    return out.getvalue()
 
 
 # --- Répartition -------------------------------------------------------------------------

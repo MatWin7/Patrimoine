@@ -108,7 +108,7 @@ function renderPerformance(data) {
   syncPerfControls(data);
   renderFilterButton();
   const s = data.summary;
-  const tone = (v) => (v && v.startsWith("-") ? "ko" : "ok");
+  const tone = (v) => (v ? toneClass(v) : "ok");
   const tiles = [];
   if (s) {
     tiles.push(kpi("Gain sur la période", formatDecimal(signed(s.gain), "EUR"), `de ${formatDecimal(s.start_value, "EUR")} à ${formatDecimal(s.end_value, "EUR")}`, tone(s.gain)));
@@ -118,22 +118,22 @@ function renderPerformance(data) {
     if (s.income !== "0.00") tiles.push(kpi("Dividendes − frais", formatDecimal(signed(s.income), "EUR"), "compris dans le gain et la performance", tone(s.income)));
     if (s.volatility) tiles.push(kpi("Volatilité", `${formatDecimal(s.volatility)} %`, "par an : ampleur des secousses"));
     if (s.risk_ratio) tiles.push(kpi("Rendement / risque", formatDecimal(s.risk_ratio), "performance annuelle ÷ volatilité"));
-    tiles.push(kpi("Baisse max", formatPct(s.max_drawdown), "depuis un plus haut", s.max_drawdown.startsWith("-") ? "ko" : ""));
+    tiles.push(kpi("Baisse max", formatPct(s.max_drawdown), "depuis un plus haut", toneClass(s.max_drawdown).replace("ok", "")));
     tiles.push(kpi("Meilleure période", formatPct(s.best.performance), periodLabel(data.periods.find((p) => p.label === s.best.label), perf.period), "ok"));
     tiles.push(kpi("Pire période", formatPct(s.worst.performance), periodLabel(data.periods.find((p) => p.label === s.worst.label), perf.period), tone(s.worst.performance)));
     tiles.push(kpi("Périodes en hausse", `${s.positive_periods} / ${s.count}`));
   }
   $("perf-kpis").replaceChildren(...tiles);
-  $("perf-status").textContent = s ? "" : "Aucune opération sur cette période.";
-
   const rows = data.periods;
+  chartEmpty("chart-performance", rows.length ? "" : "Aucune opération sur cette période.");
+  $("perf-status").textContent = s || !rows.length ? "" : "Aucune opération sur cette période.";
   const labels = rows.map((p) => periodLabel(p, perf.period, true));
   const title = (items) => periodLabel(rows[items[0].dataIndex], perf.period);
   const axes = (unit) => ({
     x: { stacked: true, grid: { display: false }, ticks: { maxTicksLimit: 12, maxRotation: 0 } },
     y: { stacked: true, border: { display: false }, ticks: { callback: unit } },
   });
-  if (perf.chart === "split") {
+  if (rows.length && perf.chart === "split") {
     // D'où vient la variation : l'argent versé (apports) ou le marché (gain).
     drawChart("chart-performance", {
       type: "bar",
@@ -161,7 +161,7 @@ function renderPerformance(data) {
         scales: axes((v) => euros.format(v)),
       },
     });
-  } else {
+  } else if (rows.length) {
     drawChart("chart-performance", {
       type: "bar",
       data: {

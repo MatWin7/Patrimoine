@@ -1,5 +1,6 @@
 """Santé des données (D-164). Données FICTIVES, aucun réseau."""
 
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal as D
 
@@ -200,3 +201,15 @@ def test_la_page_ne_sort_pas_du_poste(client):
 
     assert "http_client" not in inspect.getsource(routes)
     assert client.get("/api/sante").status_code == 200
+
+
+def test_compte_vide():
+    """Un compte sans rien vaut 0 € : il est signalé, avec de quoi ouvrir sa fiche (D-195)."""
+    accounts = [
+        account(1, "livret", cash="0", cash_date=None, name="Livret vide"),
+        account(2, "livret", cash="10", cash_date=LUNDI, name="Livret rempli"),
+        account(3, "cto", cash="0", cash_date=LUNDI, name="CTO soldé"),
+        replace(account(4, "pea", cash="0", cash_date=None, name="PEA"), deposits_before=D(5)),
+    ]
+    [p] = sante.empty_accounts(accounts, {3})
+    assert (p.check, p.severity, p.subject, p.account_id) == ("vide", "info", "Livret vide", 1)

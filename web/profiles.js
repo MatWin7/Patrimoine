@@ -405,6 +405,19 @@
 
   function showCurrent(profile, state) {
     $("demo-banner").hidden = !profile.demo || demoNoticeClosed;
+    // Un vrai profil existe déjà (D-195) : y revenir, au lieu d'en créer un autre.
+    const own = state.profiles.filter((p) => !p.demo);
+    $("demo-leave").hidden = own.length > 0;
+    $("demo-back").hidden = !own.length;
+    if (own.length) {
+      $("demo-back").textContent = own.length > 1 ? "Changer de profil" : `Revenir à ${own[0].name}`;
+      // Par le menu du profil, qui demande le mot de passe s'il y en a un.
+      $("demo-back").onclick = (e) => {
+        e.stopPropagation();
+        if ($("profile-panel").hidden) toggle.click();
+        if (own.length === 1) $("profile-others").querySelector("button").click();
+      };
+    }
     const toggle = $("profile-toggle");
     toggle.hidden = false;
     avatar(profile, $("profile-avatar"));

@@ -6,10 +6,13 @@ const TYPES = { achat: "Achat", vente: "Vente", solde_initial: "Titres déjà d�
 
 const $ = (id) => document.getElementById(id);
 
+// Montant ou pourcentage nul une fois arrondi : ni signe, ni couleur (D-195).
+const isZero = (value) => /^[+-]?0([.,]0+)?$/.test(value);
+
 // "12345.6" -> "12 345,6" (espace fine insécable pour les milliers, virgule décimale).
 function formatDecimal(value, currency) {
   if (value === null || value === undefined) return "";
-  const negative = value.startsWith("-");
+  const negative = value.startsWith("-") && !isZero(value); // « -0,00 » s'écrit « 0,00 » (D-195)
   const [int, frac] = value.replace("-", "").split(".");
   const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, " ");
   const text = (negative ? "-" : "") + grouped + (frac ? "," + frac : "");
@@ -37,11 +40,11 @@ function cleanDecimal(text) {
 }
 
 // "3.45" -> "+3,45 %" ; le signe aide à lire une variation d'un coup d'œil.
-const signed = (value) => (value.startsWith("-") ? value : `+${value}`);
+const signed = (value) => (value.startsWith("-") || isZero(value) ? value : `+${value}`);
 const formatPct = (value) => (value ? `${formatDecimal(signed(value))} %` : "");
 // Couleur d'un chiffre dans une tuile (alignée à gauche, sans « + ») : vert, rouge, ou rien à zéro.
-const toneClass = (value) => (/^-?0([.,]0+)?$/.test(value) ? "" : value.startsWith("-") ? "ko" : "ok");
-const signClass = (value) => (value.startsWith("-") ? "num ko" : "num ok");
+const toneClass = (value) => (isZero(value) ? "" : value.startsWith("-") ? "ko" : "ok");
+const signClass = (value) => `num ${toneClass(value)}`.trim();
 
 // Le message s'efface en fondu : 15 s pour une erreur (le temps de la lire), 5 s sinon.
 const MESSAGE_DELAY = { error: 15000, info: 10000, ok: 5000 }; // info : un conseil à lire
@@ -107,8 +110,17 @@ function syncToasts() {
   const box = $("toasts");
   if (!box.showPopover) return; // navigateur trop ancien : les messages restent dans la page
   if (box.matches(":popover-open")) box.hidePopover();
+  placeToasts();
   if ([...box.children].some((el) => !el.hidden)) box.showPopover();
 }
+
+// Sous la barre du haut, jamais dessus : les messages empêchaient de cliquer sur les onglets et le
+// menu du profil (D-195). La barre passe sur deux lignes quand la fenêtre est étroite.
+function placeToasts() {
+  const bar = document.querySelector(".topbar")?.getBoundingClientRect();
+  $("toasts").style.top = `${Math.max(16, Math.round(bar?.bottom ?? 0) + 8)}px`;
+}
+window.addEventListener("resize", placeToasts);
 
 // Fondu (classe « fading », transition CSS) puis masquage.
 function hideToast(el) {
@@ -349,7 +361,7 @@ function fillSortable(tableId, rows, toRow, empty) {
     const tbody = $(tableId).tBodies[0];
     const typed = new Map(keep ? [...tbody.querySelectorAll("input[data-key]")].map((i) => [i.dataset.key, i.value]) : []);
     const sorted = sortRows(tableId, rows, sortNumeric[tableId]);
-    tbody.replaceChildren(...(sorted.length ? sorted.map(toRow) : [emptyRow(empty)]));
+    tbody.replaceChildren(...(sorted.length ? sorted.map(toRow) : [emptyRow(empty, $(tableId).tHead?.rows[0].cells.length)]));
     for (const input of tbody.querySelectorAll("input[data-key]")) if (typed.has(input.dataset.key)) input.value = typed.get(input.dataset.key);
   };
   render(false);
@@ -398,6 +410,57 @@ function askDialog({ title, detail = "", input = false, value = "", placeholder 
 
 // Confirmation : par défaut pour une suppression (bouton rouge) ; danger: false pour le reste.
 const askConfirm = async (title, opts = {}) => (await askDialog({ danger: true, ok: "Supprimer", ...opts, title })) === true;
+// Fenêtre de saisie (D-195) : le curseur va dans le premier champ, pas sur la croix. Échap ou ✕
+// demandent avant de perdre une saisie commencée ; « Annuler » ferme sans demander.
+const openForms = []; // de la première ouverte à celle du dessus
+const formFields = (dialog) => [...dialog.querySelectorAll("input:not([type=hidden]), select, textarea")];
+function openForm(dialog) {
+  dialog.showModal();
+  formSaved(dialog);
+  openForms.push(dialog);
+  formFields(dialog).find((el) => !el.disabled && el.checkVisibility())?.focus();
+}
+
+// À l'ouverture, et quand la fenêtre reste ouverte après un enregistrement : plus rien à perdre.
+function formSaved(dialog) {
+  dialog.fieldsAtOpen = new Map(formFields(dialog).map((el) => [el, fieldState(el)]));
+  dialog.touched = new Set();
+}
+
+const fieldState = (el) => (el.type === "checkbox" || el.type === "radio" ? String(el.checked) : el.value);
+// Seulement les champs que tu as touchés : ceux que l'app remplit seule ne comptent pas.
+const formChanged = (dialog) => [...dialog.touched ?? []].some((el) => el.isConnected && fieldState(el) !== (dialog.fieldsAtOpen.get(el) ?? ""));
+
+async function leaveForm(dialog) {
+  if (!formChanged(dialog)) return dialog.close();
+  if ($("dlg-ask").open) return;
+  if (await askConfirm("Abandonner la saisie ?", { detail: "Ce que tu viens de taper sera perdu.", ok: "Abandonner" })) dialog.close();
+}
+
+for (const kind of ["input", "change"]) {
+  document.addEventListener(kind, (e) => { if (e.isTrusted) e.target.closest?.("dialog")?.touched?.add(e.target); });
+}
+document.addEventListener("close", (e) => {
+  const at = openForms.indexOf(e.target);
+  if (at >= 0) openForms.splice(at, 1);
+}, true); // « close » ne remonte pas : écouté à la descente
+// Échap : à l'appui de la touche, car le navigateur ferme sans prévenir au second appui (D-192).
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || e.defaultPrevented) return;
+  const dialog = document.activeElement?.closest("dialog[open]") ?? openForms.at(-1);
+  if (!openForms.includes(dialog) || !formChanged(dialog)) return;
+  e.preventDefault();
+  leaveForm(dialog);
+});
+
+// Des frais au-delà de 10 % du montant viennent souvent d'une virgule oubliée (D-195). Jusqu'à 5,
+// rien : 1 € de frais sur un petit achat est courant. Nombres JavaScript : comparaison seulement.
+async function confirmFees(fees, gross, currency) {
+  if (!(Number(fees) > 5 && Number(fees) > Number(gross) * 0.1)) return true;
+  const amount = formatDecimal(Number(gross).toFixed(2), currency);
+  return askConfirm(`${formatDecimal(fees, currency)} de frais ?`, { detail: `C'est plus de 10 % du montant (${amount}). Vérifie la virgule.`, ok: "Enregistrer quand même", danger: false });
+}
+
 const askText = (title, opts = {}) => askDialog({ ...opts, title, input: true });
 
 // --- Réglages de la page, gardés dans la base du profil (D-183) ---------------------

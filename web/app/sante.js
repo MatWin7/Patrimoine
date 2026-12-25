@@ -33,6 +33,12 @@ function healthRow(p) {
   link.className = "link-plain";
   link.href = `#${p.page}`;
   link.textContent = p.page_label;
+  // Compte vide (D-195) : la fiche du compte s'ouvre, une fois la page Gérer affichée.
+  const account = lists.accounts.find((a) => a.id === p.account_id);
+  if (account) {
+    link.textContent = "Compléter";
+    link.addEventListener("click", () => setTimeout(() => openAccount(account)));
+  }
   const action = document.createElement("td");
   action.className = "actions";
   action.append(link);

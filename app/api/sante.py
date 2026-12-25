@@ -47,6 +47,7 @@ def data_health() -> dict:
     names = {i: a.name for i, a in assets.items()}
     by_id = {a.id: a for a in accounts}
     on_account = [(p.account_id, assets[p.asset_id]) for p in positions]
+    touched = {i for o in operations for i in (o.account_id, o.to_account_id) if i}
     points = [
         *sante.impossible(
             coherence.problems(accounts, assets.values(), operations, items), by_id, assets
@@ -58,6 +59,7 @@ def data_health() -> dict:
         *sante.probable_divisions(guessed, names),
         *sante.late_recurring(items, due_dates, names, today),
         *sante.uncategorized(held),
+        *sante.empty_accounts(accounts, touched),
         *sante.unreconciled(accounts, {o.account_id for o in operations}, today),
     ]
     points.sort(key=lambda p: RANK[p.severity])
@@ -76,6 +78,7 @@ def data_health() -> dict:
                 "detail": p.detail,
                 "page": p.page,
                 "page_label": p.page_label,
+                "account_id": p.account_id,
             }
             for n, p in enumerate(points)
         ],

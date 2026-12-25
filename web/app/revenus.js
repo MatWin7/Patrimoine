@@ -65,7 +65,7 @@ async function refreshIncome() {
       maxBarThickness: 28,
     });
   }
-  drawChart("chart-income", {
+  if (!chartEmpty("chart-income", ranked.length ? "" : "Aucun dividende reçu ces derniers mois.")) drawChart("chart-income", {
     type: "bar",
     data: { labels: data.months.map((m) => monthLabel(m.month)), datasets },
     options: {
@@ -96,7 +96,7 @@ async function refreshIncome() {
       },
       scales: {
         x: { stacked: true, grid: { display: false } },
-        y: { stacked: true, border: { display: false }, ticks: { callback: (v) => euros.format(v) } },
+        y: { stacked: true, border: { display: false }, ticks: { callback: euroTick } },
       },
     },
   });

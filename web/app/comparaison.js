@@ -157,7 +157,7 @@ for (const b of document.querySelectorAll("[data-edit-list]")) {
   b.addEventListener("click", () => {
     resetBenchForm();
     renderBenchList();
-    $("dlg-list").showModal();
+    openForm($("dlg-list"));
   });
 }
 $("dlg-list").addEventListener("close", () => loadPage()); // la page suit la liste modifiée

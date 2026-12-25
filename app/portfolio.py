@@ -109,9 +109,11 @@ CENT = Decimal("0.01")
 def _replay(
     start: Decimal, currency: str, operations: Iterable[Operation]
 ) -> tuple[Decimal, list[tuple[Operation, Decimal]], Decimal]:
+    # Le même jour : l'argent qui entre, puis les titres déjà détenus, puis le reste. Un achat saisi
+    # avant eux leur prendrait sinon les versements saisis, et le total changerait (D-195).
     ops = sorted(
         (o for o in operations if o.currency == currency),
-        key=lambda o: (o.op_date, o.op_type not in INFLOWS, o.id),
+        key=lambda o: (o.op_date, o.op_type not in INFLOWS, o.op_type != "solde_initial", o.id),
     )
     running, implied, gains = start, [], ZERO
     for op in ops:

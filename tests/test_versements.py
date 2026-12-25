@@ -290,3 +290,37 @@ def test_versements_supposes_gardes_en_reunissant_deux_pea(client):
     assert res.status_code in (200, 204), res.text
     [acc] = client.get("/api/accounts").json()
     assert (acc["cash"], acc["deposits"]) == ("0", "15000")
+
+
+def test_titres_d_un_solde_saisi_reunis_a_des_versements(client):
+    """Titres d'un compte à solde saisi déplacés vers un PEA : payés, donc versés (D-195)."""
+    etf = client.post(
+        "/api/assets", json={"name": "ETF fictif", "asset_class": "etf", "ticker": "fake.pa"}
+    ).json()["id"]
+    body = {"name": "PEA plein", "kind": "pea", "deposits_before": "10000"}
+    pea = client.post("/api/accounts", json=body).json()["id"]
+    operation(client, (pea, etf), "achat", quantity="100", unit_price="100")
+    body = {"name": "CTO test", "kind": "cto", "cash": "200"}
+    cto = client.post("/api/accounts", json=body).json()["id"]
+    detenus(client, cto, etf, "10", "300")
+    res = client.delete(f"/api/accounts/{cto}?operations=deplacer&vers={pea}")
+    assert res.status_code == 204, res.text
+    [acc] = client.get("/api/accounts").json()
+    assert (acc["cash"], acc["deposits"]) == ("200", "13200")
+
+
+@pytest.mark.parametrize("premier", ["solde_initial", "achat"])
+def test_l_ordre_de_saisie_du_jour_ne_change_rien(client, premier):
+    """10 000 € versés, titres à 10 500 € et achat de 2 000 € le même jour : 12 000 € versés."""
+    body = {"name": "PEA test", "kind": "pea", "deposits_before": "10000"}
+    pea = client.post("/api/accounts", json=body).json()["id"]
+    etf = client.post(
+        "/api/assets", json={"name": "ETF fictif", "asset_class": "etf", "ticker": "fake.pa"}
+    ).json()["id"]
+    if premier == "solde_initial":
+        detenus(client, pea, etf, "10", "1050")
+    operation(client, (pea, etf), "achat", quantity="2", unit_price="1000")
+    if premier == "achat":
+        detenus(client, pea, etf, "10", "1050")
+    [acc] = client.get("/api/accounts").json()
+    assert (acc["cash"], acc["deposits"]) == ("0", "12000")

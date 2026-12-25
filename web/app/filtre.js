@@ -227,15 +227,32 @@ function alertItems(portfolio, threshold) {
 // lendemain, ou plus tôt si une autre ligne franchit le seuil.
 const ALERT_CLOSED_KEY = "alerte.fermee";
 let alertKeys = [];
+// Sans clic, l'alerte se referme seule après 20 s passées page visible (D-195). Elle ne revient
+// pas à chaque actualisation, mais le lendemain, à la prochaine ouverture ou pour une autre ligne.
+const ALERT_DELAY = 20;
+let alertSeen = { day: "", keys: [] };
+let alertLeft = ALERT_DELAY;
+setInterval(() => {
+  const el = $("alert");
+  if (el.hidden || document.hidden || el.matches(":hover, :focus-within") || --alertLeft > 0) return;
+  const today = isoDate(new Date());
+  alertSeen = { day: today, keys: [...new Set([...(alertSeen.day === today ? alertSeen.keys : []), ...alertKeys])] };
+  hideToast(el);
+}, 1000);
 
 function checkAlerts(portfolio) {
   const threshold = alertThreshold();
   const items = threshold ? alertItems(portfolio, threshold) : [];
   const el = $("alert");
+  const shown = alertKeys;
   alertKeys = items.map((i) => i.key);
   const closed = loadPref(ALERT_CLOSED_KEY, { day: "", keys: [] });
   const dismissed = closed.day === isoDate(new Date()) && alertKeys.every((k) => closed.keys.includes(k));
-  el.hidden = items.length === 0 || dismissed;
+  const seen = alertSeen.day === isoDate(new Date()) && alertKeys.every((k) => alertSeen.keys.includes(k));
+  const show = items.length > 0 && !dismissed && !seen;
+  if (show && (el.hidden || alertKeys.some((k) => !shown.includes(k)))) alertLeft = ALERT_DELAY;
+  if (show) el.classList.remove("fading");
+  if (show || !el.classList.contains("fading")) el.hidden = !show;
   syncToasts();
   if (!items.length) return;
   const text = items.map((i) => `${i.label} ${formatPct(i.pct)}`).join(", ");

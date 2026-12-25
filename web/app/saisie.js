@@ -227,9 +227,13 @@ function operationForm(container, onSaved) {
     event.preventDefault();
     const id = form.dataset.id;
     try {
+      const body = operationBody(form);
+      const asset = lists.assets.find((a) => a.id === body.asset_id);
+      const gross = body.amount ?? Number(body.quantity) * Number(body.unit_price);
+      if (body.fees && !await confirmFees(body.fees, gross, asset?.currency ?? "EUR")) return;
       const op = await api(id ? `/api/operations/${id}` : "/api/operations", {
         method: id ? "PATCH" : "POST",
-        body: JSON.stringify(operationBody(form)),
+        body: JSON.stringify(body),
       });
       await onSaved(op, form);
     } catch (err) {
@@ -286,7 +290,7 @@ function openOperationEdit(op) {
   syncOperationForm(form); // comptes de destination selon le compte de départ
   form.to_account_id.value = op.to_account_id ?? "";
   syncOperationForm(form);
-  $("dlg-operation").showModal();
+  openForm($("dlg-operation"));
 }
 
 async function deleteOperation(op) {
@@ -335,7 +339,7 @@ function openAccount(account = null, preset = {}) {
   form.deposits_before.value = account && account.deposits_before !== "0" ? account.deposits_before.replace(".", ",") : "";
   syncAccountForm();
   $("dlg-account-title").textContent = account ? `Modifier « ${account.name} »` : "Ajouter un compte";
-  $("dlg-account").showModal();
+  openForm($("dlg-account"));
 }
 
 // Champ d'espèces selon le type de compte (D-075). PEA, assurance-vie, PER : « Versements »,

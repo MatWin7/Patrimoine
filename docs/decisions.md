@@ -1703,3 +1703,18 @@ Complète D-133, D-150 et D-169. Retours de l'utilisateur sur Mac : un bouton «
 - **Licence** : tout Commons est libre ; l'image reste dans la base de l'utilisateur, l'app ne la redistribue pas.
 
 **Limites.** Wikidata ne connaît pas toutes les sociétés, ni toujours leur logo récent. Wikimedia limite le débit et refuse parfois une image (429) : trois refus arrêtent la recherche, le reste vient à l'ouverture suivante. Changer l'en-tête des requêtes n'y a rien changé à l'essai.
+
+## D-195 · 2026-12-25 · Audit, lot 1 : ce qui trompe ou bloque un nouvel utilisateur
+**Pourquoi** : audit de l'app en débutant (2026-12-24), lot 1 lancé par James. Quinze défauts, sans migration.
+- **« Titres déjà détenus » ne débite plus un versement supposé.** Un PEA, une AV ou un PER avec 10 000 € versés et une ligne saisie à 10 500 € affichait 10 500 € de versements, donc un gain et un impôt trop faibles. Ce qui dépasse les versements saisis est un gain déjà fait (`Account.held_gains`, `_replay` dans `app/portfolio.py`). Sans aucun versement saisi, rien ne change : le prix de revient reste le meilleur indice (D-062). Le même jour, les entrées d'argent passent d'abord, puis les titres détenus, puis le reste.
+- **Comptes à solde saisi (CTO, crypto)** : un « Titres déjà détenus » ne touche plus les espèces, puisque le solde saisi les dit déjà. Effet visible : des espèces trop basses peuvent remonter.
+- **Import Excel** : `POST /api/import/excel` rend la première feuille en texte CSV, puis tout suit le chemin du CSV. Rien n'est écrit sur le disque, et le lecteur est celui des fichiers d'émetteurs (D-155), sans dépendance nouvelle. Une date garde son heure : elle sépare deux échanges Binance du même jour. Une tabulation en première ligne fixe le séparateur, sans deviner.
+- **Saisie perdue** : Échap et ✕ demandent « Abandonner la saisie ? » seulement si un champ a changé. Précise D-192, où Échap fermait toujours.
+- **Frais** : au-delà de 10 % du montant et de 5 €, l'app demande confirmation, sans refuser ; une petite ligne peut vraiment coûter cela.
+- **Zéro** : ni signe, ni couleur. Un graphique sans donnée laisse une phrase au lieu d'une grille « 0 €, 1 € ».
+- **Messages** : sous la barre du haut, pour ne plus couvrir Réglages et Profil. Une alerte se ferme après 20 s de page visible.
+- **Fiche crypto** : « Nom ou symbole » se cherche chez CoinGecko avant d'enregistrer ; « ETH » n'est jamais gardé comme id. Sans réponse, enregistré comme saisi.
+- **Compte vide** : signalé dans Santé des données, à noter seulement. Un livret à 0 € peut être voulu.
+- **Noms longs** : coupés par « … », en entier au survol et sur téléphone. La démo a maintenant un nom d'ETF aussi long qu'un vrai, sinon le défaut ne se voit pas.
+
+**Limites.** Réunir deux PEA, AV ou PER dont l'un a un gain déjà fait compte encore ce gain comme versement : les deux comptes n'ont ensuite qu'un seul total de versements. Un versement saisi le jour même de titres détenus est absorbé par eux. Un vieux compte crypto sans date de solde garde l'ancien calcul. Non vérifié : fenêtres Windows et Mac, vrai fichier Excel d'une banque.

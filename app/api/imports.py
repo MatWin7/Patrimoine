@@ -13,13 +13,14 @@ from datetime import date
 from decimal import Decimal
 
 import httpx2
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import StreamingResponse
 
 from app import coherence, config, db, import_maps, prices, repository, tickers
-from app.api.deps import HttpClient
-from app.importers import binance, csv_generique, preparation, trade_republic
+from app.api.deps import HttpClient, body_up_to
+from app.importers import binance, composition, csv_generique, preparation, trade_republic
 from app.models import Account, Asset
 from app.portfolio import TRADES, ZERO, PositionError, RateHistory, compute_positions
 from app.schemas import ForgetMappingIn, ImportIn, SplitIn
@@ -398,6 +399,24 @@ def _preview_data(body: ImportIn, client: httpx2.Client, progress: Progress = _n
         "positions": imp.positions,
         "snapshot_date": imp.snapshot_date.isoformat() if imp.snapshot_date else None,
     }
+
+
+MAX_TEXT = 2_000_000  # comme `ImportIn.text`
+
+
+@router.post("/api/import/excel")
+async def import_excel(request: Request) -> dict:
+    """Texte d'un classeur Excel déposé (D-195), que la page renvoie ensuite à l'aperçu comme
+    celui d'un CSV. Lu en mémoire puis oublié."""
+    message = "Fichier trop gros (2 Mo au plus) : découpe-le par années."
+    data = await body_up_to(request, MAX_TEXT, message)
+    try:
+        text = await run_in_threadpool(composition.spreadsheet_text, data, MAX_TEXT)
+    except composition.CompositionError as err:
+        raise HTTPException(status_code=422, detail=str(err)) from None
+    if text is None:
+        raise HTTPException(status_code=413, detail=message)
+    return {"text": text}
 
 
 @router.post("/api/import/preview")

@@ -151,6 +151,8 @@ function renderAccountsList() {
     tr.dataset.id = a.id;
     if (movable) tr.append(gripCell(a.name));
     const name = cell(a.name);
+    name.className = "name";
+    name.title = a.name;
     name.prepend(accountBadge(a.name));
     const detail = document.createElement("span");
     detail.className = "muted small block";
@@ -192,6 +194,8 @@ function renderAssetsList() {
     tr.dataset.id = a.id;
     if (grip) tr.append(gripCell(a.name));
     const name = cell(a.name);
+    name.className = "name";
+    name.title = a.name;
     name.prepend(assetBadge(a.name));
     const detail = document.createElement("span");
     detail.className = "muted small block";
@@ -230,9 +234,12 @@ function clipCell(text, className) {
 
 const noteCell = (note) => clipCell(note, "note");
 
-function emptyRow(text) {
+// `columns` : la phrase s'étend sur tout le tableau, au lieu d'élargir sa première colonne (D-195).
+function emptyRow(text, columns = 1) {
   const tr = document.createElement("tr");
-  tr.append(cell(text, "muted"));
+  const td = cell(text, "muted empty-row");
+  td.colSpan = columns;
+  tr.append(td);
   return tr;
 }
 
@@ -262,15 +269,14 @@ function renderKpis(totals) {
   const tiles = [];
   for (const [cur, t] of totals) {
     const suffix = totals.length > 1 ? ` (${cur})` : "";
-    const tone = (v) => (v.startsWith("-") ? "ko" : "ok");
     if (t.cash) {
       tiles.push(kpi(`Titres${suffix}`, formatDecimal(t.value, cur)));
       tiles.push(kpi(`Espèces${suffix}`, formatDecimal(t.cash, cur)));
     }
     tiles.push(kpi(`Investi${suffix}`, formatDecimal(t.cost, cur)));
-    tiles.push(kpi(`${t.gain.startsWith("-") ? "Moins" : "Plus"}-value latente${suffix}`, formatDecimal(signed(t.gain), cur), formatPct(t.gain_pct), tone(t.gain)));
+    tiles.push(kpi(`${toneClass(t.gain) === "ko" ? "Moins" : "Plus"}-value latente${suffix}`, formatDecimal(signed(t.gain), cur), formatPct(t.gain_pct), toneClass(t.gain)));
     if (t.day_change) {
-      tiles.push(kpi(`Aujourd'hui${suffix}`, formatDecimal(signed(t.day_change), cur), formatPct(t.day_change_pct), tone(t.day_change)));
+      tiles.push(kpi(`Aujourd'hui${suffix}`, formatDecimal(signed(t.day_change), cur), formatPct(t.day_change_pct), toneClass(t.day_change)));
     }
   }
   $("kpis").replaceChildren(...tiles);

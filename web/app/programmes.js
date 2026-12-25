@@ -102,7 +102,7 @@ async function recurringAction(promise, text) {
   }
 }
 
-function confirmPending(p, f) {
+async function confirmPending(p, f) {
   const body = {
     due_date: p.due_date,
     op_date: f.op_date,
@@ -114,6 +114,7 @@ function confirmPending(p, f) {
     showMessage("Indique la quantité et le prix unitaire de ton relevé.", true);
     return;
   }
+  if (!await confirmFees(body.fees, Number(body.quantity) * Number(body.unit_price), p.currency)) return;
   recurringAction(api(`/api/recurring/${p.recurring_id}/confirm`, { method: "POST", body: JSON.stringify(body) }), `Achat de ${p.asset} enregistré.`);
 }
 
@@ -173,7 +174,7 @@ function openRecurring(r = null) {
   syncRecurringDay();
   syncRecurringCurrency();
   $("dlg-recurring-title").textContent = r ? `Modifier l'achat programmé de ${r.asset}` : "Ajouter un achat programmé";
-  $("dlg-recurring").showModal();
+  openForm($("dlg-recurring"));
 }
 
 async function deleteRecurring(r) {
@@ -223,7 +224,7 @@ async function openValuation(asset) {
   $("dlg-valuation-title").textContent = `Valeur de « ${asset.name} »`;
   try {
     renderValuations(await api(`/api/assets/${asset.id}/valuations`));
-    $("dlg-valuation").showModal();
+    openForm($("dlg-valuation"));
   } catch (err) {
     showMessage(err.message, true);
   }
@@ -262,6 +263,7 @@ $("form-valuation").addEventListener("submit", async (event) => {
     });
     renderValuations(rows);
     event.target.value.value = "";
+    formSaved($("dlg-valuation"));
     showMessage("Valeur enregistrée.");
     await refresh();
   } catch (err) {
