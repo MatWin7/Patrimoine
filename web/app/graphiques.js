@@ -152,6 +152,7 @@ const emptyScope = (text) => totalScope.scope === "financier" && !filterActive()
 
 function chartEmpty(id, text) {
   const box = $(id).parentElement;
+  box.dataset.ready = "";
   let note = box.nextElementSibling;
   if (!note?.classList.contains("chart-note")) {
     note = Object.assign(document.createElement("p"), { className: "muted chart-note" });
@@ -168,6 +169,7 @@ function chartEmpty(id, text) {
 function drawChart(id, config) {
   if (typeof Chart === "undefined") return; // fichier vendor absent : le reste de la page marche
   chartTheme();
+  $(id).parentElement.dataset.ready = "";
   if (charts[id]) {
     charts[id].data = config.data;
     charts[id].options = config.options; // infobulles liées aux nouvelles données
@@ -421,16 +423,29 @@ function partsBarConfig(parts, by) {
 const zoom = { kind: null, detail: null };
 
 function openZoom(kind, detail = null) {
+  if (!(overviewPortfolio ?? lastPortfolio)) return; // rien d'arrivé : une fenêtre vide
   Object.assign(zoom, { kind, detail });
   const dialog = $("zoom");
   if (!dialog.open) dialog.showModal();
   renderZoom();
 }
 
-function zoomChip(text, active, onClick) {
+// Petit bouton d'appoint ; `strong` : celui qui fait tout d'un coup, en bleu plein.
+function chipButton(text, strong, onClick) {
   const b = document.createElement("button");
   b.type = "button";
-  b.className = `chip${active ? " active" : ""}`;
+  b.className = `chip${strong ? " strong" : ""}`;
+  b.textContent = text;
+  b.addEventListener("click", onClick);
+  return b;
+}
+
+const capitalized = (text) => text[0].toUpperCase() + text.slice(1);
+function zoomChoice(text, active, onClick) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = active ? "active" : "";
+  b.setAttribute("aria-pressed", String(active));
   b.textContent = text;
   b.addEventListener("click", onClick);
   return b;
@@ -442,13 +457,13 @@ function renderZoom() {
   // Un camembert et des barres ne se transforment pas l'un en l'autre : graphique neuf.
   charts["chart-zoom"]?.destroy();
   delete charts["chart-zoom"];
-  const chips = [];
+  const choices = [];
   let config;
   let note = "";
   if (zoom.kind === "liste") {
     const by = GROUP_NAMES[zoom.detail] ? zoom.detail : "ligne";
     for (const key of Object.keys(GROUP_NAMES)) {
-      chips.push(zoomChip(`Par ${GROUP_NAMES[key][0]}`, key === by, () => openZoom("liste", key)));
+      choices.push(zoomChoice(capitalized(GROUP_NAMES[key][0]), key === by, () => openZoom("liste", key)));
     }
     const parts = portfolio.groupings?.[by]?.all ?? [];
     $("zoom-title").textContent = `Répartition par ${GROUP_NAMES[by][0]}`;
@@ -465,7 +480,7 @@ function renderZoom() {
     $("zoom-chart").style.height = `${Math.max(320, lines.length * 34 + 60)}px`;
     note = "En euros, par ligne détenue.";
   }
-  $("zoom-chips").replaceChildren(...chips);
+  $("zoom-chips").replaceChildren(...choices);
   $("zoom-note").textContent = note;
   drawChart("chart-zoom", config);
 }

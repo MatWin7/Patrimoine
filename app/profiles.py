@@ -818,7 +818,7 @@ _failures: dict[str, _Failures] = {}
 
 
 def _verify_code(
-    profile: Profile, code: str, message: str = "Code incorrect.", *, recovery: bool = False
+    profile: Profile, code: str, message: str | None = None, *, recovery: bool = False
 ) -> bytes | None:
     """Vérifie le code d'un profil en comptant les essais ratés : cinq de suite ferment toutes
     les portes une minute (ouvrir, renommer depuis un autre profil, supprimer, changer le code).
@@ -841,7 +841,9 @@ def _verify_code(
     if ok:
         _succeeded(profile.id)
         return key
-    raise ProfileError(message)
+    raise ProfileError(
+        message or ("Mot de passe incorrect." if profile.encrypted else "Code incorrect.")
+    )
 
 
 def check_code(profile_id: str, code: str) -> None:

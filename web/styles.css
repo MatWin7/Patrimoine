@@ -17,7 +17,7 @@
   /* Texte */
   --text: #09090b;
   --text-2: #52525c;
-  --text-3: #71717b;
+  --text-3: #696973;
   --neutral: #9f9fa9;
   --inverse: #18181b;
   --on-inverse: #ffffff;
@@ -25,16 +25,19 @@
   --border: #e4e4e7;
   --border-strong: #d4d4d8;
   --logo-plate: #18181b; /* fond d'un logo qui se perdrait dans la page : noir en clair, blanc en sombre */
-  /* Couleurs de sens : action, gain, perte, alerte. */
-  --accent: #2a78d6;
-  --accent-hover: #3981d9;
+  /* Couleurs de sens : action, gain, perte, alerte. `-fill` : fond d'un bouton plein sous un texte
+     blanc. Contraste d'au moins 4,5 partout (WCAG AA, D-199), vérifié par tests/test_contraste.py. */
+  --accent: #1d66bf;
+  --accent-fill: #1d66bf;
+  --accent-hover: #1857a6;
   --on-accent: #ffffff;
-  --ok: #17803d;
+  --ok: #15793a;
   --ko: #c8322f;
-  --ko-hover: #d14a47;
+  --ko-fill: #c8322f;
+  --ko-hover: #b02a27;
   --warn: #9a6700;
   --accent-soft: color-mix(in srgb, var(--accent) 10%, var(--surface));
-  --accent-soft-hover: color-mix(in srgb, var(--accent) 18%, var(--surface));
+  --accent-soft-hover: color-mix(in srgb, var(--accent) 16%, var(--surface));
   --accent-ring: color-mix(in srgb, var(--accent) 28%, transparent);
   --ok-soft: color-mix(in srgb, var(--ok) 10%, var(--surface));
   --ko-soft: color-mix(in srgb, var(--ko) 10%, var(--surface));
@@ -45,8 +48,8 @@
   --shadow: 0 0 0 1px rgb(9 9 11 / 6%), 0 4px 8px rgb(0 0 0 / 14%);
   --shadow-lg: 0 0 0 1px rgb(9 9 11 / 5%), 0 8px 16px rgb(0 0 0 / 22%);
   --shadow-button: 0 0 0 1px rgb(9 9 11 / 9%), 0 1px 2px rgb(9 9 11 / 10%);
-  --shadow-accent: inset 0 1px 0 rgb(255 255 255 / 16%), 0 0 0 1px var(--accent), 0 1px 2px rgb(9 9 11 / 24%);
-  --shadow-danger: inset 0 1px 0 rgb(255 255 255 / 16%), 0 0 0 1px var(--ko), 0 1px 2px rgb(9 9 11 / 24%);
+  --shadow-accent: inset 0 1px 0 rgb(255 255 255 / 16%), 0 0 0 1px var(--accent-fill), 0 1px 2px rgb(9 9 11 / 24%);
+  --shadow-danger: inset 0 1px 0 rgb(255 255 255 / 16%), 0 0 0 1px var(--ko-fill), 0 1px 2px rgb(9 9 11 / 24%);
   --focus-veil: rgb(9 9 11 / 20%); /* bouton atteint au clavier : sa surface change de ton, sans contour (D-192) */
   --focus-veil-full: rgb(9 9 11 / 24%); /* le même sur un bouton plein, foncé dans les deux thèmes : le texte blanc reste lisible */
   /* Espacement : grille de 4 px, sept pas. */
@@ -91,18 +94,20 @@
   --control-hover: #37373b;
   --text: #fafafa;
   --text-2: #b4b4bd;
-  --text-3: #8e8e99;
+  --text-3: #9a9aa5;
   --neutral: #71717b;
   --inverse: #fafafa;
   --on-inverse: #18181b;
   --border: #36363a;
   --border-strong: #4b4b50;
-  --accent: #4a93ee;
-  --accent-hover: #5c9ff0;
+  --accent: #64a4f2;
+  --accent-fill: #2470cd;
+  --accent-hover: #2f76d2;
   --on-accent: #ffffff;
   --ok: #3fb96a;
-  --ko: #ef6b67;
-  --ko-hover: #f17e7a;
+  --ko: #f0726e;
+  --ko-fill: #cb3e3a;
+  --ko-hover: #c8322f;
   --warn: #d6a33a;
   --overlay: rgb(0 0 0 / 60%);
   --shadow-xs: 0 0.5px 1px rgb(0 0 0 / 26%);
@@ -110,8 +115,8 @@
   --shadow: 0 0 0 1px var(--border-strong), 0 4px 8px rgb(0 0 0 / 45%);
   --shadow-lg: 0 0 0 1px var(--border-strong), 0 8px 16px rgb(0 0 0 / 60%);
   --shadow-button: 0 0 0 1px var(--border-strong), 0 1px 2px rgb(0 0 0 / 40%);
-  --shadow-accent: 0 0 0 1px var(--accent), 0 1px 2px rgb(0 0 0 / 50%);
-  --shadow-danger: 0 0 0 1px var(--ko), 0 1px 2px rgb(0 0 0 / 50%);
+  --shadow-accent: 0 0 0 1px var(--accent-fill), 0 1px 2px rgb(0 0 0 / 50%);
+  --shadow-danger: 0 0 0 1px var(--ko-fill), 0 1px 2px rgb(0 0 0 / 50%);
   --focus-veil: rgb(255 255 255 / 22%);
   --series-1: #3987e5;
   --series-1-fill: rgb(57 135 229 / 14%);
@@ -155,7 +160,7 @@ h1 { font-size: var(--t-2xl); font-weight: 600; letter-spacing: -0.02em; margin:
 .sprite { display: none; }
 .ic { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .logo { width: 28px; height: 28px; flex: none; }
-.logo-bg { fill: var(--accent); }
+.logo-bg { fill: var(--accent-fill); }
 .logo-bar { fill: var(--on-accent); }
 
 /* Barre du haut (D-133) : logo et nom à gauche, onglets au milieu, actions à droite. Un bandeau
@@ -285,7 +290,7 @@ td.clip { max-width: 260px; }
 td.empty-row { white-space: normal; }
 /* Dividendes par ligne : le nom prend la place qui reste, sans barre horizontale (D-195). */
 @media (max-width: 900px) { #income-lines-table td.clip { width: 100%; max-width: 0; } }
-#operations-table th, #operations-table td { padding-left: var(--s-2); padding-right: var(--s-2); }
+:is(#operations-table, #placements-table) :is(th, td) { padding-left: var(--s-2); padding-right: var(--s-2); }
 button.link.edit { color: var(--accent); }
 button.link:hover { background: none; text-decoration: underline; }
 tr.cash-row td { color: var(--text-2); }
@@ -345,18 +350,18 @@ button[aria-busy="true"], .busy button:disabled { cursor: progress; }
 /* Champ non modifiable (réglage fixé par .env, D-130 ; « Vers » sans autre compte) : grisé. */
 input:disabled, select:disabled { background: var(--surface-2); color: var(--text-3); cursor: not-allowed; box-shadow: none; }
 /* Bouton d'action : bleu plein. Un bouton sans classe est un bouton d'action. */
-button:not([class]), button[class=""], a.button, button.primary, form button[type="submit"] { --veil: var(--focus-veil-full); --focus-text: var(--on-accent); background: var(--accent); color: var(--on-accent); box-shadow: var(--shadow-accent); }
+button:not([class]), button[class=""], a.button, button.primary, form button[type="submit"] { --veil: var(--focus-veil-full); --focus-text: var(--on-accent); background: var(--accent-fill); color: var(--on-accent); box-shadow: var(--shadow-accent); }
 button:not([class]):hover, button[class=""]:hover, a.button:hover, button.primary:hover, form button[type="submit"]:hover { background: var(--accent-hover); }
 /* Bouton d'accompagnement : bleu teinté, pour qu'à côté d'un bouton plein l'action principale
    reste évidente. Annuler, Fermer, Retour, aide dans un formulaire, puce,
    ligne du menu « Fenêtre », « Précédent » du tutoriel, boutons de la carte Aide ; `class="secondary"` pour tout autre cas. */
-button.secondary, button.chip, button[data-cancel]:not(.link), button[data-close]:not(.icon),
+button.secondary, a.button.secondary, button.chip, button[data-cancel]:not(.link), button[data-close]:not(.icon),
 form button[type="button"]:not([class]), form button[type="button"][class=""],
 .form-actions button[type="button"]:not([class]), .window-actions button,
 .help-actions button:not([class]) {
   --veil: var(--focus-veil); --focus-text: var(--text); background: var(--accent-soft); color: var(--accent); box-shadow: none;
 }
-button.secondary:hover, button.chip:hover, button[data-cancel]:not(.link):hover, button[data-close]:not(.icon):hover,
+button.secondary:hover, a.button.secondary:hover, button.chip:hover, button[data-cancel]:not(.link):hover, button[data-close]:not(.icon):hover,
 form button[type="button"]:not([class]):hover, form button[type="button"][class=""]:hover,
 .form-actions button[type="button"]:not([class]):hover, .window-actions button:hover,
 .help-actions button:not([class]):hover {
@@ -378,6 +383,20 @@ button.link { border: none; background: none; box-shadow: none; color: var(--ko)
 #toasts:popover-open { display: grid; gap: var(--s-2); }
 #toasts .toast { margin: 0; box-shadow: var(--shadow); }
 .toast.fading { opacity: 0; }
+/* Premier chargement d'une page (D-199) : un bloc gris tient la place de ce qui n'est pas arrivé. */
+[data-loading] :is(.kpis:empty, .chart:not([data-ready]), .big:empty, #account-blocks:empty),
+[data-loading] .table-scroll:has(tbody:empty)::after {
+  background: var(--surface-2); border-radius: var(--radius); animation: attente 0.9s ease-in-out infinite alternate;
+}
+[data-loading] [data-zoom] { visibility: hidden; }
+[data-loading] .kpis:empty { min-height: 72px; }
+[data-loading] .big:empty { width: 220px; }
+[data-loading] #account-blocks:empty { height: 320px; background: var(--surface); }
+[data-loading] .table-scroll:has(tbody:empty)::after { content: ""; display: block; height: 96px; margin-top: var(--s-2); }
+.big:empty::before { content: "–"; }
+[data-loading] .big:empty::before { visibility: hidden; }
+@keyframes attente { from { opacity: 0.45; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { [data-loading] * , [data-loading] *::after { animation: none !important; } }
 .chart-note { padding: var(--s-5) 0; text-align: center; }
 .toast button.icon { flex: none; padding: 0 var(--s-1); }
 /* Messages (bandeaux, toasts) : cadre de la couleur du message, épais à gauche et à droite,
@@ -436,10 +455,10 @@ label.inline input { padding: var(--s-2) var(--s-2); }
 .logo-pick { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
 .logo-pick .lab { color: var(--text-2); font-size: var(--t-sm); }
 .logo-pick .big-logo { --logo-size: 40px; }
-/* Puce : petit bouton teinté ; choisie, elle devient pleine. Dans le filtre des lignes, où tout
-   est coché au départ, la puce cochée reste teintée et la puce décochée devient grise et barrée. */
+/* Puce : petit bouton teinté. Dans le filtre des lignes, où tout est coché au départ, la puce
+   cochée porte une coche et la puce décochée devient grise et barrée. */
 .chip { padding: var(--s-1) var(--s-3); border-radius: var(--radius); font-size: var(--t-sm); }
-button.chip.active { --veil: var(--focus-veil-full); --focus-text: var(--on-accent); background: var(--accent); color: var(--on-accent); box-shadow: var(--shadow-accent); }
+button.chip.strong { --veil: var(--focus-veil-full); --focus-text: var(--on-accent); background: var(--accent-fill); color: var(--on-accent); box-shadow: var(--shadow-accent); }
 .filter-panel button.chip.active { --veil: var(--focus-veil); --focus-text: var(--text); background: var(--accent-soft); color: var(--accent); box-shadow: none; }
 .filter-panel button.chip.off { background: var(--surface-2); color: var(--text-3); }
 /* Lignes prises en compte (D-094) : bouton de la barre du haut et panneau par-dessus la page. */
@@ -478,6 +497,11 @@ th button.sort::after { content: "↕"; opacity: 0.35; font-size: 0.85em; }
 th[aria-sort="ascending"] button.sort::after { content: "↑"; opacity: 1; color: var(--accent); }
 th[aria-sort="descending"] button.sort::after { content: "↓"; opacity: 1; color: var(--accent); }
 .table-scroll { max-height: 420px; overflow: auto; }
+/* Carte Actifs plus courte que sa voisine : la liste descend jusqu'en bas, sans grand blanc (D-199). */
+@media (min-width: 721px) {
+  [data-card="actifs"] { display: flex; flex-direction: column; }
+  [data-card="actifs"] > .table-scroll:has(tr:nth-child(7)) { flex: 1 1 420px; max-height: none; }
+}
 .table-fit { overflow-x: auto; } /* toute la hauteur : pas de barre verticale */
 .table-scroll thead th { position: sticky; top: 0; background: var(--surface); }
 dialog .table-scroll thead th { background: var(--floating); }
@@ -641,14 +665,14 @@ dialog.import-dialog input[type="checkbox"] { width: auto; }
 /* Achats programmés (D-055) : échéances à valider, pastille du nombre sur l'onglet « Gérer » */
 .tab-badge {
   display: inline-block; min-width: 18px; padding: 0 var(--s-1); margin-left: var(--s-1); border-radius: 999px;
-  background: var(--accent); color: var(--on-accent); font-size: var(--t-xs); font-weight: 600;
+  background: var(--accent-fill); color: var(--on-accent); font-size: var(--t-xs); font-weight: 600;
   line-height: 18px; text-align: center; font-variant-numeric: tabular-nums;
 }
 .tab-badge[hidden] { display: none; }
 /* Santé des données (D-164) : nombre d'alertes sur l'icône du haut */
 .icon-badge {
   position: absolute; top: 2px; right: 2px; min-width: 16px; padding: 0 var(--s-1); border-radius: 999px;
-  background: var(--accent); color: var(--on-accent); font-size: var(--t-xs); font-weight: 600;
+  background: var(--accent-fill); color: var(--on-accent); font-size: var(--t-xs); font-weight: 600;
   line-height: 16px; text-align: center; font-variant-numeric: tabular-nums; pointer-events: none;
 }
 .icon-badge[hidden] { display: none; }
@@ -737,7 +761,7 @@ td.grip { width: 1%; padding-left: 0; padding-right: var(--s-1); }
 .delete-choice legend { font-weight: 600; margin-bottom: var(--s-2); }
 .delete-choice select { margin-left: var(--s-5); max-width: calc(100% - 24px); }
 /* Suppression : l'ombre d'un bouton plein porte un trait de sa couleur, donc rouge ici, jamais bleu (D-192). */
-form button.danger[type="submit"] { background: var(--ko); box-shadow: var(--shadow-danger); }
+form button.danger[type="submit"] { background: var(--ko-fill); box-shadow: var(--shadow-danger); }
 form button.danger[type="submit"]:hover { background: var(--ko-hover); }
 form button[type="submit"]:disabled { opacity: 0.5; cursor: not-allowed; filter: none; }
 .delete-choice label.inline { display: flex; align-items: center; gap: var(--s-2); justify-content: flex-start; text-align: left; }
@@ -923,7 +947,7 @@ button.tip[hidden] { display: none; }
 /* Profils (D-098) : écran « Qui consulte ? », nom du profil en haut de la page, carte de Gérer. */
 .avatar {
   display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%;
-  font-size: var(--t-xs); font-weight: 600; color: var(--on-accent); background: var(--neutral);
+  font-size: var(--t-xs); font-weight: 600; color: var(--surface); background: var(--text-2);
 }
 /* Page de démarrage (D-133) : un mot d'accueil et le choix du profil dans un cadre qui flotte
    sur le fond choisi (dégradé de ciel fourni ou image de l'utilisateur ; seul endroit de l'app
@@ -1084,10 +1108,12 @@ dialog.tutorial #tutorial-text { margin: 0 0 var(--s-4); }
 .tutorial-choice { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); background: var(--surface-2); border-radius: var(--radius); padding: var(--s-3) var(--s-4); }
 .tutorial-choice > div:first-child { flex: 1 1 200px; min-width: 0; }
 .tutorial-choice h3, .tutorial-choice p { margin: 0; overflow-wrap: anywhere; }
-.tutorial-inline { display: flex; flex: 1 1 100%; gap: var(--s-2); }
+.tutorial-inline { display: flex; flex-wrap: wrap; flex: 1 1 100%; gap: var(--s-2); }
+.field-row { display: flex; gap: var(--s-2); }
+.field-row input { flex: 1; min-width: 0; }
 .tutorial-inline button[type="submit"].secondary { --veil: var(--focus-veil); --focus-text: var(--text); background: var(--accent-soft); color: var(--accent); box-shadow: none; }
 .tutorial-inline button[type="submit"].secondary:hover { background: var(--accent-soft-hover); }
-.tutorial-inline input { flex: 1; min-width: 0; }
+.tutorial-inline input { flex: 1 1 160px; min-width: 0; }
 .tutorial-answers { display: flex; gap: var(--s-2); }
 #start-demo { margin-top: var(--s-3); }
 .tutorial-actions { display: flex; flex-wrap: wrap; gap: var(--s-2); justify-content: flex-end; margin-top: var(--s-4); }
@@ -1205,6 +1231,8 @@ td { padding: var(--s-2) var(--s-3); font-size: var(--t-sm); }
   .hero .hero-head { display: flex; }
   .hero #total-scope { margin: var(--s-3) 0 0; }
   .segmented :is(button, a) { padding: var(--s-1) var(--s-2); }
+  #zoom-chips { max-width: 100%; overflow-x: auto; }
+  #zoom-chips button { padding: var(--s-1); }
   label.inline { flex-wrap: wrap; }
   .chart:has(#chart-allocation) { height: 400px; }
   .kpis, #perf-card .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1267,10 +1295,14 @@ td { padding: var(--s-2) var(--s-3); font-size: var(--t-sm); }
 .recovery-dialog { width: min(480px, calc(100vw - 32px)); }
 .recovery-dialog h2 { margin: 0 0 var(--s-3); }
 .recovery-key { margin: var(--s-4) 0; padding: var(--s-4); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); text-align: center; }
-.recovery-key code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: var(--t-xl); font-weight: 600; letter-spacing: 0.04em; overflow-wrap: anywhere; user-select: all; }
+.recovery-key code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: var(--t-xl); font-weight: 600; letter-spacing: 0.04em; user-select: all; }
+/* Huit groupes numérotés, sur deux lignes de quatre (D-199). */
+.recovery-key code { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--s-4) var(--s-2); counter-reset: groupe; }
+.recovery-key code span { counter-increment: groupe; }
+.recovery-key code span::before { content: counter(groupe); display: block; color: var(--text-2); font: 400 var(--t-xs) "Inter", sans-serif; letter-spacing: 0; }
 .recovery-form { display: flex; flex-direction: column; gap: var(--s-3); }
 .recovery-form .picker-actions { justify-content: space-between; }
-.recovery-form .picker-actions .ic { margin-right: var(--s-2); }
+.recovery-form .picker-actions button:has(.ic) { display: inline-flex; align-items: center; gap: var(--s-2); }
 .security-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); margin: var(--s-2) 0 0; }
 .security-row .profile-row-actions { margin-left: auto; flex-wrap: wrap; }
 #security-profile h3, #security-disk h3, #security-copies h3 { margin: 0 0 var(--s-2); }

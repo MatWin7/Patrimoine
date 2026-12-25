@@ -96,7 +96,12 @@
       const groups = key.split("-");
       const asked = Math.floor(Math.random() * groups.length);
       $("recovery-profile").textContent = profileName;
-      $("recovery-code").textContent = key;
+      // Numérotés par la feuille de style : la clé copiée ne contient que ses groupes.
+      $("recovery-code").replaceChildren(...groups.map((g, i) => {
+        const part = document.createElement("span");
+        part.textContent = i < groups.length - 1 ? `${g}-` : g;
+        return part;
+      }));
       $("recovery-n").textContent = String(asked + 1);
       form.reset();
       showError($("recovery-error"), "");

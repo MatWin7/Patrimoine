@@ -271,8 +271,8 @@ document.addEventListener("click", (e) => {
 });
 
 const newOperation = operationForm($("new-operation"), async (op, form) => {
-  const agree = { vente: "e", solde_initial: "s" }[op.op_type] ?? ""; // « Vente enregistrée »
-  showMessage(`${TYPES_FULL[op.op_type]} enregistré${agree}.`);
+  const agree = op.op_type === "vente" ? "e" : ""; // « Vente enregistrée »
+  showMessage(op.op_type === "solde_initial" ? "Ligne enregistrée." : `${TYPES_FULL[op.op_type]} enregistré${agree}.`);
   // Compte, type et date restent : pratique pour saisir plusieurs opérations à la suite.
   for (const name of ["quantity", "unit_price", "line_value", "fees", "amount", "note", "portfolio_value", "offered", "tax_withheld", "destination"]) newOperation.elements[name].value = "";
   newOperation.crypto_swap.checked = false;
@@ -307,8 +307,21 @@ function openOperationEdit(op) {
   openForm($("dlg-operation"));
 }
 
+// « l'achat de 2 ETF Monde », « le versement de 500 € » : ce qui va disparaître, en clair.
+const OPERATION_WORDS = {
+  achat: "l'achat", vente: "la vente", solde_initial: "la ligne", transfert_sortant: "le transfert",
+  dividende: "le dividende", frais: "les frais", versement: "le versement", retrait: "le retrait",
+};
+function operationText(op) {
+  const word = OPERATION_WORDS[op.op_type] ?? "l'opération";
+  const manual = isManual(lists.assets.find((a) => a.id === op.asset_id));
+  if (op.asset && op.quantity && !manual) return `${word} de ${quantityText(op.quantity)} ${op.asset}`;
+  const amount = op.total ? ` de ${formatDecimal(op.total.replace("-", ""), op.currency)}` : "";
+  return `${word}${amount}${op.asset ? ` (${op.asset})` : ""}`;
+}
+
 async function deleteOperation(op) {
-  if (!await askConfirm(`Supprimer l'opération du ${frDate(op.op_date)} ?`)) return;
+  if (!await askConfirm(`Supprimer ${operationText(op)} du ${frDate(op.op_date)} ?`)) return;
   try {
     await api(`/api/operations/${op.id}`, { method: "DELETE" });
     showMessage("Opération supprimée.");
@@ -325,7 +338,8 @@ function fillForm(form, item, defaults) {
     if (!input.name) continue;
     const value = item ? item[input.name] : defaults[input.name];
     if (input.type === "checkbox") { input.checked = Boolean(value); continue; }
-    input.value = value === null || value === undefined ? "" : String(value);
+    const text = value === null || value === undefined ? "" : String(value);
+    input.value = input.inputMode === "decimal" ? text.replace(".", ",") : text;
   }
 }
 
@@ -347,7 +361,6 @@ function openAccount(account = null, preset = {}) {
   const form = $("form-account");
   form.dataset.id = account?.id ?? "";
   fillForm(form, account, { kind: "pea", currency: "EUR", ...preset });
-  if (account) form.cash.value = account.cash.replace(".", ",");
   delete form.abroad.dataset.touched;
   if (!account) guessCustody(form);
   form.deposits_before.value = account && account.deposits_before !== "0" ? account.deposits_before.replace(".", ",") : "";

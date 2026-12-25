@@ -341,7 +341,7 @@ function openDelete(path, item, label, noun) {
   const where = isAccount ? "" : ` dans ${n} compte${n > 1 ? "s" : ""}`;
   const when = dates[0] === dates.at(-1) ? `le ${frDate(dates[0])}` : `du ${frDate(dates[0])} au ${frDate(dates.at(-1))}`;
   $("dlg-delete-title").textContent = `Supprimer « ${label} »`;
-  $("delete-warning").textContent = `Attention : ${isAccount ? "ce compte" : "cet actif"} a ${counted}${where}, ${when}${plans ? `, et ${plans} achat(s) programmé(s)` : ""}. Sa suppression est définitive : choisis ce que deviennent ses opérations.`;
+  $("delete-warning").textContent = `Attention : ${isAccount ? "ce compte" : "cet actif"} a ${counted}${where}, ${when}${plans ? `, et ${plannedText(plans)}` : ""}. Sa suppression est définitive : choisis ce que deviennent ses opérations.`;
   // Arrivées possibles seulement (D-189) : le compte doit admettre chaque actif déplacé.
   const moved = isAccount ? lists.assets.filter((a) => ops.some((op) => op.asset_id === a.id)) : [];
   const holders = isAccount ? [] : lists.accounts.filter((a) => ops.some((op) => op.account_id === a.id));
@@ -354,11 +354,13 @@ function openDelete(path, item, label, noun) {
     ? `Les déplacer${plans ? ", avec les achats programmés," : ""} vers`
     : `Les déplacer : aucun autre ${isAccount ? "compte" : "actif"} en ${item.currency} ne convient`;
   const kept = received.length ? `${ops.length ? ", " : ""}transferts reçus gardés en « Hors de l'app »` : "";
-  $("delete-drop-text").textContent = `Les supprimer aussi (${ops.length ? plural(ops.length, "opération") : ""}${plans ? ` et ${plans} achat(s) programmé(s)` : ""}${kept})`;
+  $("delete-drop-text").textContent = `Les supprimer aussi (${ops.length ? plural(ops.length, "opération") : ""}${plans ? ` et ${plannedText(plans)}` : ""}${kept})`;
   $("delete-note").textContent = `${isAccount ? "Les positions, les espèces et l'historique" : "Les positions et l'historique"} sont recalculés. Une sauvegarde de la base est faite juste avant (dossier sauvegardes des données).`;
   syncDeleteForm();
   $("dlg-delete").showModal();
 }
+
+const plannedText = (n) => `${n} achat${n > 1 ? "s" : ""} programmé${n > 1 ? "s" : ""}`;
 
 function syncDeleteForm() {
   const form = $("form-delete");
@@ -512,7 +514,7 @@ async function fillFromTicker(ticker, isin, run) {
   setPlacementPrice(info.price, info.currency);
   const place = info.exchange ? ` (${info.exchange})` : "";
   const text = [
-    info.price ? `Cours trouvé : ${quoteText(info.price, info.currency)}${place}.` : "Titre trouvé, sans cours récent.",
+    info.price ? `Cours trouvé : ${priceText(info.price, info.currency)}${place}.` : "Titre trouvé, sans cours récent.",
     kept.length ? `Attention : ${kept.join(" ; ")}.` : "",
     missing.length ? `Non trouvé chez Yahoo : ${missing.join(", ")}. À saisir toi-même.` : "",
   ].filter(Boolean).join(" ");
@@ -537,8 +539,8 @@ async function fillFromYahoo(value, run) {
   }
   showFillResult("Plusieurs cotations trouvées : choisis celle que tu suis.", "info");
   const box = $("asset-ticker-choices");
-  box.replaceChildren(...data.quotes.map((q) => zoomChip(
-    `${q.ticker} · ${q.currency}${q.price ? ` · ${formatDecimal(q.price, q.currency)}` : ""}`,
+  box.replaceChildren(...data.quotes.map((q) => chipButton(
+    `${q.ticker} · ${q.currency}${q.price ? ` · ${priceText(q.price, q.currency)}` : ""}`,
     false,
     async () => {
       box.hidden = true;

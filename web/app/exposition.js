@@ -61,7 +61,7 @@ async function renderExposure() {
   const note = $("geo-note");
   note.replaceChildren();
   if (guessed.length) {
-    note.append(`Répartition devinée pour ${guessed.length} ligne${guessed.length > 1 ? "s" : ""}, à préciser dans la fiche de l'actif si besoin.`);
+    note.append(`Répartition estimée pour ${guessed.length} ligne${guessed.length > 1 ? "s" : ""}, à préciser dans la fiche de l'actif si besoin.`);
     note.append(" ", makeTip(guessed.map((g) => `${g.asset} : ${g.why}.`).join(" ")));
   }
 

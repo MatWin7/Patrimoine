@@ -1759,3 +1759,15 @@ Complète D-133, D-150 et D-169. Retours de l'utilisateur sur Mac : un bouton «
 - **Colonnes et tuiles** : une tuile qui redit le grand chiffre disparaît ; Allocation cible perd « Poids », et ne montre « Cible sur 100 % » et « À acheter » que si elles servent.
 
 **Écarté** : un mode débutant et un mode expert (deux apps à entretenir).
+
+## D-199 · 2026-12-25 · Audit, lot 5 : les finitions
+**Pourquoi** : l'audit a trouvé des boutons semblables aux couleurs différentes, un prix écrit de trois façons, des saisies Aave glissées sous un tableau, une page blanche le temps du chargement. Lot 5 lancé par James, sans migration.
+- **Contraste mesuré** : tout texte, lien et bouton atteint 4,5 pour 1 sur ses fonds, le seuil de lisibilité du web (WCAG AA). `tests/test_contraste.py` lit les jetons de `styles.css` et échoue si une couleur retombe dessous. D'où deux bleus et deux rouges : `--accent` et `--ko` pour un texte, `--accent-fill` et `--ko-fill` pour un fond sous du texte blanc ; en sombre, aucune teinte ne convient aux deux.
+- **Un seul bouton plein** par groupe ; un choix actif est toujours une pastille, fenêtre d'agrandissement comprise.
+- **Chiffres** (`priceText`, `quantityText`) : un prix a deux décimales, davantage seulement sous l'unité (0,00001234 €) ; une quantité, huit au plus. Le nombre exact reste au survol. Un gain porte toujours son signe. Seul l'affichage arrondit.
+- **Saisies Aave en fenêtre** : elles s'ouvraient sous le tableau, hors de vue. La fenêtre reste ouverte si le serveur refuse, et un double clic n'envoie qu'une demande.
+- **Premier chargement** : des blocs gris (`data-loading` sur la page), retirés à la réponse, même en échec. Un « – » se lisait comme une valeur absente.
+- **« Choisir un dossier »** (`POST /api/window/choose-folder`) : la boîte du système, dans la fenêtre d'application seulement ; un navigateur ne donne jamais le chemin d'un dossier à une page. Profil ouvert exigé ; le chemin remplit le champ, que l'utilisateur enregistre lui-même.
+- **Textes** : aucune infobulle de `index.html` au-dessus de 420 signes, vérifié par un test ; supprimer une opération dit laquelle ; « Mot de passe incorrect » et non « Code » pour un profil chiffré ; dates en français dans les messages du serveur.
+
+**Limites.** Non vérifié : fenêtres Windows et Mac, donc la boîte « Choisir un dossier » ; suivre un nouveau dépôt Aave avec le vrai réseau.

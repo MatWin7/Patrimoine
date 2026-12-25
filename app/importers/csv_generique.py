@@ -219,7 +219,10 @@ def parse_date(text: str) -> date:
 
 # Mots qui désignent un type d'opération (texte simplifié par _plain), dans cet ordre.
 TYPE_WORDS = [
-    ("solde_initial", ["solde initial", "titres deja detenus", "transfert entrant de titres"]),
+    (
+        "solde_initial",
+        ["solde initial", "deja detenu", "je detiens deja", "transfert entrant de titres"],
+    ),
     ("transfert_sortant", ["transfert sortant", "titres envoyes", "transfert de titres sortant"]),
     ("dividende", ["dividende", "dividend", "coupon", "distribution"]),
     ("frais", ["frais", "fee", "commission", "droits de garde", "taxe", "tax"]),

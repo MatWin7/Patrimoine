@@ -290,7 +290,7 @@ function renderImportParts(parts) {
     if (!part.account_id && !offered.has(part.suggested_name) && !lists.accounts.some((a) => a.name === part.suggested_name)) {
       offered.add(part.suggested_name);
       // Choix « aucun compte » oublié : le compte créé sera retenu à l'aperçu suivant (D-083).
-      row.append(zoomChip(`Créer « ${part.suggested_name} »`, false, () => {
+      row.append(chipButton(`Créer « ${part.suggested_name} »`, false, () => {
         for (const p of parts) if (p.suggested_name === part.suggested_name) delete importState.accounts[p.part];
         openAccount(null, { name: part.suggested_name, kind: part.kind, institution: part.institution });
       }));
@@ -424,7 +424,7 @@ function renderImport(data) {
     }
     const open = () => openAsset(null, preset);
     openers.push(open);
-    return zoomChip(`Créer « ${name && name !== value ? `${name} · ${value}` : value} »`, false, open);
+    return chipButton(`Créer « ${name && name !== value ? `${name} · ${value}` : value} »`, false, open);
   });
   if (buttons.length) {
     const label = document.createElement("span");
@@ -433,7 +433,7 @@ function renderImport(data) {
     buttons.unshift(label);
     // Plusieurs actifs à créer : « Tout créer » ouvre les formulaires l'un après l'autre.
     if (openers.length > 1) {
-      const all = zoomChip(`Tout créer (${openers.length})`, true, () => {
+      const all = chipButton(`Tout créer (${openers.length})`, true, () => {
         importState.chain = true;
         openers[0]();
       });
@@ -448,7 +448,7 @@ function renderImport(data) {
   const edits = [...mismatched].flatMap(([id, currency]) => {
     const asset = lists.assets.find((a) => a.id === id);
     if (!asset || asset.currency === currency) return [];
-    return [zoomChip(`Modifier « ${asset.name} » : ${asset.currency} → ${currency}`, false, () => {
+    return [chipButton(`Modifier « ${asset.name} » : ${asset.currency} → ${currency}`, false, () => {
       openAsset(asset, { hint: `Ton relevé est en ${currency} : devise passée de ${asset.currency} à ${currency}. Enregistre pour la garder ; les opérations déjà saisies sur cet actif seront converties au taux BCE de leur jour.` });
       $("form-asset").currency.value = currency;
     })];
@@ -509,8 +509,8 @@ function renderImport(data) {
       cell(r.type_label),
       clipCell(r.asset_label, "clip"),
       clipCell(outflowAccountLabel(r), "clip"),
-      cell(formatDecimal(r.quantity), "num"),
-      cell(formatDecimal(r.unit_price, r.unit_price && r.currency), "num"),
+      quantityValueCell(r.quantity),
+      priceValueCell(r.unit_price, r.currency),
       cell(formatDecimal(r.amount, r.amount && r.currency), "num"),
       cell(r.fees && r.fees !== "0" ? formatDecimal(r.fees, r.currency) : "", "num"),
     );
@@ -616,7 +616,7 @@ function outflowBlock(r) {
     const sum = document.createElement("div");
     sum.className = "outflow-summary";
     sum.append(Object.assign(document.createElement("span"), { textContent: `✓ ${names.join(" · ")}` }),
-      zoomChip("Modifier", false, () => { importState.validated.delete(r.line); renderOutflows(lastImportData); }));
+      chipButton("Modifier", false, () => { importState.validated.delete(r.line); renderOutflows(lastImportData); }));
     block.append(sum);
     return block;
   }
@@ -630,7 +630,7 @@ function outflowBlock(r) {
     input.setAttribute("aria-label", `${nameOf(leg.account_id)} : ${cash ? "montant" : "quantité"}`);
     input.value = leg.value ?? "";
     input.addEventListener("change", () => { leg.value = input.value.trim().replace(",", "."); change(); });
-    const remove = zoomChip("✕", false, () => { legs.splice(i, 1); change(); });
+    const remove = chipButton("✕", false, () => { legs.splice(i, 1); change(); });
     remove.setAttribute("aria-label", `Retirer ${nameOf(leg.account_id)}`);
     row.append(Object.assign(document.createElement("span"), { className: "outflow-name", textContent: `→ ${nameOf(leg.account_id)}` }), input, remove);
     block.append(row);
@@ -662,7 +662,7 @@ function outflowBlock(r) {
       const text = document.createElement("input");
       text.autocomplete = "off";
       text.maxLength = 80;
-      text.placeholder = "Hors de l'app : où ? (facultatif)";
+      text.placeholder = "Où, hors de l'app ?";
       text.setAttribute("aria-label", "Destination hors de l'app");
       text.value = importState.destinationTexts[r.line] ?? flow.text ?? "";
       text.addEventListener("change", () => {
@@ -671,7 +671,7 @@ function outflowBlock(r) {
         else delete importState.destinationTexts[r.line];
         previewImport().catch((err) => showMessage(err.message, true));
       });
-      const undo = zoomChip("✕", false, () => { importState.outside[r.line] = false; renderOutflows(lastImportData); });
+      const undo = chipButton("✕", false, () => { importState.outside[r.line] = false; renderOutflows(lastImportData); });
       undo.setAttribute("aria-label", "Ne plus laisser hors de l'app");
       const row = document.createElement("div");
       row.className = "outflow-leg";
@@ -680,7 +680,7 @@ function outflowBlock(r) {
     }
   }
 
-  const ok = zoomChip("Valider", false, () => { importState.validated.add(r.line); renderOutflows(lastImportData); });
+  const ok = chipButton("Valider", false, () => { importState.validated.add(r.line); renderOutflows(lastImportData); });
   ok.className = "primary";
   ok.disabled = flow.over || Boolean(flow.problem) || (rest && !outside) || (!legs.length && !outside);
   const actions = document.createElement("div");

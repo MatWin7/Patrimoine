@@ -71,10 +71,8 @@ function placementRow(p) {
       b.type = "button";
       b.className = className;
       b.textContent = text;
-      if (title) {
-        b.title = title;
-        b.setAttribute("aria-label", title);
-      }
+      if (title) b.title = title;
+      if (title && text === "✕") b.setAttribute("aria-label", title);
       b.addEventListener("click", onClick);
       return b;
     };
@@ -89,9 +87,50 @@ function placementRow(p) {
   return rowOf(name, capital, cell(p.rate_today_pct === null ? "–" : pctText(p.rate_today_pct), "num"), realized, cell(eur(p.income_12m), "num"), estimated, current, actions);
 }
 
+// Envoi d'une fenêtre (D-199) : elle reste ouverte si le serveur refuse, pour corriger sans tout
+// retaper ; son bouton est bloqué pendant l'envoi, un double clic n'enregistre pas deux fois.
+async function sendDialog(form, request) {
+  const button = form.querySelector('button[type="submit"]');
+  if (button.disabled) return false;
+  const dialog = form.closest("dialog");
+  const opening = dialog.fieldsAtOpen; // change à chaque ouverture (openForm)
+  button.disabled = true;
+  button.setAttribute("aria-busy", "true");
+  try {
+    const out = await request();
+    // Fermée puis rouverte pour une autre ligne pendant l'envoi : ne pas la fermer sous la saisie.
+    if (dialog.fieldsAtOpen === opening) dialog.close();
+    return out;
+  } catch (err) {
+    showMessage(err.message, true);
+    return false;
+  } finally {
+    button.disabled = false;
+    button.removeAttribute("aria-busy");
+  }
+}
+
+// Ouverture qui attend des réponses (Aave en ligne) : un second clic ne vide pas la saisie commencée.
+let dialogLoading = false;
+async function loadThenOpen(button, dialog, load) {
+  if (dialogLoading) return;
+  dialogLoading = true;
+  button?.setAttribute("aria-busy", "true");
+  try {
+    await load();
+    openForm(dialog);
+  } catch (err) {
+    showMessage(err.message, true);
+  } finally {
+    dialogLoading = false;
+    button?.removeAttribute("aria-busy");
+  }
+}
+
 async function aaveAction(promise, done) {
   try {
     const out = await promise;
+    if (out === false) return; // envoi refusé : déjà dit
     if (done) showMessage(typeof done === "function" ? done(out) : done);
     await refreshAave();
     await refreshRewards();
@@ -108,22 +147,19 @@ async function stopAave(l) {
 function openAaveCheck(l) {
   aaveCheckLine = l;
   const form = $("form-aave-check");
-  $("form-aave-line").hidden = $("form-aave-move").hidden = true;
-  $("aave-check-label").textContent = `${l.account} · ${l.symbol}`;
-  form.elements.check_date.value = new Date().toISOString().slice(0, 10);
+  $("dlg-aave-check-title").textContent = `Vérifier · ${l.account} · ${l.symbol}`;
+  form.elements.check_date.value = aaveToday();
   form.elements.quantity.value = "";
-  form.hidden = false;
-  form.elements.quantity.focus();
+  openForm($("dlg-aave-check"));
 }
 
 $("form-aave-check").addEventListener("submit", (event) => {
   event.preventDefault();
   const form = event.target;
-  const body = { check_date: form.elements.check_date.value, quantity: form.elements.quantity.value.replace(",", ".").replace(/\s/g, "") };
-  const symbol = aaveCheckLine.symbol;
-  form.hidden = true;
+  const body = { check_date: form.elements.check_date.value, quantity: decimalInput(form.elements.quantity.value) };
+  const { id, symbol } = aaveCheckLine;
   aaveAction(
-    api(`/api/aave/lines/${aaveCheckLine.id}/checks`, { method: "POST", body: JSON.stringify(body) }),
+    sendDialog(form, () => api(`/api/aave/lines/${id}/checks`, { method: "POST", body: JSON.stringify(body) })),
     (out) => (out.gap === null ? "Solde enregistré." : `L'estimation était à ${formatDecimal(out.gap)} ${symbol} du solde réel. Intérêts recalculés.`),
   );
 });
@@ -138,24 +174,19 @@ function fillOtherAccounts(select, excludeId, outside) {
   fillSelect(select, items, (a) => a.name);
 }
 
-$("aave-new").addEventListener("click", async () => {
+$("aave-new").addEventListener("click", (event) => {
   const form = $("form-aave-line");
-  $("form-aave-check").hidden = $("form-aave-move").hidden = true;
-  form.hidden = !form.hidden;
-  if (form.hidden) return;
-  try {
+  loadThenOpen(event.currentTarget, $("dlg-aave-line"), async () => {
     const [accounts, assets, chains] = await Promise.all([api("/api/accounts"), api("/api/assets"), api("/api/aave/chains")]);
     aaveLists = { accounts, assets: assets.filter((a) => a.asset_class === "crypto") };
-    if (!aaveLists.assets.length) throw new Error("Crée d'abord l'actif crypto (ex. USDC) dans Gérer, « Comptes et actifs ».");
+    if (!aaveLists.assets.length) throw new Error("Ajoute d'abord le jeton (ex. USDC) dans Gérer, « Comptes et actifs ».");
     fillSelect(form.elements.chain_id, chains.map((c) => ({ id: c.chain_id, name: c.name })), (c) => c.name);
     fillSelect(form.elements.asset_id, aaveLists.assets, (a) => a.name);
     form.elements.op_date.value = aaveToday();
     form.elements.quantity.value = "";
+    delete form.elements.account.dataset.touched;
     await loadAaveReserves();
-  } catch (err) {
-    form.hidden = true;
-    showMessage(err.message, true);
-  }
+  });
 });
 
 // Comptes crypto proposés, plus « Nouveau compte Aave <chaîne> » (créé à l'envoi).
@@ -195,9 +226,6 @@ $("form-aave-line").elements.account.addEventListener("change", (e) => {
   e.target.dataset.touched = "1";
   fillOtherAccounts($("form-aave-line").elements.other, Number(e.target.value), "Hors de l'app");
 });
-for (const button of document.querySelectorAll("#form-aave-line [data-cancel], #form-aave-check [data-cancel], #form-aave-move [data-cancel]")) {
-  button.addEventListener("click", () => { button.closest("form").hidden = true; });
-}
 
 function moveBody(form, direction) {
   const quantity = decimalInput(form.elements.quantity.value);
@@ -220,31 +248,24 @@ $("form-aave-line").addEventListener("submit", (event) => {
     const body = { account_id: accountId === "new" ? null : Number(accountId), asset_id: Number(form.elements.asset_id.value), chain_id: Number(form.elements.chain_id.value), market: r.market, token: r.token, deposit };
     return api("/api/aave/lines", { method: "POST", body: JSON.stringify(body) });
   };
-  form.hidden = true;
-  delete form.elements.account.dataset.touched;
-  aaveAction(create(), `${r.symbol} suivi sur ${r.market_name}${deposit ? ", dépôt enregistré" : ""}.`).then(() => refresh().catch(() => {}));
+  aaveAction(sendDialog(form, create), `${r.symbol} suivi sur ${r.market_name}${deposit ? ", dépôt enregistré" : ""}.`).then(() => refresh().catch(() => {}));
 });
 
 // Dépôt ou retrait sur une ligne déjà suivie.
 let aaveMove = null;
-async function openAaveMove(l, direction) {
+function openAaveMove(l, direction) {
   const form = $("form-aave-move");
-  $("form-aave-line").hidden = $("form-aave-check").hidden = true;
-  try {
+  loadThenOpen(null, $("dlg-aave-move"), async () => {
     aaveLists.accounts = await api("/api/accounts");
-  } catch (err) {
-    showMessage(err.message, true);
-    return;
-  }
-  aaveMove = { line: l, direction };
-  $("aave-move-label").textContent = `${l.account} · ${l.symbol}`;
-  form.querySelector("[data-move-word]").textContent = direction === "depot" ? "Dépôt" : "Retrait";
-  form.querySelector("[data-move-from]").textContent = direction === "depot" ? "Venant de" : "Vers";
-  fillOtherAccounts(form.elements.other, l.account_id, "Hors de l'app");
-  form.elements.op_date.value = aaveToday();
-  form.elements.quantity.value = "";
-  form.hidden = false;
-  form.elements.quantity.focus();
+    aaveMove = { line: l, direction };
+    const word = direction === "depot" ? "Dépôt" : "Retrait";
+    $("dlg-aave-move-title").textContent = `${word} · ${l.account} · ${l.symbol}`;
+    form.querySelector("[data-move-word]").textContent = word;
+    form.querySelector("[data-move-from]").textContent = direction === "depot" ? "Venant de" : "Vers";
+    fillOtherAccounts(form.elements.other, l.account_id, "Hors de l'app");
+    form.elements.op_date.value = aaveToday();
+    form.elements.quantity.value = "";
+  });
 }
 
 $("form-aave-move").addEventListener("submit", (event) => {
@@ -252,9 +273,8 @@ $("form-aave-move").addEventListener("submit", (event) => {
   const form = event.target;
   const { line, direction } = aaveMove;
   const body = moveBody(form, direction);
-  form.hidden = true;
   aaveAction(
-    api(`/api/aave/lines/${line.id}/moves`, { method: "POST", body: JSON.stringify(body) }),
+    sendDialog(form, () => api(`/api/aave/lines/${line.id}/moves`, { method: "POST", body: JSON.stringify(body) })),
     direction === "depot" ? "Dépôt enregistré, intérêts recalculés." : "Retrait enregistré, intérêts recalculés.",
   ).then(() => refresh().catch(() => {}));
 });

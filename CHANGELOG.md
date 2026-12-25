@@ -12,6 +12,10 @@ la page de la release sur GitHub.
 
 ### Application
 
+- Finitions : textes, liens et boutons plus contrastés, en clair comme en sombre ; un seul bouton plein par groupe ; prix, quantités et gains écrits partout de la même façon, le nombre exact au survol (D-199).
+- Crypto : déposer, retirer, emprunter et vérifier s'ouvrent dans une fenêtre, qui garde ta saisie en cas d'erreur (D-199).
+- Pendant le premier chargement d'un onglet, des blocs gris tiennent la place des chiffres. La liste des actifs remplit sa carte (D-199).
+- Copie sur un autre disque : un bouton « Choisir un dossier » dans l'app Windows et Mac. Clé de secours en groupes numérotés. Supprimer une opération dit laquelle. Explications raccourcies (D-199).
 - Gérer se lit en deux vues, avec un sélecteur en haut : « Opérations » (saisir, importer, achats programmés) et « Comptes et actifs » (comptes, dettes, actifs, divisions) (D-198).
 - L'app n'affiche que ce qui te concerne : pas de carte PER sans PER, pas d'onglet Crypto sans crypto, ni Dettes ni Divisions d'actions tant qu'il n'y en a pas. Une ligne en bas de Fiscalité nomme les enveloppes absentes ; « Ajouter une dette » et « Ajouter une division d'actions » restent dans « Comptes et actifs » (D-198).
 - Santé des données : un bouton ouvre directement l'opération, l'actif ou le compte à corriger. « Sans catégorie » n'y figure plus (D-198).

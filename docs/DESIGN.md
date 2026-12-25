@@ -28,7 +28,7 @@ En une phrase : **un tableau de bord sobre, où l'on trouve le chiffre cherché 
 
 - Le choix actif se voit **sans hésiter, surtout en sombre** : pastille pleine, pas un simple relief.
 - Le texte et la zone de survol **remplissent** leur bouton ou leur segment : pas de petit rectangle au milieu d'un grand.
-- Une action en cours se voit (l'icône « Actualiser » tourne).
+- Une action en cours se voit (l'icône « Actualiser » tourne) ; un premier chargement montre des blocs gris, jamais « – » ni une page blanche.
 
 ## Couleurs
 
@@ -36,6 +36,7 @@ En une phrase : **un tableau de bord sobre, où l'on trouve le chiffre cherché 
 - **Rouge = perte ou erreur**, vert = gain ou succès, jaune = alerte, bleu = consigne neutre. Une courbe sans rapport avec une perte n'est ni rouge ni orange à côté du rouge.
 - **Bandeaux** : texte de la couleur normale du texte, cadre de la couleur du sens.
 - Dans l'infobulle d'un graphique, les carrés de couleur ne se touchent pas, et disparaissent quand la barre dit déjà la même chose.
+- **Contraste d'au moins 4,5 pour 1** pour tout texte, vérifié par `tests/test_contraste.py`.
 - **Aucun contour d'une autre couleur autour d'un bouton**, même atteint au clavier : il change de ton. Demandé deux fois.
 
 ## Fenêtres
@@ -47,6 +48,7 @@ En une phrase : **un tableau de bord sobre, où l'on trouve le chiffre cherché 
 - Ce qui n'est pas réparti (« Autres ») garde sa valeur, mais ne compte pas dans les pourcentages.
 - Une estimation se présente comme une estimation, avec sa limite principale.
 - Tout tableau se trie par ses en-têtes.
+- Un prix a deux décimales, davantage seulement sous l'unité ; une quantité, huit au plus ; le nombre exact est au survol. Un gain porte son signe.
 
 ## Messages
 

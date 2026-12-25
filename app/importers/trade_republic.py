@@ -212,7 +212,7 @@ def _grouped(rows: list[tuple[int, dict[str, str]]]) -> list[CsvLine]:
             if net == 0:
                 out.append(_skip(number, "transfert interne de titres (entrée et sortie)"))
             elif net > 0:
-                message = "Titres reçus sans prix : saisis-les comme « Titres déjà détenus »"
+                message = "Titres reçus sans prix : saisis-les comme « Ce que je détiens déjà »"
                 out.append(CsvLine(number, error=message))
             else:
                 out.append(CsvLine(number, error="titres sortis du compte : à saisir à la main"))

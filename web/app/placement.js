@@ -19,11 +19,6 @@ const UNQUOTED = {
 const NO_ACCOUNT = "aucun"; // suivre le cours sans rien détenir
 const fieldOf = (name) => $("form-asset")[name].closest("label");
 const plainText = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
-// "231.4" -> « 231,40 USD » : deux décimales au moins, comme un prix.
-function quoteText(price, currency) {
-  const [int, decimals = ""] = roundDecimal(price).split(".");
-  return formatDecimal(`${int}.${decimals.padEnd(2, "0")}`, currency);
-}
 const isUnquoted = () => {
   const form = $("form-asset");
   const ticker = form.ticker.value.trim().toUpperCase();
@@ -127,9 +122,9 @@ function showWorth(fits, held, unquoted, currency, known) {
     const quantity = Number(cleanDecimal(form.quantity.value));
     if (searching) parts.push("Recherche du cours…");
     else if (known && held && quantity > 0) {
-      parts.push(`Valeur aujourd'hui : ${formatDecimal((quantity * Number(price)).toFixed(2), currency)} (${formatDecimal(cleanDecimal(form.quantity.value))} × ${quoteText(price, currency)}).`);
+      parts.push(`Valeur aujourd'hui : ${formatDecimal((quantity * Number(price)).toFixed(2), currency)} (${formatDecimal(cleanDecimal(form.quantity.value))} × ${priceText(price, currency)}).`);
       if (!form.unit_price.value.trim()) parts.push("Sans prix de revient, ton gain part de zéro aujourd'hui.");
-    } else if (known) parts.push(`Cours : ${quoteText(price, currency)}.`);
+    } else if (known) parts.push(`Cours : ${priceText(price, currency)}.`);
   }
   if (asset && account && enteredAssets(account).has(asset.id)) {
     parts.push("Tu en as déjà sur ce compte : ce que tu saisis ici s'y ajoute.");
@@ -305,7 +300,7 @@ $("placement-query").addEventListener("keydown", (event) => {
 $("placement-retry").addEventListener("click", searchPlacements);
 $("placement-manual").append(...Object.entries(UNQUOTED).map(([asset_class, { label, name, example }]) => {
   const item = { asset_class, name, example, unquoted: true };
-  const button = zoomChip(label, false, () => {
+  const button = chipButton(label, false, () => {
     $("placement-query").value = "";
     showPlacementResults([]);
     showPlacementStatus("");

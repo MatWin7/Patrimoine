@@ -48,6 +48,9 @@ def test_dates_et_types():
     assert parse_type("Virement entrant") == "versement"
     assert parse_type("Virement sortant") == "retrait"
     assert parse_type("Coupon") == "dividende"
+    # Le nom affiché dans l'app, l'ancien compris (D-199).
+    for name in ("Déjà détenu", "Ce que je détiens déjà", "Titres déjà détenus"):
+        assert parse_type(name) == "solde_initial"
     with pytest.raises(ValueError):
         parse_type("Opération mystère")
 
