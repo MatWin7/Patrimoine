@@ -293,24 +293,26 @@ function fillFromFund(fund) {
     syncAssetForm();
     done.push("classe");
   }
-  if (!form.dataset.id && fund.currency && form.currency.value !== fund.currency) {
+  // La devise de cotation donnée par Yahoo passe avant celle du fonds.
+  if (!form.dataset.id && !placement?.currency && fund.currency && form.currency.value !== fund.currency) {
     form.currency.value = fund.currency;
+    syncHolding();
     done.push("devise");
   }
   if (fund.isin && !form.isin.value.trim()) {
     form.isin.value = fund.isin;
     done.push("ISIN");
   }
-  const hint = !fund.isin && !form.ticker.value.trim() ? "Ticker absent du fichier : saisis-le puis « Remplir ». " : "";
+  const hint = !fund.isin && !form.ticker.value.trim() ? "Ticker absent du fichier : saisis-le. " : "";
   return `${done.length ? `Fiche remplie d'après le fichier : ${done.join(", ")}. ` : ""}${hint}`;
 }
 
-// Ticker vide et ISIN donné par le fichier : « Remplir » cherche la cotation, comme un clic.
+// Ticker vide et ISIN donné par le fichier : la cotation se cherche, comme à la saisie.
 function fillTickerFromIsin(fund) {
   const form = $("form-asset");
   if (!fund.isin || form.ticker.value.trim()) return;
   form.ticker.value = fund.isin;
-  $("asset-fill").click();
+  runAssetFill("ticker");
 }
 
 async function readGeoFile(file) {

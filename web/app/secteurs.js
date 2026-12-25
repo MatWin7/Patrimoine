@@ -29,7 +29,7 @@ function renderSectors() {
   if (missing.length) {
     const share = missing.reduce((t, m) => t + Number(m.pct ?? 0), 0);
     const names = missing.map((m) => m.asset).join(", ");
-    banner.textContent = `${formatDecimal(share.toFixed(1))} % sans secteur connu (${names}). Choisis ${missing.length > 1 ? "leurs secteurs" : "son secteur"} dans Gérer, fiche de l'actif (« Remplir » pour une action).`;
+    banner.textContent = `${formatDecimal(share.toFixed(1))} % sans secteur connu (${names}). Choisis ${missing.length > 1 ? "leurs secteurs" : "son secteur"} dans Gérer, fiche de l'actif.`;
   }
   const note = $("sector-note");
   note.replaceChildren();
@@ -152,7 +152,7 @@ function assetSectorBody() {
   return geoRef.sector_templates.find((t) => t.key === model)?.parts ?? [];
 }
 
-// « Remplir » d'une action : secteur donné par Yahoo, choisi seulement si rien n'est saisi.
+// Secteur d'une action donné par Yahoo, choisi seulement si rien n'est saisi.
 // Renvoie le mot à ajouter au bandeau, ou "".
 function fillSectorFromYahoo(sector) {
   const select = $("asset-sector-model");

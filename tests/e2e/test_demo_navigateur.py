@@ -133,12 +133,13 @@ def test_dividendes_a_valider(page):
 
 FICHE = {
     "ticker": "FAKE", "isin": None, "name": "Action fictive", "currency": "USD",
-    "asset_class": "action", "exchange": "NYSE", "sector": "sante",
+    "asset_class": "action", "exchange": "NYSE", "sector": "sante", "price": "100",
     "facts": {
         "currency": "USD", "low": "80", "high": "120.5", "rhythm": "trimestriel",
         "last": {"date": "2026-11-12", "amount": "0.75"}, "yearly": "3", "yield_pct": "3.00",
     },
 }  # fmt: skip
+COURS = {"price": "50", "currency": "USD", "source": "coingecko"}
 JETON = {
     "id": "jeton-fictif", "name": "Jeton fictif", "rank": 3, "price": "50", "ath": "200",
     "ath_date": "2025-10-06", "from_ath_pct": "-75.00", "market_cap": "884546019119",
@@ -146,22 +147,29 @@ JETON = {
 }  # fmt: skip
 
 
+def ouvrir_fiche(page):
+    """Fiche d'un actif inconnu d'un relevé : tous les champs, sans recherche ni quantité."""
+    page.evaluate("openAsset(null, {})")
+    return page.locator("#form-asset")
+
+
 def test_fiche_remplie_sans_clic(page):
     """D-172 : le ticker saisi suffit ; ce que l'utilisateur a rempli n'est jamais remplacé."""
     page.route("**/api/tickers/info?*", lambda r: r.fulfill(json=FICHE))
     page.goto(f"{page.adresse}/#gerer")
-    page.locator('[data-add="asset"]').click()
-    form = page.locator("#form-asset")
+    page.wait_for_load_state("networkidle")
+    form = ouvrir_fiche(page)
     form.locator("[name=ticker]").fill("fake")
     form.locator("[name=ticker]").press("Tab")
     expect(form.locator("[name=name]")).to_have_value("Action fictive")
     expect(form.locator("[name=currency]")).to_have_value("USD")
     expect(form.locator("[name=asset_class]")).to_have_value("action")
+    expect(page.locator("#asset-fill-result")).to_contain_text("Cours trouvé : 100,00 USD")
+    page.locator("#asset-more summary").click()
     expect(page.locator("#asset-facts")).to_contain_text("Trimestriel")
-    page.locator("#dlg-asset [data-close]").click()
-    page.get_by_role("button", name="Abandonner").click()  # saisie commencée (D-195)
+    form.get_by_role("button", name="Annuler").click()
 
-    page.locator('[data-add="asset"]').click()
+    ouvrir_fiche(page)
     expect(page.locator("#asset-facts-box")).to_be_hidden()
     form.locator("[name=name]").fill("Mon nom")
     form.locator("[name=currency]").fill("EUR")
@@ -180,15 +188,18 @@ def test_crypto_remplie_par_son_symbole(page):
         "**/api/coins/info?*",
         lambda r: r.fulfill(json=choix if "q=FIC" in r.request.url else {"coin": JETON}),
     )
+    page.route("**/api/quote?*", lambda r: r.fulfill(json=COURS))
     page.goto(f"{page.adresse}/#gerer")
-    page.locator('[data-add="asset"]').click()
-    form = page.locator("#form-asset")
+    page.wait_for_load_state("networkidle")
+    form = ouvrir_fiche(page)
     form.locator("[name=asset_class]").select_option("crypto")
     form.locator("[name=coingecko_id]").fill("FIC")
     form.locator("[name=coingecko_id]").press("Tab")
     page.get_by_role("button", name="Jeton fictif · FIC").click()
     expect(form.locator("[name=coingecko_id]")).to_have_value("jeton-fictif")
     expect(form.locator("[name=name]")).to_have_value("Jeton fictif")
+    expect(page.locator("#asset-fill-result")).to_contain_text("cours trouvé : 50,00 USD")
+    page.locator("#asset-more summary").click()
     expect(page.locator("#asset-facts")).to_contain_text("n° 3 des cryptos")
     assert page.problemes == []
 
@@ -301,11 +312,13 @@ def test_logo_choisi_dans_la_fiche(page, tmp_path):
     ligne = page.locator("#assets-list tr", has_text="Énergie Bêta")
     expect(ligne.locator(".logo")).to_have_attribute("data-initials", "ÉB")
     ligne.get_by_role("button", name="Modifier").click()
+    page.locator("#asset-more summary").click()
     page.locator("#asset-logo-input").set_input_files(fichier)
     expect(page.locator("#asset-logo img")).to_be_visible()
     page.locator("#form-asset button[type=submit]").click()
     expect(ligne.locator(".logo img")).to_have_attribute("src", re.compile("^data:image/png"))
     ligne.get_by_role("button", name="Modifier").click()
+    page.locator("#asset-more summary").click()
     page.locator("#asset-logo-none").click()
     page.locator("#form-asset button[type=submit]").click()
     expect(ligne.locator(".logo img")).to_have_count(0)
@@ -659,9 +672,10 @@ def test_symbole_crypto_change_en_id_avant_d_enregistrer(page):
     page.route("**/api/coins/info**", reponse)
     envois = []
     page.on("request", lambda r: envois.append(r) if r.method in ("POST", "PATCH") else None)
+    page.route("**/api/quote?*", lambda r: r.fulfill(json=COURS))
     page.goto(f"{page.adresse}/#gerer")
-    page.locator('[data-add="asset"]').click()
-    form = page.locator("#form-asset")
+    page.wait_for_load_state("networkidle")
+    form = ouvrir_fiche(page)
     form.locator("[name=asset_class]").select_option("crypto")
     form.locator("[name=coingecko_id]").fill("ETH")
     form.locator("[name=name]").fill("Mon jeton")

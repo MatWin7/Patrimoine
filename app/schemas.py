@@ -329,6 +329,32 @@ class TradeIn(Entree):
         return value
 
 
+class HoldingIn(Entree):
+    """Ce qu'on détient d'un actif sur un compte, saisi avec lui (D-196). Actif coté : quantité et
+    prix de revient. Valeur saisie à la main : montant investi, valeur du jour, ou les deux. Daté
+    du jour."""
+
+    account_id: int
+    quantity: Decimal | None = Field(default=None, gt=0, allow_inf_nan=False)
+    unit_price: Decimal | None = Field(default=None, ge=0, allow_inf_nan=False)
+    # Un relevé français donne le prix de revient en euros, même pour un titre coté en dollars.
+    in_euros: bool = False
+    invested: Decimal | None = Field(default=None, gt=0, allow_inf_nan=False)
+    value: Decimal | None = Field(default=None, gt=0, allow_inf_nan=False)
+
+
+class SearchIn(Entree):
+    """Texte cherché (D-196), dans le corps de la demande : il ne reste pas dans une adresse."""
+
+    q: Annotated[str, StringConstraints(max_length=200)]
+
+
+class AssetCreateIn(AssetIn):
+    """Nouvel actif, avec ou sans ce qu'on en détient : tout s'enregistre ou rien."""
+
+    holding: HoldingIn | None = None
+
+
 class CashIn(Entree):
     """Montant seul : versement ou retrait (argent qui entre sur le compte ou en sort), frais
     (droits de garde...) ou dividende d'une ligne (D-057), crédité aux espèces du compte."""

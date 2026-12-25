@@ -138,7 +138,7 @@ function syncRecurringDay() {
 function syncRecurringCurrency() {
   const form = $("form-recurring");
   const asset = lists.assets.find((a) => String(a.id) === form.asset_id.value);
-  form.querySelector("[data-recurring-cur]").textContent = asset ? `, en ${asset.currency}` : "";
+  form.querySelector("[data-recurring-cur]").textContent = asset ? ` (${asset.currency})` : "";
 }
 
 // Actifs que le compte choisi peut contenir (D-189).
@@ -220,7 +220,7 @@ async function openValuation(asset) {
   const form = $("form-valuation");
   form.reset();
   form.value_date.value = isoDate(new Date());
-  form.querySelector("[data-valuation-cur]").textContent = `, en ${asset.currency}`;
+  form.querySelector("[data-valuation-cur]").textContent = ` (${asset.currency})`;
   $("dlg-valuation-title").textContent = `Valeur de « ${asset.name} »`;
   try {
     renderValuations(await api(`/api/assets/${asset.id}/valuations`));

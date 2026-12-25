@@ -180,7 +180,8 @@ async function api(path, options = {}) {
         return e.loc?.length > 1 ? `${fieldLabel(e.loc.at(-1))} : ${reason}` : reason;
       }).join(" ; ")
       : data?.detail;
-    throw new Error(frenchError(detail || `Erreur inattendue. Recharge la page ; si ça continue, copie le diagnostic (Réglages, Aide).`));
+    const text = frenchError(detail || `Erreur inattendue. Recharge la page ; si ça continue, copie le diagnostic (Réglages, Aide).`);
+    throw Object.assign(new Error(text), { status: res.status });
   }
   if (data === null) throw new Error(frenchError("Unexpected token"));
   return data;

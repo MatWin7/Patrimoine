@@ -61,7 +61,9 @@ app/valuations.py  valeurs saisies à la main (actifs sans cours public), conver
 app/backup.py      sauvegarde de la base (API backup de SQLite), du jour au lancement puis chaque heure, relue, rotation 14 j + 12 mois + 1/an, profils.json, copie hors de WSL (BACKUP_COPY_DIR, D-114)
 app/providers/     une source par fichier (yahoo, coingecko, frankfurter, eurostat, aave ; wikimedia pour les logos), get_price(client, id) -> Price
 app/crypto_tickers.py ticker Yahoo d'une crypto (table vérifiée, D-111)
-app/tickers.py     ticker Yahoo d'un ISIN : table locale, puis recherche Yahoo à la saisie d'un nouvel actif ou sur « Remplir » (/api/tickers, D-083)
+app/tickers.py     ticker Yahoo d'un ISIN : table locale, puis recherche Yahoo à la saisie d'un ISIN (/api/tickers, D-083)
+app/recherche.py   « Ajouter un placement » (D-196) : placements d'après un nom, un ISIN ou un ticker (/api/placements/search), Yahoo + CoinGecko + sociétés d'app/marques ; refuse IBAN, adresse, montant
+web/app/placement.js fenêtre « Ajouter un placement » (D-196) : recherche, compte, quantité, prix de revient ; la même fenêtre modifie un actif (verification.js `openAsset`)
 app/importers/     import CSV et Excel (première feuille rendue en texte par `POST /api/import/excel`, puis même chemin, D-195) : csv_generique (lecture, correspondance des colonnes), preparation (comptes, actifs, doublons), un profil par plateforme reconnu aux en-têtes (trade_republic D-071, binance D-082) ; /api/import/preview puis /api/import (D-053) ; composition : fichier de positions d'un ETF (CSV, xlsx, xls XML) -> parts par pays, /api/geo/composition (D-158)
 web/diagnostic.js  fenêtre « Diagnostic » (copie, lien de signalement) et erreurs de la page relevées dès le chargement (D-132)
 web/preferences.js réglages de la page (D-183) : lus dans la base du profil avant app.js, renvoyés à chaque changement ; reprise puis retrait de ceux que gardait le navigateur

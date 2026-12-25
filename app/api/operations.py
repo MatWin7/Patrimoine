@@ -1,16 +1,21 @@
 """Routes des opérations : liste, ajout, correction, suppression."""
 
-from decimal import Decimal
+from datetime import date, timedelta
+from decimal import ROUND_HALF_UP, Decimal
 
 from fastapi import APIRouter, HTTPException
 
-from app import coherence, db, defi_sync, repository, splits, valuations
+from app import coherence, db, defi_sync, prices, repository, splits, valuations
 from app.api.common import operation_out
-from app.models import Operation
+from app.api.deps import HttpClient
+from app.models import Asset, Operation
 from app.portfolio import ZERO, PositionError
-from app.schemas import CashIn, OperationIn, TradeIn, plain
+from app.schemas import PRU_PLACES, CashIn, HoldingIn, OperationIn, TradeIn, plain
 
 router = APIRouter()
+
+FINE_PRICE = Decimal("1e-18")  # un jeton peut valoir un milliardième d'euro
+RATE_AGE = timedelta(days=7)  # au-delà, le taux ne vaut plus pour aujourd'hui
 
 
 @router.get("/api/operations")
@@ -83,6 +88,83 @@ def save_operation(conn, body: TradeIn | CashIn, operation_id: int | None = None
     if (body.to_account_id, body.destination) != (op.to_account_id, op.destination):
         op = repository.set_transfer(conn, op.id, body.to_account_id, body.destination)
     return op
+
+
+def _price_from_euros(conn, asset: Asset, price: Decimal, client) -> tuple[Decimal, date]:
+    """Prix de revient en euros → devise de l'actif, et la date à donner à l'opération : celle du
+    taux BCE utilisé. Reconverti au taux de son jour (D-081), il redonne alors le prix saisi."""
+    today = date.today()
+    prices.get_rates(conn, {asset.currency}, client, today=today, may_fetch=True)
+    found = prices.latest_rates(conn, {asset.currency}).get(asset.currency)
+    if found is None or found[0] < today - RATE_AGE:
+        raise HTTPException(
+            status_code=503,
+            detail=f"Le taux de change EUR → {asset.currency} est indisponible pour l'instant."
+            f" Donne ton prix de revient en {asset.currency}, ou réessaie plus tard.",
+        )
+    day, rate = found
+    # Une opération ou une division plus récente que ce taux : la date du jour garde leur ordre.
+    later = any(
+        o.asset_id == asset.id and o.op_date > day for o in repository.list_operations(conn)
+    ) or any(s.asset_id == asset.id and s.split_date > day for s in repository.list_splits(conn))
+    return (price * rate).quantize(FINE_PRICE, ROUND_HALF_UP), today if later else min(day, today)
+
+
+def save_holding(conn, asset: Asset, holding: HoldingIn, client) -> Operation:
+    """« Titres déjà détenus » de l'actif sur un compte (D-196), et la valeur du jour d'un actif
+    sans cours. À appeler sous `coherence.guard`."""
+    today = date.today()
+    trade = {
+        "account_id": holding.account_id,
+        "asset_id": asset.id,
+        "op_date": today,
+        "op_type": "solde_initial",
+    }
+    if not asset.manual:
+        if holding.quantity is None or holding.unit_price is None:
+            raise HTTPException(
+                status_code=422, detail="Indique la quantité et ton prix de revient."
+            )
+        price = holding.unit_price
+        if holding.in_euros and asset.currency != "EUR":
+            price, trade["op_date"] = _price_from_euros(conn, asset, price, client)
+        return save_operation(conn, TradeIn(**trade, quantity=holding.quantity, unit_price=price))
+    invested = holding.invested or holding.value
+    if invested is None:
+        raise HTTPException(status_code=422, detail="Indique la valeur d'aujourd'hui.")
+    held = valuations.quantity_on(conn, asset.id, today)
+    if held <= 0:
+        op = save_operation(conn, TradeIn(**trade, amount=invested))
+        if holding.value is not None:
+            valuations.save_valuation(conn, asset, today, holding.value)
+        return op
+    # Déjà détenu : la valeur d'une part ne change pas, seule la quantité suit la valeur ajoutée ;
+    # son prix de revient suit le montant investi.
+    unit = valuations.unit_on(conn, asset.id, today)
+    quantity = ((holding.value or invested) / unit).quantize(Decimal("0.00000001"))
+    if quantity <= 0:
+        raise HTTPException(status_code=422, detail="Ce montant est trop petit.")
+    price = (invested / quantity).quantize(PRU_PLACES, ROUND_HALF_UP)
+    op = save_operation(conn, TradeIn(**trade, quantity=quantity, unit_price=price))
+    if not valuations.list_valuations(conn, asset):
+        # Sans valeur saisie, une part vaut le prix de la dernière opération : ce prix de revient
+        # deviendrait la valeur de toutes les lignes.
+        valuations.save_valuation(conn, asset, today, unit * (held + quantity))
+    return op
+
+
+@router.post("/api/assets/{asset_id}/holding", status_code=201)
+def create_holding(asset_id: int, body: HoldingIn, client: HttpClient) -> dict:
+    """Actif déjà suivi, détenu aussi sur un autre compte (D-196)."""
+    try:
+        with db.connection() as conn, coherence.guard(conn):
+            asset = repository.get_asset(conn, asset_id)
+            if asset is None:
+                raise HTTPException(status_code=404, detail="Actif introuvable. Recharge la page.")
+            op = save_holding(conn, asset, body, client)
+    except PositionError as err:
+        raise HTTPException(status_code=422, detail=str(err)) from err
+    return operation_out(op)
 
 
 @router.post("/api/operations", status_code=201)

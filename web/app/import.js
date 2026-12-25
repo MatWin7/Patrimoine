@@ -412,15 +412,15 @@ function renderImport(data) {
     if (row.asset_class === "crypto" && !isin) {
       if (name && name !== value) {
         preset.coingecko_id = value;
-        preset.hint = `Id CoinGecko proposé pour ${name} : ${value}. Vérifie-le avec « Tester le cours » avant d'enregistrer.`;
+        preset.hint = `Id CoinGecko proposé pour ${name} : ${value}. Vérifie son cours ci-dessous avant d'enregistrer.`;
       } else {
         preset.hint = `Garde le nom « ${value} » (le symbole du relevé) et cherche l'id CoinGecko sur coingecko.com : c'est la fin de l'adresse de la page de la crypto.`;
       }
     } else if (row.ticker) {
       preset.ticker = row.ticker;
-      preset.hint = `Ticker Yahoo proposé : ${row.ticker} (cotation en ${row.currency}). Vérifie-le avec « Tester le cours » avant d'enregistrer.`;
+      preset.hint = `Ticker Yahoo proposé : ${row.ticker} (cotation en ${row.currency}). Vérifie son cours ci-dessous avant d'enregistrer.`;
     } else if (isin && row.currency && ["action", "etf", "fonds"].includes(row.asset_class ?? "etf")) {
-      preset.hint = `Ton relevé est en ${row.currency} : « Remplir » (avec l'ISIN) propose les cotations de ce titre, celles en ${row.currency} d'abord (seul l'ISIN part chez Yahoo). Garde une cotation en ${row.currency}, sinon ses lignes seront refusées.`;
+      preset.hint = `Ton relevé est en ${row.currency} : garde une cotation en ${row.currency}, sinon ses lignes seront refusées.`;
     } else if (row.currency && ["action", "etf"].includes(row.asset_class ?? "etf")) {
       preset.hint = `Ton relevé est en ${row.currency} : choisis le ticker Yahoo de la cotation en ${row.currency} de ce titre et laisse la devise à ${row.currency}. Exemple : pour Apple, APC.DE (Francfort, en euros) et non AAPL (New York, en dollars). Vérifie sur finance.yahoo.com en cherchant l'ISIN : la devise est écrite sous le nom du titre. Sinon ses lignes seront refusées.`;
     }

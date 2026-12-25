@@ -12,6 +12,8 @@ la page de la release sur GitHub.
 
 ### Application
 
+- Ajouter un placement en une seule fenêtre : tape un nom (« msci world », « air liquide », « bitcoin »), un ticker ou un code ISIN, choisis dans la liste, puis donne le compte, la quantité et ton prix de revient. Un fonds euros, une SCPI ou un bien immobilier s'ajoute dans le même écran, avec sa valeur et le montant investi. Le prix de revient d'un titre en dollars peut se donner en euros. Le tutoriel ouvre directement cette fenêtre. Le texte tapé part chez Yahoo et CoinGecko, jamais un montant ; un IBAN ou une adresse de portefeuille est refusé (D-196).
+- Fiche d'un actif : les champs rarement utiles sont repliés sous « Plus de détails » ; « Remplir » et « Tester le cours » disparaissent, la recherche se fait seule et « Réessayer » n'apparaît qu'après un échec. « Annuler » dans toutes les fenêtres de saisie, et les longues explications passent dans les « ? » (D-196).
 - Logos fournis avec l'app pour les grandes actions (reconnues par leur ISIN ou leur ticker), les émetteurs d'ETF et les banques, courtiers, assureurs et plateformes crypto : ils s'affichent sans rien demander en ligne. Les comptes et les dettes ont maintenant leur logo, comme les actifs ; sans logo connu, les initiales (D-193).
 - Réglages, Logos : « Chercher en ligne les logos manquants », coupé au départ. Le logo d'une action que l'app ne connaît pas est cherché chez Wikimedia par son ISIN, une fois, puis gardé dans ta base ; jamais pour un compte ni sa banque (D-194).
 - « Gérer » : dans la liste des dettes, « Supprimer » n'est plus coupé à droite.

@@ -110,6 +110,7 @@ def test_api_fiche_d_un_ticker():
             "currency": "EUR",
             "asset_class": "etf",
             "exchange": "XETRA",
+            "price": "10",
             "sector": None,
             "facts": {
                 "currency": "EUR",

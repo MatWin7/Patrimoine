@@ -158,13 +158,15 @@ function prefillOperation(type, line) {
 
 let presetAsset = {};
 
-// `preset` : champs pré-remplis d'un nouvel actif (actif inconnu d'un import CSV).
-function openAsset(asset = null, preset = {}) {
+// Sans argument : « Ajouter un placement » (D-196, placement.js). `asset` : le modifier. `preset` :
+// champs pré-remplis d'un nouvel actif (inconnu d'un relevé importé), sans quantité à donner.
+function openAsset(asset = null, preset = null) {
   const form = $("form-asset");
   form.dataset.id = asset?.id ?? "";
-  const { hint, ...fields } = preset;
+  const { hint, ...fields } = preset ?? {};
   fillForm(form, asset, { asset_class: "etf", currency: "EUR", ...fields });
   presetAsset = fields; // champs du relevé : gardés visibles même hors de la classe
+  openPlacementMode(!asset && !preset);
   $("asset-ticker-choices").hidden = true;
   showFillResult("", "info");
   // Un seul champ ticker ou ISIN (D-156) : sans ticker, l'ISIN enregistré s'y affiche ; avec
@@ -183,50 +185,55 @@ function openAsset(asset = null, preset = {}) {
   openAssetFacts(asset); // repères (D-172)
   openAssetLogo(); // logo ou initiales (D-173)
   openAssetGeo(form.dataset.id); // répartition par pays (D-156), chargée sans bloquer
-  $("dlg-asset-title").textContent = asset ? `Modifier « ${asset.name} »` : "Ajouter un actif";
+  $("dlg-asset-title").textContent = asset ? `Modifier « ${asset.name} »` : preset ? "Ajouter un actif" : "Ajouter un placement";
   openForm($("dlg-asset"));
+  // Actif d'un relevé : cours et repères cherchés tout de suite, ses champs passent avant Yahoo.
+  if (preset && !asset) {
+    typedFields = new Set(Object.keys(fields).filter((name) => fields[name]));
+    if (fields.coingecko_id) runAssetFill("coin");
+    else if (form.ticker.value) runAssetFill("ticker");
+  }
 }
 
-// Aide du formulaire d'actif, selon sa classe.
+// Une ligne sous le formulaire, quand elle change ce que tu fais (R2 de l'audit, D-196).
+const NO_TICKER = "Sans ticker, sa valeur se saisit à la main : bouton « Valeur » dans « Gérer ».";
 const ASSET_HELP = {
-  action: "Ticker à vérifier sur finance.yahoo.com/quote/TICKER (.PA = Paris, .DE = Xetra, sans suffixe = États-Unis).",
-  etf: "Ticker à vérifier sur finance.yahoo.com/quote/TICKER (.PA = Paris). Frais courants : sur le DIC ou la fiche du fonds.",
-  fonds: "OPCVM ou unité de compte : coté sur Yahoo, renseigne son ticker ; sinon laisse-le vide, sa valeur se saisit à la main (bouton « Valeur »). Frais courants : sur le DIC.",
-  crypto: "Saisis le nom (Bitcoin) ou le symbole (BTC) : la fiche se complète, avec un choix si plusieurs cryptos correspondent.",
-  obligation: "Cotée : renseigne son ticker. Sinon laisse-le vide : sa valeur se saisit à la main (bouton « Valeur » de la liste).",
-  fonds_euros: "Pas de cours public : sa valeur se saisit à la main, d'après le relevé (bouton « Valeur » de la liste).",
-  scpi: "SCPI non cotée : laisse le ticker vide, sa valeur se saisit à la main (prix de retrait, bouton « Valeur »).",
-  or: "ETC or coté (ex. GOLD.PA) : renseigne son ticker. Pièces ou lingots : laisse-le vide, valeur saisie à la main.",
-  immobilier: "Pas de cours public : sa valeur se saisit à la main (bouton « Valeur » de la liste), sans déduire de dette.",
-  autre: "Avec un ticker Yahoo ou un id CoinGecko, le cours se met à jour ; sans, la valeur se saisit à la main.",
+  fonds: NO_TICKER, obligation: NO_TICKER, scpi: NO_TICKER, or: NO_TICKER, autre: NO_TICKER,
+  fonds_euros: "Pas de cours public : sa valeur se saisit à la main, bouton « Valeur » dans « Gérer ».",
+  immobilier: "Pas de cours public : sa valeur se saisit à la main, sans déduire de dette.",
 };
+
+function showAssetHelp() {
+  const form = $("form-asset");
+  const asset = lists.assets.find((a) => String(a.id) === form.dataset.id);
+  const changed = (name) => asset && form[name].value.trim().toUpperCase() !== (asset[name] ?? "");
+  const notes = [];
+  if (asset?.ticker && changed("ticker")) notes.push("Les cours gardés de l'ancien ticker seront effacés.");
+  if (changed("currency")) notes.push("Ses opérations seront converties au taux BCE de leur jour.");
+  if (!notes.length && !placement && isUnquoted()) notes.push(ASSET_HELP[form.asset_class.value] ?? "");
+  $("asset-help").textContent = notes.join(" ");
+  $("asset-help").hidden = !$("asset-help").textContent;
+}
+for (const name of ["ticker", "coingecko_id", "currency"]) $("form-asset")[name].addEventListener("input", showAssetHelp);
 
 // Classe choisie : seuls les champs utiles s'affichent ; ticker ou id obligatoire si coté.
 function syncAssetForm() {
   const form = $("form-asset");
   const cls = form.asset_class.value;
-  syncFieldsFor(form, cls, lists.assets.find((a) => String(a.id) === form.dataset.id) ?? presetAsset);
-  form.ticker.required = cls === "action" || cls === "etf";
-  form.coingecko_id.required = cls === "crypto";
-  // Crypto : on la cherche par son nom ou son symbole, premier champ ; le ticker Yahoo, utile au
-  // seul historique, passe avec les détails (D-195).
+  const stored = lists.assets.find((a) => String(a.id) === form.dataset.id) ?? placement?.asset ?? presetAsset;
+  syncFieldsFor(form, cls, stored);
   const crypto = cls === "crypto";
-  const [coin, ticker] = [form.coingecko_id.closest("label"), form.ticker.closest("label")];
-  if (crypto) {
-    form.asset_class.closest("label").after(coin);
-    form.color.closest("label").after(ticker);
-  } else {
-    form.name.closest("label").before(ticker);
-    form.currency.closest("label").before(coin);
-  }
+  form.ticker.required = cls === "action" || cls === "etf";
+  form.coingecko_id.required = crypto;
   $("asset-coin-label").textContent = crypto ? "Nom ou symbole" : "Id CoinGecko";
-  $("asset-ticker-label").textContent = crypto ? "Ticker Yahoo" : "Ticker Yahoo ou ISIN";
+  $("asset-ticker-label").textContent = crypto ? "Ticker Yahoo" : "Ticker ou ISIN";
   form.querySelector("[data-crypto-tip]").hidden = !crypto;
   form.querySelector("[data-ticker-tip]").hidden = crypto;
-  form.ticker.placeholder = cls === "crypto" ? "auto, ex. BTC-EUR" : "ex. CW8.PA";
+  form.ticker.placeholder = crypto ? "auto, ex. BTC-EUR" : "ex. CW8.PA";
   checkTickerField();
-  const note = "Si le ticker change, les cours en cache de l'actif sont effacés. Changer la devise convertit ses opérations au taux BCE de leur jour.";
-  $("asset-help").textContent = `${ASSET_HELP[cls] ?? ""} ${cls === "fonds_euros" || cls === "immobilier" ? "" : note}`.trim();
+  layoutAssetForm();
+  syncHolding();
+  showAssetHelp();
 }
 $("form-asset").asset_class.addEventListener("change", () => {
   // Nouvel actif crypto : coté en dollars par défaut (D-085), modifiable.
@@ -246,21 +253,31 @@ function showPickedColor() {
 $("form-asset").color.addEventListener("change", showPickedColor);
 
 // Branche un formulaire de fenêtre : POST si nouveau, PATCH sinon ; toBody nettoie les champs.
+// `path` peut être une fonction, appelée à l'envoi.
 function bindDialogForm(formId, dialogId, path, noun, toBody, force = false, after = null) {
   const form = $(formId);
+  let sending = false; // un double clic n'enregistre pas deux fois
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
+    if (sending) return;
     const id = form.dataset.id;
+    const button = form.querySelector("button[type=submit]");
+    sending = true;
+    button.setAttribute("aria-busy", "true");
     try {
-      const saved = await api(id ? `${path}/${id}` : path, {
+      const target = typeof path === "function" ? path() : path;
+      const saved = await api(id ? `${target}/${id}` : target, {
         method: id ? "PATCH" : "POST",
         body: JSON.stringify(toBody(Object.fromEntries(new FormData(form)))),
+      }).finally(() => {
+        sending = false;
+        button.removeAttribute("aria-busy");
       });
       $(dialogId).close();
       // Suite facultative (logo) : son échec ne dit pas que l'actif n'est pas enregistré.
       const failed = await after?.(saved.id).catch((err) => err.message);
       if (failed) showMessage(`${noun} enregistré, mais pas son logo : ${failed}`, true);
-      else showMessage(`${noun} ${id ? "modifié" : "créé"}.`);
+      else showMessage(`${noun} ${id ? "modifié" : "ajouté"}.`);
       await refresh(force); // nouveau ticker : cours rechargé tout de suite
     } catch (err) {
       showMessage(err.message, true);
@@ -282,7 +299,9 @@ bindDialogForm("form-account", "dlg-account", "/api/accounts", "Compte", (f) => 
   deposits_before: f.kind in DEPOSITS_WHY ? cleanDecimal(f.deposits_before) ?? "0" : "0",
 }));
 
-bindDialogForm("form-asset", "dlg-asset", "/api/assets", "Actif", (f) => ({
+// Actif déjà suivi, choisi dans « Ajouter un placement » : seule la quantité s'enregistre.
+const assetPath = () => (placement?.asset ? `/api/assets/${placement.asset.id}/holding` : "/api/assets");
+bindDialogForm("form-asset", "dlg-asset", assetPath, "Placement", (f) => (placement?.asset ? holdingBody(f) : {
   name: f.name,
   asset_class: f.asset_class,
   // Un ISIN laissé dans le champ ticker (actif sans cours) est enregistré comme ISIN.
@@ -295,7 +314,8 @@ bindDialogForm("form-asset", "dlg-asset", "/api/assets", "Actif", (f) => ({
   category: orNull(f.category),
   countries: assetGeoBody(),
   sectors: assetSectorBody(),
-}), true, (id) => saveAssetLogo(id)); // défini dans logos.js, chargé après
+  ...(placement && { holding: holdingBody(f) }),
+}), true, async (id) => (placement?.asset ? null : saveAssetLogo(id))); // défini dans logos.js, chargé après
 
 // Compte ou actif avec des opérations (D-074) : une fenêtre d'avertissement demande d'abord
 // de les déplacer vers un autre compte ou actif de même devise, ou de les supprimer aussi.
@@ -428,14 +448,15 @@ async function checkHealth() {
   el.title = text;
   el.firstElementChild.textContent = text;
 }
-// « Remplir » (D-155, reprend « Chercher le ticker », D-083). Le champ accepte un ticker Yahoo
-// ou un ISIN. Ticker : nom, devise, classe et place viennent de Yahoo (/api/tickers/info) ; ISIN :
+// Fiche remplie d'après son ticker ou son ISIN (D-083, D-155), dès la saisie (D-172). Ticker : nom, devise, classe et place viennent de Yahoo (/api/tickers/info) ; ISIN :
 // table locale, sinon Yahoo, et un clic sur une cotation complète la fiche de la même façon.
 // Seul l'identifiant part, jamais un montant.
 const ISIN_RE = /^[A-Z]{2}[A-Z0-9]{9}[0-9]$/;
 const FILL_CLASSES = { etf: "ETF", action: "Action", fonds: "Fonds", crypto: "Crypto" };
 
-function showFillResult(text, kind) {
+// `retry` : la source n'a pas répondu, « Réessayer » relance la même recherche.
+function showFillResult(text, kind, retry = false) {
+  $("asset-retry").hidden = !retry;
   const el = $("asset-fill-result");
   el.textContent = text;
   el.className = `wide filter-banner fill-result ${kind}`;
@@ -447,7 +468,7 @@ function showFillResult(text, kind) {
 function checkTickerField() {
   const field = $("form-asset").ticker;
   field.setCustomValidity(field.required && ISIN_RE.test(field.value.trim().toUpperCase())
-    ? "Choisis une cotation, ou clique sur « Remplir », pour remplacer cet ISIN par son ticker." : "");
+    ? "Choisis une cotation dans la liste : le cours a besoin de son ticker." : "");
 }
 $("form-asset").ticker.addEventListener("input", checkTickerField);
 
@@ -457,22 +478,16 @@ async function fillFromTicker(ticker, isin, run) {
   const form = $("form-asset");
   const info = await api(`/api/tickers/info?${new URLSearchParams({ ticker })}`);
   if (run !== fillRun) return;
-  const done = [];
   const missing = [];
   const kept = [];
   form.ticker.value = info.ticker;
   checkTickerField();
-  if (!info.name) {
-    missing.push("nom");
-  } else if (canFill("name")) {
-    autoFill("name", info.name);
-    done.push("nom");
-  }
+  if (info.name && canFill("name")) autoFill("name", info.name);
+  if (!form.name.value.trim()) missing.push("nom");
   if (!info.currency) {
     missing.push("devise");
   } else if (!typedFields.has("currency")) {
     form.currency.value = info.currency;
-    done.push(`devise (${info.currency})`);
   } else if (form.currency.value.trim().toUpperCase() !== info.currency) {
     kept.push(`ta devise est gardée, mais Yahoo cote en ${info.currency}`);
   }
@@ -483,7 +498,6 @@ async function fillFromTicker(ticker, isin, run) {
       form.asset_class.value = info.asset_class;
       syncAssetForm();
     }
-    done.push(`classe (${FILL_CLASSES[info.asset_class]})`);
   } else if (form.asset_class.value !== info.asset_class) {
     kept.push(`ta classe est gardée, Yahoo dit ${FILL_CLASSES[info.asset_class]}`);
   }
@@ -491,21 +505,19 @@ async function fillFromTicker(ticker, isin, run) {
   // d'une recherche précédente ne reste pas sur un autre ticker.
   if (isin) autoFill("isin", isin);
   else if (canFill("isin")) autoFill("isin", info.isin ?? "");
-  if (isin || info.isin) done.push("ISIN");
-  if (info.exchange) done.push(`place : ${info.exchange}`);
-  // Secteur d'une action (D-159), choisi si la fiche n'en a pas d'autre.
-  const sector = fillSectorFromYahoo(info.sector);
-  if (sector) done.push(sector);
-  else if (info.asset_class === "action" && !info.sector) missing.push("secteur");
-  // Yahoo ne donne jamais les frais courants (TER) : à lire sur le DIC du fonds.
-  if (!form.ter.closest("[hidden]") && !form.ter.value.trim()) missing.push("frais courants");
+  fillSectorFromYahoo(info.sector); // secteur d'une action (D-159), si la fiche n'en a pas d'autre
   showAssetFacts(quoteFacts(info.facts));
+  setPlacementPrice(info.price, info.currency);
+  const place = info.exchange ? ` (${info.exchange})` : "";
   const text = [
-    done.length ? `Rempli : ${done.join(", ")}.` : "Rien à compléter.",
+    info.price ? `Cours trouvé : ${quoteText(info.price, info.currency)}${place}.` : "Titre trouvé, sans cours récent.",
     kept.length ? `Attention : ${kept.join(" ; ")}.` : "",
     missing.length ? `Non trouvé chez Yahoo : ${missing.join(", ")}. À saisir toi-même.` : "",
   ].filter(Boolean).join(" ");
-  showFillResult(text, kept.length ? "warn" : missing.length ? "info" : "ok");
+  const kind = kept.length || !info.price ? "warn" : missing.length ? "info" : "ok";
+  // À l'ajout, le cours s'affiche déjà sous la quantité.
+  if (missing.length && placement) $("asset-more").open = true;
+  showFillResult(placement && kind === "ok" ? "" : text, kind);
 }
 
 // Ticker ou ISIN saisi : fiche du titre ; plusieurs cotations d'un ISIN se choisissent.
@@ -517,6 +529,7 @@ async function fillFromYahoo(value, run) {
   if (run !== fillRun) return;
   if (data.quotes.length === 1) return fillFromTicker(data.quotes[0].ticker, value, run);
   if (!data.quotes.length) {
+    setPlacementPrice(null, null);
     showFillResult("Aucune cotation trouvée chez Yahoo pour cet ISIN. Saisis le ticker à la main.", "ko");
     return;
   }
@@ -531,28 +544,11 @@ async function fillFromYahoo(value, run) {
       try {
         await fillFromTicker(q.ticker, value, chosen);
       } catch (err) {
-        if (chosen === fillRun) showFillResult(frenchError(err.message), "ko");
+        if (chosen === fillRun) showFillResult(frenchError(err.message), "ko", true);
       }
     },
   )));
   box.hidden = false;
-}
-
-// « Tester le cours » : interroge la source avec le ticker saisi, sans rien enregistrer.
-for (const button of document.querySelectorAll("[data-test-quote]")) {
-  button.addEventListener("click", async () => {
-    const f = button.form.elements;
-    const params = new URLSearchParams();
-    if (orNull(f.coingecko_id.value)) params.set("coingecko_id", f.coingecko_id.value.trim());
-    else if (orNull(f.ticker.value)) params.set("ticker", f.ticker.value.trim());
-    params.set("currency", f.currency.value.trim() || "EUR");
-    try {
-      const q = await api(`/api/quote?${params}`);
-      showMessage(`Cours trouvé : ${formatDecimal(q.price, q.currency)} (${SOURCES[q.source] ?? q.source}).`);
-    } catch (err) {
-      showMessage(err.message, true);
-    }
-  });
 }
 
 $("refresh-prices").addEventListener("click", async () => {

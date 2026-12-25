@@ -172,31 +172,24 @@
     goTo("import", lists.accounts.length ? "Choisis le compte et ton fichier : l'aperçu te guide." : "Sans compte, seuls les relevés Trade Republic et Binance s'importent. Pour un autre fichier, ajoute d'abord un compte.");
   };
 
-  // Saisie de ce qui est détenu aujourd'hui, le compte et l'actif déjà choisis.
-  function enterHolding(asset) {
-    goTo("saisie", `Indique ce que tu détiens de « ${asset.name} », puis enregistre : le tutoriel revient.`);
-    const form = newOperation;
-    const choose = (name, value) => {
-      form.elements[name].value = value;
-      form.elements[name].dispatchEvent(new Event("change"));
-    };
-    choose("account_id", accountFor(asset).id);
-    choose("op_type", "solde_initial");
-    choose("asset_id", asset.id);
-  }
+  // Une seule fenêtre (D-196) : le placement, son compte, combien. `asset` : déjà choisi.
+  const addHolding = (asset = null) => useDialog("dlg-asset", () => {
+    openAsset();
+    if (asset) choosePlacement(assetResult(asset));
+  });
 
   function manualChoice() {
     const asset = pendingAsset();
-    const addAsset = (label) => sideButton(label, () => useDialog("dlg-asset", () => openAsset()));
     const addAccount = () => show(STEPS.indexOf(ACCOUNTS));
+    const add = (label) => sideButton(label, () => addHolding());
     if (!lists.accounts.some((a) => a.kind !== "livret")) {
       return choice("Saisir à la main", "Il faut d'abord un compte qui peut contenir des placements.", sideButton("Ajouter un compte", addAccount));
     }
     if (asset && !accountFor(asset)) {
-      return choice("Saisir à la main", `Aucun de tes comptes ne peut contenir « ${asset.name} ».`, sideButton("Ajouter un compte", addAccount), addAsset("Autre actif"));
+      return choice("Saisir à la main", `Aucun de tes comptes ne peut contenir « ${asset.name} ».`, sideButton("Ajouter un compte", addAccount), add("Autre placement"));
     }
-    if (asset) return choice("Saisir à la main", `Reste à dire combien tu détiens de « ${asset.name} ».`, sideButton("Indiquer", () => enterHolding(asset)), addAsset("Autre actif"));
-    return choice("Saisir à la main", "Un actif (ETF, action, crypto, fonds euros…), puis combien tu en détiens.", addAsset("Ajouter un actif"));
+    if (asset) return choice("Saisir à la main", `Reste à dire combien tu détiens de « ${asset.name} ».`, sideButton("Indiquer", () => addHolding(asset)), add("Autre placement"));
+    return choice("Saisir à la main", "Tape son nom, puis dis combien tu en détiens.", add("Ajouter un placement"));
   }
 
   // Deux comptes ne portent pas le même nom : « Livret », puis « Livret 2 ».

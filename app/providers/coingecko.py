@@ -98,14 +98,16 @@ def get_market(
 
 def search(client: httpx2.Client, text: str, api_key: str | None = None) -> list[dict]:
     """Cryptos dont l'id, le symbole ou le nom ressemble à `text` (« BTC »), la plus grosse
-    d'abord : [{id, name, symbol}]. Seul le texte cherché part."""
+    d'abord : [{id, name, symbol, rank}]. Seul le texte cherché part."""
     headers = {"x-cg-demo-api-key": api_key} if api_key else {}
     data = get_json(client, SEARCH_URL, params={"query": text}, headers=headers)
     coins = data.get("coins") if isinstance(data, dict) else None
     found = []
     for c in coins if isinstance(coins, list) else ():
         if isinstance(c, dict) and re.fullmatch(COIN_ID, str(c.get("id", ""))):
-            found.append({k: str(c.get(k) or "") for k in ("id", "name", "symbol")})
+            rank = c.get("market_cap_rank")
+            texts = {k: str(c.get(k) or "") for k in ("id", "name", "symbol")}
+            found.append({**texts, "rank": int(rank) if rank else None})
     # Symbole exact d'abord : « BTC » propose Bitcoin avant les jetons qui le citent.
     found.sort(key=lambda c: c["symbol"].upper() != text.upper())
     return found[:6]

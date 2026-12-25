@@ -46,11 +46,18 @@ def ajouter_compte(page, type_):
 
 
 def ajouter_etf(page):
-    cliquer(page, "Ajouter un actif")
+    """Cherché par son nom : la fenêtre s'ouvre, l'ETF est choisi, reste à dire combien."""
+    etf = {"ticker": "FICTIF.PA", "coingecko_id": None, "isin": None, "name": "ETF fictif"}
+    etf |= {"asset_class": "etf", "place": "Paris"}
+    fiche = {**etf, "currency": "EUR", "exchange": "Paris", "price": "120", "facts": None}
+    page.route("**/api/placements/search", lambda r: r.fulfill(json=[etf]))
+    page.route("**/api/tickers/info?*", lambda r: r.fulfill(json=fiche))
+    cliquer(page, "Ajouter un placement")
     form = page.locator("#form-asset")
-    form.locator("[name=ticker]").fill("FICTIF.PA")
-    form.locator("[name=name]").fill("ETF fictif")
-    form.get_by_role("button", name="Enregistrer").click()
+    form.locator("#placement-query").fill("etf fictif")
+    form.get_by_role("button", name="ETF fictif").click()
+    expect(page.locator("#placement-worth")).to_be_visible()
+    return form
 
 
 def test_toutes_les_etapes_se_passent(tutoriel):
@@ -92,13 +99,8 @@ def test_plusieurs_comptes_puis_ce_que_je_detiens(tutoriel):
     ajouter_compte(page, "Livret")
     ajouter_compte(page, "PEA")
     cliquer(page, "Suivant")
-    ajouter_etf(page)
-    expect(contenu).to_contain_text("combien tu détiens de « ETF fictif »")
-    cliquer(page, "Indiquer")
-    form = page.locator("#new-operation .op-form")
-    expect(form.locator("[name=account_id] option:checked")).to_have_text("PEA")
-    expect(form.locator("[name=op_type]")).to_have_value("solde_initial")
-    expect(form.locator("[name=asset_id] option:checked")).to_contain_text("ETF fictif")
+    form = ajouter_etf(page)
+    expect(form.locator("[name=account_id] option:checked")).to_have_text("PEA")  # le seul possible
     form.locator("[name=quantity]").fill("10")
     form.locator("[name=unit_price]").fill("100")
     form.get_by_role("button", name="Enregistrer").click()
@@ -117,7 +119,7 @@ def test_livret_seul_est_complet(tutoriel):
     cliquer(page, "Suivant")
     contenu = page.locator("#tutorial-content")
     expect(contenu).to_contain_text("rien d'autre à saisir")
-    expect(contenu.get_by_role("button", name="Ajouter un actif")).to_have_count(0)
+    expect(contenu.get_by_role("button", name="Ajouter un placement")).to_have_count(0)
     cliquer(page, "Suivant")
     cliquer(page, "Suivant")
     cliquer(page, "Terminer")
@@ -128,13 +130,22 @@ def test_actif_sans_compte_qui_l_accepte(tutoriel):
     page = tutoriel
     ajouter_compte(page, "Crypto")
     cliquer(page, "Suivant")
-    ajouter_etf(page)
+    form = ajouter_etf(page)
+    expect(page.locator("#placement-worth")).to_contain_text("Aucun de tes comptes")
+    form.get_by_role("button", name="Enregistrer").click()  # suivi sans quantité
     contenu = page.locator("#tutorial-content")
     expect(contenu).to_contain_text("Aucun de tes comptes ne peut contenir « ETF fictif »")
     # L'actif en attente n'empêche pas d'en ajouter un autre.
-    expect(contenu.get_by_role("button", name="Autre actif")).to_be_visible()
+    expect(contenu.get_by_role("button", name="Autre placement")).to_be_visible()
     cliquer(page, "Ajouter un compte")
     titre(page, "Tes comptes")
+    ajouter_compte(page, "PEA")
+    cliquer(page, "Suivant")
+    cliquer(page, "Indiquer")  # la fenêtre s'ouvre sur l'actif en attente
+    form.locator("[name=quantity]").fill("3")
+    form.locator("[name=unit_price]").fill("100")
+    form.get_by_role("button", name="Enregistrer").click()
+    expect(contenu).to_contain_text("✓ ETF fictif")
 
 
 def test_proteger_ses_donnees(tutoriel, tmp_path_factory):
