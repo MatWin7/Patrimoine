@@ -143,7 +143,6 @@ function prefillOperation(type, line) {
   }
   $("dlg-reconcile").close();
   const form = newOperation;
-  showOperationMode("saisie");
   offerAll(form);
   form.op_type.value = type;
   form.account_id.value = reconcileAccount.id;
@@ -151,8 +150,11 @@ function prefillOperation(type, line) {
   form.quantity.value = line.gap.replace("-", "").replace(".", ",");
   form.op_date.value = isoDate(new Date());
   syncOperationForm(form);
-  form.scrollIntoView({ behavior: "smooth", block: "center" });
-  form.unit_price.focus();
+  // « Vérifier » s'ouvre depuis « Comptes et actifs » ou Santé : le formulaire est dans « Opérations ».
+  goToPage("gerer", () => {
+    form.scrollIntoView({ behavior: "smooth", block: "center" });
+    form.unit_price.focus({ preventScroll: true });
+  });
   showMessage(`Complète la date et le prix de ${type === "achat" ? "l'achat" : "la vente"} d'après ton relevé.`, "info");
 }
 

@@ -30,6 +30,29 @@ function dividendColors(names) {
 
 const monthLabel = (m) => `${MONTHS[Number(m.slice(5)) - 1]} ${m.slice(2, 4)}`;
 
+// Dividendes par ligne : le total ou le calendrier des 12 derniers mois, un tableau à la fois (D-198).
+const INCOME_VIEW_KEY = "revenus";
+const incomeView = loadPref(INCOME_VIEW_KEY, { view: "totaux" });
+const INCOME_NOTES = { totaux: "Rendement = 12 derniers mois ÷ prix de revient", mois: "12 derniers mois : quels mois chaque ligne verse" };
+if (!INCOME_NOTES[incomeView.view]) incomeView.view = "totaux";
+
+function showIncomeView() {
+  for (const b of $("income-view").children) {
+    b.classList.toggle("active", b.dataset.view === incomeView.view);
+    b.setAttribute("aria-pressed", String(b.dataset.view === incomeView.view));
+  }
+  for (const el of document.querySelectorAll("[data-income-view]")) el.hidden = el.dataset.incomeView !== incomeView.view;
+  $("income-view-note").textContent = INCOME_NOTES[incomeView.view];
+}
+for (const b of $("income-view").children) {
+  b.addEventListener("click", () => {
+    incomeView.view = b.dataset.view;
+    savePref(INCOME_VIEW_KEY, incomeView);
+    showIncomeView();
+  });
+}
+showIncomeView();
+
 async function refreshIncome() {
   const data = await api("/api/income");
   const d = data.dividends;
@@ -40,7 +63,7 @@ async function refreshIncome() {
     kpi("Rendement du portefeuille", pctText(d.yield_value_pct), `sur la valeur actuelle des titres ; ${pctText(d.yield_cost_pct)} sur l'argent investi`),
     kpi("Total reçu", formatDecimal(d.total, "EUR"), d.withheld !== "0.00" ? `après ${formatDecimal(d.withheld, "EUR")} d'impôt retenu à la source` : "depuis le début"),
   );
-  $("income-fees-total").textContent = `Frais payés : ${formatDecimal(data.fees_total, "EUR")} au total (courtage, droits de garde et frais saisis)`;
+  $("income-fees-total").textContent = `${formatDecimal(data.fees_total, "EUR")} payés au total (courtage, droits de garde et frais saisis)`;
 
   // Barres empilées : une tranche par ligne (les 7 qui ont le plus versé sur la période),
   // le reste dans « Autres » ; l'infobulle détaille toutes les lignes du mois.

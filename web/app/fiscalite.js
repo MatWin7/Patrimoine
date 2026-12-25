@@ -17,7 +17,7 @@ function milestoneCell(item, what) {
 function openedCell(item) {
   if (!item.opened_on) return cell("—", "muted");
   const td = cell(item.opened_on_entered ? frDate(item.opened_on) : `≈ ${frDate(item.opened_on)}`);
-  if (!item.opened_on_entered) td.title = "Première opération : saisis la vraie date d'ouverture dans « Gérer » > Comptes > Modifier";
+  if (!item.opened_on_entered) td.title = "Première opération : saisis la vraie date d'ouverture dans Gérer, « Comptes et actifs », Modifier";
   return td;
 }
 
@@ -307,8 +307,11 @@ function renderCryptoTax(k) {
 function renderForeignAccounts(data) {
   const unknown = data.custody_unknown;
   const warning = $("tax-custody-warning");
+  const none = !data.foreign_accounts.length && !unknown.length;
+  warning.closest(".card").hidden = none; // l'obligation reste rappelée en bas de page (D-198)
+  $("tax-foreign-hint").hidden = !none || !lists.accounts.length;
   warning.hidden = !unknown.length;
-  warning.textContent = `Garde à préciser (plateforme ou portefeuille personnel) dans Gérer : ${unknown.join(", ")}.`;
+  warning.textContent = `Garde à préciser (plateforme ou portefeuille personnel) dans Gérer, « Comptes et actifs » : ${unknown.join(", ")}.`;
   fillSortable("tax-foreign-table", data.foreign_accounts, (r) => rowOf(
     accountCell(r.account),
     cell(r.institution ?? "–"),

@@ -146,7 +146,7 @@ $("aave-new").addEventListener("click", async () => {
   try {
     const [accounts, assets, chains] = await Promise.all([api("/api/accounts"), api("/api/assets"), api("/api/aave/chains")]);
     aaveLists = { accounts, assets: assets.filter((a) => a.asset_class === "crypto") };
-    if (!aaveLists.assets.length) throw new Error("Crée d'abord l'actif crypto (ex. USDC) dans Gérer.");
+    if (!aaveLists.assets.length) throw new Error("Crée d'abord l'actif crypto (ex. USDC) dans Gérer, « Comptes et actifs ».");
     fillSelect(form.elements.chain_id, chains.map((c) => ({ id: c.chain_id, name: c.name })), (c) => c.name);
     fillSelect(form.elements.asset_id, aaveLists.assets, (a) => a.name);
     form.elements.op_date.value = aaveToday();
@@ -414,7 +414,7 @@ function renderTer(t) {
       head.className = "group-row";
       out.push(head, ...sortRows(tableId, a.lines, sortNumeric[tableId]).map(toRow));
     }
-    $(tableId).tBodies[0].replaceChildren(...(out.length ? out : [emptyRow("Aucun TER saisi : ajoute-le dans « Gérer » > Actifs > Modifier (il figure dans le document d'information du fonds).")]));
+    $(tableId).tBodies[0].replaceChildren(...(out.length ? out : [emptyRow("Aucun TER saisi : ajoute-le dans la fiche de l'actif (il figure dans le document d'information du fonds).")]));
   };
   render();
   rerenders[tableId] = render;

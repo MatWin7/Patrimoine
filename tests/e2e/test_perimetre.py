@@ -33,7 +33,6 @@ def test_un_choix_pour_tous_les_onglets(apercu):
             "(l) => charts['chart-history']?.data.datasets[0].label === l", arg=courbe
         )
         assert ("Argent net placé" in legende(page)) == (choix != "net")
-        expect(page.locator("#inflation-label")).to_be_visible(visible=choix != "net")
         total = page.locator("#total-value").inner_text()
         page.locator('#tabs [data-tab="projection"]').click()
         expect(tuiles.first).to_contain_text(total)  # Projection part du même chiffre

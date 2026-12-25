@@ -332,7 +332,7 @@ const targetPref = loadPref(TARGET_KEY, { level: "ligne" });
 // Une ligne visible, le mode d'emploi dans l'infobulle (D-091).
 const TARGET_HELP = {
   ligne: ["Donne une part visée (en %) aux lignes qui comptent pour toi.", "L'app montre l'écart de chaque ligne et répartit ton prochain versement pour t'en rapprocher, sans rien vendre. Les parts se calculent entre les lignes qui ont une cible."],
-  categorie: ["Donne une part visée (en %) à tes catégories.", "Catégories choisies dans « Gérer » > Actifs ; à défaut, la classe de l'actif. Le montant à acheter dans une catégorie va sur sa plus grosse ligne : un seul ordre, moins de frais. Pour viser une nouvelle catégorie, donne-la d'abord à un actif."],
+  categorie: ["Donne une part visée (en %) à tes catégories.", "Catégories choisies dans la fiche de chaque actif ; à défaut, la classe de l'actif. Le montant à acheter dans une catégorie va sur sa plus grosse ligne : un seul ordre, moins de frais. Pour viser une nouvelle catégorie, donne-la d'abord à un actif."],
 };
 
 const GROUP_KEY = "repartition";
@@ -480,7 +480,8 @@ for (const b of document.querySelectorAll("[data-zoom]")) {
 }
 $("zoom").querySelector("[data-close]").addEventListener("click", () => $("zoom").close());
 
-// Taux d'inflation après le dernier mois publié par Eurostat (D-067), gardé avec le profil.
+// Taux d'inflation après le dernier mois publié par Eurostat (D-067), gardé avec le profil ;
+// champ dans Réglages, « Avancé » (D-198).
 const INFLATION_KEY = "inflation";
 const inflationPref = loadPref(INFLATION_KEY, { rate: "2" });
 $("inflation-rate").value = inflationPref.rate;
@@ -502,7 +503,6 @@ async function refreshHistory() {
   if (run !== historyRun) return;
   const points = data.points;
   const net = points.some((p) => p.net !== null); // périmètre Net, avec au moins une dette
-  $("inflation-label").hidden = net; // aucune courbe ne s'en sert
   const notes = [];
   if (data.without_history.length) {
     notes.push(`Sans cours (courbe au prix des opérations) : ${data.without_history.join(", ")}.`);

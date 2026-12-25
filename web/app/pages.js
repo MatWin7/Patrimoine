@@ -11,6 +11,8 @@ const PAGES = {
 };
 // Anciennes adresses (favoris) : Calendrier, Allocation cible et Comparaison ont rejoint d'autres pages.
 const PAGE_ALIASES = { calendrier: "visualisations", cible: "projection", comparaison: "performance" };
+// Page sans onglet à elle : l'autre vue de « Gérer » (D-198).
+const PAGE_TABS = { comptes: "gerer" };
 // Nom affiché d'un onglet (sans son icône ni sa pastille) ; la roue dentée n'a que son libellé.
 const tabName = (a) => a.querySelector(".tab-label")?.textContent ?? a.getAttribute("aria-label") ?? "";
 let currentPage = "apercu";
@@ -27,10 +29,11 @@ function showPage() {
   currentPage = document.querySelector(`[data-page="${name}"]`) ? name : "apercu";
   for (const page of document.querySelectorAll("[data-page]")) page.hidden = page.dataset.page !== currentPage;
   for (const tab of document.querySelectorAll("[data-tab]")) {
-    tab.classList.toggle("active", tab.dataset.tab === currentPage);
-    tab.setAttribute("aria-current", tab.dataset.tab === currentPage ? "page" : "false");
+    const open = tab.dataset.tab === (PAGE_TABS[currentPage] ?? currentPage);
+    tab.classList.toggle("active", open);
+    tab.setAttribute("aria-current", open ? "page" : "false");
   }
-  const tab = document.querySelector(`[data-tab="${currentPage}"]`);
+  const tab = document.querySelector(`[data-tab="${PAGE_TABS[currentPage] ?? currentPage}"]`);
   $("current-page").textContent = tab ? tabName(tab) : "";
   // Fenêtre étroite : la barre d'onglets défile (D-115), l'onglet ouvert reste visible.
   const bar = $("tabs");
@@ -53,8 +56,15 @@ function resizeCharts() {
 // au clavier ; hors de ce mode, rien ne bouge par accident.
 const LAYOUT_KEY = "disposition";
 const layout = loadPref(LAYOUT_KEY, {});
+// Gérer s'est coupé en deux pages (D-198) : l'ordre choisi avant suit ses cartes.
+const ACCOUNT_CARDS = ["comptes", "actifs", "divisions"];
+if (!layout.comptes && layout.gerer?.some((c) => ACCOUNT_CARDS.includes(c))) {
+  layout.comptes = layout.gerer.filter((c) => ACCOUNT_CARDS.includes(c));
+  layout.gerer = layout.gerer.filter((c) => !ACCOUNT_CARDS.includes(c));
+}
 const defaultLayout = {};
 const pageCards = (page) => [...page.children].filter((el) => el.matches(".card[data-card]"));
+const shownCards = (page) => pageCards(page).filter((card) => !card.hidden);
 
 function applyLayout(page) {
   const name = page.dataset.page;
@@ -64,7 +74,8 @@ function applyLayout(page) {
     const i = saved.indexOf(card.dataset.card);
     return i < 0 ? saved.length + defaultLayout[name].indexOf(card.dataset.card) : i; // carte nouvelle : à la fin
   };
-  const bar = page.querySelector(":scope > .layout-bar");
+  // Une ligne qui ferme la page (Fiscalité) reste sous les cartes.
+  const bar = page.querySelector(":scope > [data-after-cards]") ?? page.querySelector(":scope > .layout-bar");
   for (const card of cards.sort((a, b) => rank(a) - rank(b))) page.insertBefore(card, bar);
 }
 
@@ -86,8 +97,8 @@ function arrangeButton(page) {
   const button = smallButton("Réorganiser", "Changer l'ordre des cartes de cette page et des onglets, masquer un onglet", () => {
     stopArranging();
     page.classList.add("arranging");
-    const movable = pageCards(page).length >= 2;
-    for (const card of movable ? pageCards(page) : []) {
+    const movable = shownCards(page).length >= 2;
+    for (const card of movable ? shownCards(page) : []) {
       card.tabIndex = 0;
       card.setAttribute("aria-label", `Carte « ${card.querySelector("h2").textContent} » : flèches pour la déplacer`);
     }
@@ -114,7 +125,7 @@ function arrangeButton(page) {
       smallButton("Terminé", "Quitter le mode Réorganiser", stopArranging, "primary"),
     );
     page.querySelector(".layout-bar").replaceChildren(...buttons);
-    (movable ? pageCards(page)[0] : movableTabs()[0]).focus();
+    (movable ? shownCards(page)[0] : movableTabs()[0]).focus();
   });
   return button;
 }
@@ -142,6 +153,7 @@ const TABS_KEY = "onglets";
 const tabsOrder = loadPref(TABS_KEY, { order: null, hidden: [] });
 if (!Array.isArray(tabsOrder.hidden)) tabsOrder.hidden = [];
 const movableTabs = () => [...$("tabs").querySelectorAll("[data-tab]")].filter((a) => a.dataset.tab !== "gerer");
+let cryptoTabUseful = true; // sans crypto, l'onglet n'a rien à montrer (D-198)
 const defaultTabs = movableTabs().map((a) => a.dataset.tab);
 
 function applyTabsOrder() {
@@ -155,7 +167,7 @@ function applyTabsOrder() {
   for (const a of movableTabs().sort((x, y) => rank(x) - rank(y))) {
     $("tabs").insertBefore(a, gerer);
     const masked = tabsOrder.hidden.includes(a.dataset.tab);
-    a.hidden = masked && !arranging;
+    a.hidden = (masked && !arranging) || (a.dataset.tab === "crypto" && !cryptoTabUseful);
     a.classList.toggle("masked", masked);
     const box = a.querySelector(".tab-shown");
     if (box) box.checked = !masked;
@@ -208,6 +220,13 @@ function loadPage() {
 }
 
 window.addEventListener("hashchange", showPage);
+
+// Change de page, puis agit une fois la page affichée (« hashchange » arrive après showPage).
+function goToPage(name, then) {
+  if (currentPage === name) return then();
+  window.addEventListener("hashchange", then, { once: true });
+  location.hash = `#${name}`;
+}
 
 // Menu « hamburger » des petits écrans : le même bloc d'onglets, affiché en liste à la demande.
 function closeMenu() {

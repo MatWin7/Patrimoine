@@ -266,7 +266,7 @@
   }
 
   function copyChoice(backups, zone) {
-    const title = ["Copie sur un autre disque", tip("Un dossier sur une clé USB ou un disque externe. Écris son chemin complet : /Volumes/MaCle/Patrimoine sur Mac, D:\\Patrimoine sous Windows. Il se change dans Réglages, carte « Général ».")];
+    const title = ["Copie sur un autre disque", tip("Un dossier sur une clé USB ou un disque externe. Écris son chemin complet : /Volumes/MaCle/Patrimoine sur Mac, D:\\Patrimoine sous Windows. Il se change dans Réglages, carte « Sécurité ».")];
     if (backups.copy_dir) return choice([title[0]], `✓ ${backups.copy_dir}`);
     const form = el("form", { className: "tutorial-inline" });
     const input = el("input", { name: "folder", required: true, maxLength: 400, autocomplete: "off", spellcheck: false, placeholder: "Chemin du dossier", ariaLabel: "Dossier de la copie" });
@@ -310,7 +310,7 @@
         ["Santé des données", "Le cœur en haut à droite signale ce qui fausse un calcul, et où le corriger."],
         ["Réorganiser", "En bas de la Vue d'ensemble : masque les onglets et déplace les cartes."],
       ];
-      if (lists.assets.some(isManual)) lines.splice(1, 0, ["Valeurs sans cours", "Fonds euros, immobilier : mets leur valeur à jour de temps en temps, dans Gérer."]);
+      if (lists.assets.some(isManual)) lines.splice(1, 0, ["Valeurs sans cours", "Fonds euros, immobilier : mets leur valeur à jour de temps en temps, dans Gérer, « Comptes et actifs »."]);
       box.append(el("dl", { className: "tutorial-tour" }, ...lines.flatMap(([name, text]) => [el("dt", {}, name), el("dd", {}, text)])));
       if (startCardWanted()) box.append(el("p", { className: "muted small" }, "Ce que tu as passé t'attend dans « Pour bien démarrer », sur la Vue d'ensemble."));
       return { action: finish, label: "Terminer" };
@@ -345,7 +345,7 @@
       ? el("span", { className: "warn", textContent: b.copy_error })
       : b.copy_dir
         ? `Autre disque : ${b.copy_dir}`
-        : "Autre disque : pas encore (Réglages, carte Général)";
+        : "Autre disque : pas encore (Réglages, carte Sécurité)";
     const backups = detail(b.last ? `Dernière : ${frDate(b.last)}` : "Première copie au prochain lancement", " · ", copy);
 
     const UPDATES = { true: "avis activé", false: "avis coupé", null: "avis pas encore choisi" };
@@ -359,7 +359,7 @@
       ),
       block(
         "Sauvegardes",
-        `Copie relue de chaque base au lancement puis chaque heure (une par jour au plus), dans le dossier « sauvegardes ». Gardées : les ${b.keep} dernières, une par mois sur ${b.months} mois et une par an. Une copie sur un autre disque ou une clé USB survit à une panne : carte Réglages.`,
+        `Copie relue de chaque base au lancement puis chaque heure (une par jour au plus), dans le dossier « sauvegardes ». Gardées : les ${b.keep} dernières, une par mois sur ${b.months} mois et une par an. Une copie sur un autre disque ou une clé USB survit à une panne : elle se règle dans la carte Sécurité.`,
         "Une copie par jour d'utilisation, vérifiée.",
         backups,
       ),
@@ -368,12 +368,6 @@
         "Si tu l'as accepté, l'app demande à GitHub, une fois par jour au plus, le numéro de la dernière version. Elle prévient seulement : tu télécharges la nouvelle version toi-même, tes données restent dans leur dossier.",
         "L'app prévient, tu télécharges.",
         detail(`Version ${info.version} · ${UPDATES[info.updates]}`),
-      ),
-      block(
-        "Ce que tu peux changer",
-        "Comptes, actifs et opérations se corrigent ou se suppriment à tout moment ; supprimer un compte ou un actif fait d'abord une sauvegarde. Onglets : « Réorganiser » dans la Vue d'ensemble. Réglages, mises à jour et profils : cartes de Gérer.",
-        "Tout se corrige, à tout moment.",
-        detail("Gérer : saisies · Roue dentée : réglages · Vue d'ensemble : Réorganiser"),
       ),
     ];
   }
@@ -450,7 +444,7 @@
 
   // Parti ailleurs sans rien enregistrer : une opération saisie plus tard ne rouvre pas la fenêtre.
   window.addEventListener("hashchange", () => {
-    if (location.hash !== "#gerer") waiting = null;
+    if (!["#gerer", "#comptes"].includes(location.hash)) waiting = null;
   });
 
   // La démo se propose tant que le profil est vide et qu'elle n'existe pas (D-153).
@@ -561,6 +555,10 @@
   document.addEventListener("patrimoine:data", () => {
     if (first) {
       first = false;
+      // Nouvelles versions : l'étape « Protéger » pose déjà la question ; l'avis attend le prochain
+      // lancement, et ne s'affiche pas dans la Démo (D-198).
+      window.patrimoinePremiereVisite = inDemo() || (!profile()?.tutorial_done && isEmpty());
+      if (window.patrimoinePremiereVisite) $("update-ask").hidden = true;
       if (!profile()?.tutorial_done && isEmpty() && !dialog.open) start();
       return;
     }

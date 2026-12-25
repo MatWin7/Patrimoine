@@ -212,7 +212,6 @@
       </div>
       <div class="chart wide-chart"><canvas id="chart-history" aria-label="Évolution de la valeur des titres et de l'argent net placé"></canvas></div>
       <p id="history-status" class="muted small"></p>
-      <label class="inline muted small" id="inflation-label">Inflation après les données Eurostat <input id="inflation-rate" autocomplete="off" type="number" step="0.1" min="-10" max="30" inputmode="decimal" class="narrow"> % par an <button type="button" class="tip" data-tip="Sert après le dernier mois publié par Eurostat, ou partout s'il ne répond pas." aria-label="Plus d'infos">?</button></label>
     </section>
     <section class="card half" data-card="repartition">
       <div class="card-head">
@@ -355,7 +354,7 @@
     </section>
     <section class="card" data-card="exposition-geographique">
       <div class="card-head">
-        <h2>Exposition géographique <button type="button" class="tip" data-tip="Chaque ligne est répartie selon les pays de sa fiche (Gérer, Actifs) ; sans répartition saisie, l'app la devine. Espèces et livrets en euros : France. Plus la couleur est foncée, plus la part est grande. Crypto et or comptent en « Autres », qui garde sa valeur mais sort des pourcentages : les parts se calculent sur les pays connus. Zone euro et Autres ne sont pas sur la carte : ils restent dans le tableau." aria-label="Plus d'infos">?</button></h2>
+        <h2>Exposition géographique <button type="button" class="tip" data-tip="Chaque ligne est répartie selon les pays de sa fiche (Gérer, « Comptes et actifs ») ; sans répartition saisie, l'app la devine. Espèces et livrets en euros : France. Plus la couleur est foncée, plus la part est grande. Crypto et or comptent en « Autres », qui garde sa valeur mais sort des pourcentages : les parts se calculent sur les pays connus. Zone euro et Autres ne sont pas sur la carte : ils restent dans le tableau." aria-label="Plus d'infos">?</button></h2>
         <span class="muted small">Où ton patrimoine est investi dans le monde</span>
       </div>
       <div class="perf-controls">
@@ -378,7 +377,7 @@
     </section>
     <section class="card" data-card="exposition-secteurs">
       <div class="card-head">
-        <h2>Exposition par secteur <button type="button" class="tip" data-tip="Part en actions seulement (actions, ETF et fonds actions) : obligations, espèces, livrets, immobilier, fonds euros, or et crypto n'ont pas de secteur. Chaque ligne est répartie selon les secteurs de sa fiche (Gérer, Actifs) : secteur Yahoo d'une action, fichier de l'émetteur d'un ETF, ou saisie. Sans rien de saisi, un ETF prend le modèle de son indice. Secteurs : classification GICS de MSCI et S&amp;P." aria-label="Plus d'infos">?</button></h2>
+        <h2>Exposition par secteur <button type="button" class="tip" data-tip="Part en actions seulement (actions, ETF et fonds actions) : obligations, espèces, livrets, immobilier, fonds euros, or et crypto n'ont pas de secteur. Chaque ligne est répartie selon les secteurs de sa fiche (Gérer, « Comptes et actifs ») : secteur Yahoo d'une action, fichier de l'émetteur d'un ETF, ou saisie. Sans rien de saisi, un ETF prend le modèle de son indice. Secteurs : classification GICS de MSCI et S&amp;P." aria-label="Plus d'infos">?</button></h2>
         <span class="muted small">Dans quels secteurs ta part en actions est investie</span>
       </div>
       <div class="table-fit"><table id="sector-table">
@@ -387,6 +386,18 @@
       </table></div>
       <p class="filter-banner fill-result warn" id="sector-missing" hidden></p>
       <p class="muted small" id="sector-note"></p>
+    </section>
+    <section class="card" data-card="rendements-mensuels">
+      <div class="card-head">
+        <h2>Calendrier <button type="button" class="tip" data-tip="Plus la case est foncée, plus le mois est fort (vert) ou faible (rouge). « Année » cumule les mois." aria-label="Plus d'infos">?</button></h2>
+        <span class="muted small">Performance de chaque mois et de chaque année, achats neutralisés</span>
+      </div>
+      <div class="perf-controls">
+        <label class="inline">Calendrier de <select id="cal-select"></select></label>
+        <button type="button" data-edit-list>Modifier la liste</button>
+      </div>
+      <div class="table-fit"><table class="heatmap" id="calendar"></table></div>
+      <p class="muted small" id="cal-note"></p>
     </section>
     <section class="card" data-card="listes-de-suivi">
       <div class="card-head">
@@ -410,18 +421,6 @@
         <tbody id="watch-rows"></tbody>
       </table></div>
       <p class="muted small" id="watch-note">Rendements en devise de cotation, sans effet de change. <button type="button" class="tip" data-tip="3 et 5 ans cumulés. Seul le ticker part vers Yahoo, une fois par jour. Crypto : id CoinGecko (bitcoin), symbole (BTC) ou ticker Yahoo (BTC-EUR), cours Yahoo depuis plusieurs années. Les rendements mois par mois sont dans la carte Calendrier." aria-label="Plus d'infos">?</button></p>
-    </section>
-    <section class="card" data-card="rendements-mensuels">
-      <div class="card-head">
-        <h2>Calendrier <button type="button" class="tip" data-tip="Plus la case est foncée, plus le mois est fort (vert) ou faible (rouge). « Année » cumule les mois." aria-label="Plus d'infos">?</button></h2>
-        <span class="muted small">Performance de chaque mois et de chaque année, achats neutralisés</span>
-      </div>
-      <div class="perf-controls">
-        <label class="inline">Calendrier de <select id="cal-select"></select></label>
-        <button type="button" data-edit-list>Modifier la liste</button>
-      </div>
-      <div class="table-fit"><table class="heatmap" id="calendar"></table></div>
-      <p class="muted small" id="cal-note"></p>
     </section>
   </div>
 
@@ -471,7 +470,7 @@
         <p class="muted small" id="target-help"></p>
       </form>
       <div class="table-scroll"><table id="target-table">
-        <thead><tr><th id="target-first" data-sort="label"><button type="button" class="sort">Ligne</button></th><th class="num" data-sort="value"><button type="button" class="sort">Valeur</button></th><th class="num" data-sort="weight_pct"><button type="button" class="sort" title="Part dans tout le patrimoine (titres et valeurs saisies)">Poids</button></th><th class="num" data-sort="target"><button type="button" class="sort">Cible (%)</button></th><th class="num" data-sort="current_pct"><button type="button" class="sort">Part actuelle</button></th><th class="num" data-sort="target_pct"><button type="button" class="sort">Part visée</button></th><th class="num" data-sort="gap"><button type="button" class="sort" title="Montant à ajouter (+) ou en trop (−) pour être pile à la cible aujourd’hui">Manque (+) / excès (−)</button></th><th class="num" data-sort="buy"><button type="button" class="sort">À acheter</button></th></tr></thead>
+        <thead><tr><th id="target-first" data-sort="label"><button type="button" class="sort">Ligne</button></th><th class="num" data-sort="value"><button type="button" class="sort">Valeur</button></th><th class="num" data-sort="current_pct"><button type="button" class="sort" title="Entre les lignes ou catégories qui ont une cible">Part actuelle</button></th><th class="num" data-sort="target"><button type="button" class="sort">Cible (%)</button></th><th class="num" data-sort="target_pct" id="target-pct-head" hidden><button type="button" class="sort" title="Ta cible ramenée à un total de 100 %">Cible sur 100 %</button></th><th class="num" data-sort="gap"><button type="button" class="sort" title="Montant à ajouter (+) ou en trop (−) pour être pile à la cible aujourd’hui">Manque (+) / excès (−)</button></th><th class="num" data-sort="buy" id="target-buy-head" hidden><button type="button" class="sort">À acheter</button></th></tr></thead>
         <tbody id="target-rows"></tbody>
       </table></div>
       <div class="form-actions target-actions">
@@ -515,35 +514,37 @@
         <tbody></tbody>
       </table></div>
     </section>
-    <section class="card half" data-card="par-ligne">
-      <div class="card-head"><h2>Par ligne</h2><span class="muted small">Rendement = 12 derniers mois ÷ prix de revient</span></div>
-      <div class="table-scroll"><table id="income-lines-table">
+    <section class="card" data-card="par-ligne">
+      <div class="card-head">
+        <h2>Par ligne</h2>
+        <div class="segmented small-seg" id="income-view" role="group" aria-label="Dividendes par ligne">
+          <button type="button" data-view="totaux">Totaux</button>
+          <button type="button" data-view="mois">Mois par mois</button>
+        </div>
+        <span class="muted small" id="income-view-note"></span>
+      </div>
+      <div class="table-scroll" data-income-view="totaux"><table id="income-lines-table">
         <thead><tr><th data-sort="asset"><button type="button" class="sort">Ligne</button></th><th class="num" data-sort="total"><button type="button" class="sort">Total reçu</button></th><th class="num" data-sort="last_12m"><button type="button" class="sort" title="12 derniers mois">12 mois</button></th><th class="num" data-sort="yield_pct"><button type="button" class="sort" title="12 derniers mois ÷ prix de revient">Rendement</button></th><th class="num" data-sort="withheld"><button type="button" class="sort" title="Impôt prélevé à la source par le pays de la société (ou par la banque), déjà déduit du montant reçu">Impôt retenu</button></th></tr></thead>
         <tbody id="income-lines"></tbody>
       </table></div>
+      <div class="table-scroll" data-income-view="mois" hidden><table id="income-calendar-table" class="heat-table">
+        <thead><tr><th data-sort="asset"><button type="button" class="sort">Ligne</button></th><th class="num" data-sort="m0"><button type="button" class="sort"></button></th><th class="num" data-sort="m1"><button type="button" class="sort"></button></th><th class="num" data-sort="m2"><button type="button" class="sort"></button></th><th class="num" data-sort="m3"><button type="button" class="sort"></button></th><th class="num" data-sort="m4"><button type="button" class="sort"></button></th><th class="num" data-sort="m5"><button type="button" class="sort"></button></th><th class="num" data-sort="m6"><button type="button" class="sort"></button></th><th class="num" data-sort="m7"><button type="button" class="sort"></button></th><th class="num" data-sort="m8"><button type="button" class="sort"></button></th><th class="num" data-sort="m9"><button type="button" class="sort"></button></th><th class="num" data-sort="m10"><button type="button" class="sort"></button></th><th class="num" data-sort="m11"><button type="button" class="sort"></button></th><th class="num" data-sort="total"><button type="button" class="sort">Total</button></th></tr></thead>
+        <tbody id="income-calendar"></tbody>
+      </table></div>
     </section>
-    <section class="card half" data-card="par-annee">
-      <div class="card-head"><h2>Par année</h2><span class="muted small" id="income-fees-total">Frais = courtage + droits de garde et frais saisis</span></div>
+    <section class="card" data-card="par-annee">
+      <div class="card-head"><h2>Par année</h2></div>
       <div class="table-scroll"><table id="income-years-table">
         <thead><tr><th data-sort="year"><button type="button" class="sort">Année</button></th><th class="num" data-sort="dividends"><button type="button" class="sort">Dividendes</button></th><th class="num" data-sort="fees"><button type="button" class="sort">Frais payés</button></th></tr></thead>
         <tbody id="income-years"></tbody>
       </table></div>
     </section>
-    <section class="card" data-card="calendrier-dividendes">
-      <div class="card-head">
-        <h2>Calendrier des dividendes</h2>
-        <span class="muted small">12 derniers mois : quels mois chaque ligne verse</span>
-      </div>
-      <div class="table-scroll"><table id="income-calendar-table" class="heat-table">
-        <thead><tr><th data-sort="asset"><button type="button" class="sort">Ligne</button></th><th class="num" data-sort="m0"><button type="button" class="sort"></button></th><th class="num" data-sort="m1"><button type="button" class="sort"></button></th><th class="num" data-sort="m2"><button type="button" class="sort"></button></th><th class="num" data-sort="m3"><button type="button" class="sort"></button></th><th class="num" data-sort="m4"><button type="button" class="sort"></button></th><th class="num" data-sort="m5"><button type="button" class="sort"></button></th><th class="num" data-sort="m6"><button type="button" class="sort"></button></th><th class="num" data-sort="m7"><button type="button" class="sort"></button></th><th class="num" data-sort="m8"><button type="button" class="sort"></button></th><th class="num" data-sort="m9"><button type="button" class="sort"></button></th><th class="num" data-sort="m10"><button type="button" class="sort"></button></th><th class="num" data-sort="m11"><button type="button" class="sort"></button></th><th class="num" data-sort="total"><button type="button" class="sort">Total</button></th></tr></thead>
-        <tbody id="income-calendar"></tbody>
-      </table></div>
-    </section>
     <section class="card" data-card="frais-courants-des-fonds">
       <div class="card-head">
-        <h2>Frais courants des fonds</h2>
-        <span class="muted small">TER saisi dans « Gérer » > Actifs > Modifier</span>
+        <h2>Frais</h2>
+        <span class="muted small" id="income-fees-total"></span>
       </div>
+      <h3 class="small-title">Frais courants des fonds <button type="button" class="tip" data-tip="Le TER, prélevé chaque année par le fonds sur sa valeur. Il se saisit dans la fiche de l'actif : Gérer, « Comptes et actifs », Modifier." aria-label="Plus d'infos">?</button></h3>
       <dl id="ter-kpis" class="kpis"></dl>
       <div class="table-scroll"><table id="ter-lines-table">
         <thead><tr><th data-sort="asset"><button type="button" class="sort">Ligne</button></th><th class="num" data-sort="value"><button type="button" class="sort">Valeur</button></th><th class="num" data-sort="ter"><button type="button" class="sort">Frais courants</button></th><th class="num" data-sort="first_year"><button type="button" class="sort">Coût sur un an</button></th><th class="num" id="ter-years-head" data-sort="over_years"><button type="button" class="sort">Manque à gagner</button></th></tr></thead>
@@ -710,7 +711,7 @@
     </section>
     <section class="card" data-card="comptes-etranger">
       <div class="card-head">
-        <h2>Comptes à l'étranger <button type="button" class="tip" data-tip="À déclarer chaque année avec tes revenus, même sans opération ni gain : formulaire 3916 pour une banque, un courtier ou une assurance-vie, 3916-bis pour une plateforme crypto. Le formulaire demande l'établissement, son adresse, la date d'ouverture (ou de clôture) et le type d'usage. Un portefeuille personnel (Ledger, MetaMask…) ne se déclare pas. Coche « Établissement à l'étranger » dans Gérer > Comptes." aria-label="Plus d'infos">?</button></h2>
+        <h2>Comptes à l'étranger <button type="button" class="tip" data-tip="À déclarer chaque année avec tes revenus, même sans opération ni gain : formulaire 3916 pour une banque, un courtier ou une assurance-vie, 3916-bis pour une plateforme crypto. Le formulaire demande l'établissement, son adresse, la date d'ouverture (ou de clôture) et le type d'usage. Un portefeuille personnel (Ledger, MetaMask…) ne se déclare pas. Coche « Établissement à l'étranger » dans la fiche du compte (Gérer, « Comptes et actifs »)." aria-label="Plus d'infos">?</button></h2>
         <span class="muted small">Formulaires 3916 et 3916-bis</span>
       </div>
       <p class="filter-banner" id="tax-custody-warning" hidden></p>
@@ -719,6 +720,8 @@
         <tbody id="tax-foreign"></tbody>
       </table></div>
     </section>
+    <p class="muted small" id="tax-others" data-after-cards hidden></p>
+    <p class="muted small" id="tax-foreign-hint" hidden>Un compte à l'étranger se déclare chaque année (formulaire 3916 ou 3916-bis) : coche « Établissement à l'étranger » dans sa fiche.</p>
   </div>
 
   <div class="page" data-page="crypto" hidden>
@@ -840,10 +843,15 @@
   </div>
 
   <div class="page" data-page="gerer" hidden>
+    <!-- Gérer en deux vues (D-198) : deux pages, un seul onglet. -->
+    <nav class="segmented page-views" aria-label="Vues de Gérer">
+      <a href="#gerer" class="active" aria-current="page">Opérations</a>
+      <a href="#comptes">Comptes et actifs</a>
+    </nav>
     <!-- Une seule carte pour ajouter des opérations (D-135) : une par une, ou tout un relevé. -->
     <section class="card" id="card-operation" data-card="nouvelle-operation">
       <div class="card-head">
-        <h2>Ajouter des opérations <button type="button" class="tip" data-tip="Une par une : achat, vente, versement, retrait, dividende… les espèces du compte suivent. Importer : le relevé de ton courtier ou des lignes copiées depuis un tableur, pour beaucoup d'opérations d'un coup." aria-label="Plus d'infos">?</button></h2>
+        <h2>Ajouter des opérations</h2>
       </div>
       <div class="card-part part-head">
         <h3>Une par une <button type="button" class="tip" data-tip="Achat, vente, versement, retrait, dividende… les espèces du compte suivent." aria-label="Plus d'infos">?</button></h3>
@@ -857,8 +865,7 @@
           <label>Compte <select name="account_id"></select></label>
           <label>Fichier CSV ou Excel <input type="file" name="file" accept=".csv,.txt,.xlsx,.xls,text/csv"></label>
           <div class="form-actions">
-            <button type="submit">Lire le fichier</button>
-            <button type="button" id="import-paste-open">Coller depuis un tableur</button>
+            <button type="button" id="import-paste-open" class="secondary">Coller depuis un tableur</button>
           </div>
         </form>
         <p class="muted small">Relevé Trade Republic ou Binance reconnu tout seul ; sinon, modèle <a href="#" id="import-template">d'opérations</a> ou <a href="#" id="import-template-positions">de positions</a>. <button type="button" class="tip" data-tip="Relevé reconnu (Trade Republic, Binance « Historique des transactions ») : l'app trouve les comptes et plans qu'il contient et propose de créer ceux qui manquent ; première utilisation, commence par là. Modèle d'opérations : une ligne par opération. Modèle de positions : une ligne par titre détenu (quantité, PRU), pour démarrer sans l'historique. À coller ici ou à importer en CSV. Le fichier ou le texte collé est lu sur ton ordinateur, puis oublié : seules les opérations validées sont enregistrées. Un même relevé importé deux fois ne crée pas de doublons." aria-label="Plus d'infos">?</button></p>
@@ -867,7 +874,7 @@
     <section class="card" id="card-recurring" data-card="achats-programmes">
       <div class="card-head">
         <h2>Achats programmés <button type="button" class="tip" data-tip="Ex. 100 € d'ETF le 5 de chaque mois, semaine ou trimestre. Chaque échéance passée est proposée ici, avec une quantité estimée d'après la clôture du jour (à défaut, le dernier cours connu). Rien n'est enregistré sans ta validation, et rien ne part chez ta banque." aria-label="Plus d'infos">?</button></h2>
-        <button type="button" data-add="recurring">Ajouter</button>
+        <button type="button" data-add="recurring">Programmer un achat</button>
       </div>
       <div id="recurring-pending" hidden>
         <p class="muted small">À valider d'après ton relevé ; « Ignorer » si l'achat n'a pas eu lieu.</p>
@@ -880,18 +887,29 @@
       </div>
       <div class="table-scroll"><table><tbody id="recurring-list"></tbody></table></div>
     </section>
+  </div>
+
+  <div class="page" data-page="comptes" hidden>
+    <!-- Gérer en deux vues (D-198) : deux pages, un seul onglet. -->
+    <nav class="segmented page-views" aria-label="Vues de Gérer">
+      <a href="#gerer">Opérations</a>
+      <a href="#comptes" class="active" aria-current="page">Comptes et actifs</a>
+    </nav>
     <section class="card half" data-card="comptes">
       <div class="card-head">
         <h2>Comptes</h2>
-        <button type="button" data-add="account">Ajouter</button>
+        <button type="button" data-add="account">Ajouter un compte</button>
       </div>
       <div class="table-scroll"><table><tbody id="accounts-list"></tbody></table></div>
       <p class="muted small">Total du compte, titres et espèces compris. <button type="button" class="tip" data-tip="Survole un montant pour voir les espèces (et les versements d'un PEA, d'une assurance-vie ou d'un PER). PEA, assurance-vie, PER : espèces = versements + ventes + dividendes − achats − frais − retraits. Compte-titres, crypto, livret, autre : espèces saisies comme les affiche la banque, puis les opérations suivantes." aria-label="Plus d'infos">?</button></p>
-          <div class="card-part part-head">
+      <div id="debts-part" hidden>
+      <div class="card-part part-head">
         <h3>Dettes <button type="button" class="tip" data-tip="Crédit immobilier, prêt conso… Le capital restant dû est calculé chaque mois d'après le montant, le taux et la durée (mensualités constantes, hors assurance). Saisis le capital lu sur un relevé pour recaler le calcul. Patrimoine net = patrimoine total − capital restant dû." aria-label="Plus d'infos">?</button></h3>
-        <button type="button" data-add="debt">Ajouter</button>
+        <button type="button" data-add="debt">Ajouter une dette</button>
       </div>
       <div class="table-scroll"><table><tbody id="debts-list"></tbody></table></div>
+      </div>
+      <button type="button" class="link-plain" id="debts-first" data-add="debt">Ajouter une dette</button>
     </section>
     <section class="card half" data-card="actifs">
       <div class="card-head">
@@ -905,13 +923,14 @@
         <div class="table-scroll"><table><tbody id="assets-sold"></tbody></table></div>
       </details>
       <p class="muted small">Avec un ticker, le cours se met à jour seul ; sans, saisis sa « Valeur ». <button type="button" class="tip" data-tip="Un actif = une ligne détenue. Sans ticker : fonds euros, bien immobilier… Supprimer un actif qui a des opérations demande de les déplacer ou de les supprimer aussi." aria-label="Plus d'infos">?</button></p>
+      <button type="button" class="link-plain" id="splits-first" data-add="split" hidden>Ajouter une division d'actions</button>
     </section>
     <!-- Divisions et regroupements d'actions (D-163) : les opérations restent telles que saisies,
          les calculs les lisent en actions d'aujourd'hui. -->
-    <section class="card" data-card="divisions">
+    <section class="card" id="card-splits" data-card="divisions" hidden>
       <div class="card-head">
         <h2>Divisions d'actions <button type="button" class="tip" data-tip="Une division de 10 pour 1 change chaque action en 10 actions qui valent dix fois moins : ni achat, ni vente, ni impôt. Tes opérations restent comme sur ton relevé ; celles d'avant la date comptent en actions d'aujourd'hui (quantité × 10, prix ÷ 10), le prix de revient total ne bouge pas. Un regroupement (1 pour 10) fait l'inverse." aria-label="Plus d'infos">?</button></h2>
-        <button type="button" data-add="split">Ajouter</button>
+        <button type="button" data-add="split">Ajouter une division</button>
       </div>
       <div id="splits-pending" hidden>
         <div class="card-part part-head"><h3>À vérifier</h3></div>
@@ -1028,10 +1047,31 @@
           <p id="security-copies-error" class="ko small" role="alert" hidden></p>
         </div>
       </div>
+      <div class="card-part">
+        <h3>Verrouillage et sauvegardes <button type="button" class="tip" data-tip="Commun à tous les profils de cet ordinateur. Un réglage écrit dans le fichier .env garde la main. Champ vide : valeur par défaut." aria-label="Plus d'infos">?</button></h3>
+      </div>
+      <form class="settings-form" novalidate autocomplete="off">
+        <label><span>Verrouiller un profil après, en minutes <button type="button" class="tip" data-tip="Sans geste (souris, clavier, toucher) pendant cette durée, l'app revient au choix du profil et redemande le code s'il y en a un. Les actualisations automatiques de la page ne comptent pas. De 1 à 720 minutes." aria-label="Plus d'infos">?</button></span>
+          <input name="profile_lock_minutes" type="number" inputmode="numeric" min="1" max="720" step="1">
+          <span class="muted small" data-locked="profile_lock_minutes" hidden></span>
+        </label>
+        <label><span>Sauvegardes quotidiennes gardées <button type="button" class="tip" data-tip="Une copie par jour de lancement, plus une par mois sur 12 mois et une par an, gardées en plus de ce nombre. De 1 à 365." aria-label="Plus d'infos">?</button></span>
+          <input name="backup_keep" type="number" inputmode="numeric" min="1" max="365" step="1">
+          <span class="muted small" data-locked="backup_keep" hidden></span>
+        </label>
+        <label class="wide"><span>Recopier les sauvegardes dans <button type="button" class="tip" data-tip="Un dossier déjà créé sur un autre disque de cet ordinateur ou une clé USB, pour survivre à une panne du disque principal. Refusés : dossiers synchronisés (OneDrive, Dropbox…) et partages réseau, d'où les bases quitteraient la machine (un NAS se règle dans le fichier .env, BACKUP_COPY_DIR). Une première copie part dès l'enregistrement, puis chaque heure." aria-label="Plus d'infos">?</button></span>
+          <input name="backup_copy_dir" maxlength="400" autocomplete="off" spellcheck="false" placeholder="D:\Patrimoine-sauvegardes">
+          <span class="muted small" data-locked="backup_copy_dir" hidden></span>
+        </label>
+        <div class="form-actions wide">
+          <button type="submit">Enregistrer</button>
+        </div>
+      </form>
+      <p class="settings-state small" role="status" hidden></p>
     </section>
     <section class="card half" data-card="apparence">
       <div class="card-head">
-        <h2>Apparence <button type="button" class="tip" data-tip="Le thème est gardé dans ce navigateur. La page de démarrage (fond, mot d'accueil) est commune à tous les profils de cet ordinateur." aria-label="Plus d'infos">?</button></h2>
+        <h2>Affichage</h2>
       </div>
       <div class="field">
         <span class="field-label" id="theme-label">Thème</span>
@@ -1042,7 +1082,7 @@
         </div>
       </div>
       <div class="field">
-        <span class="field-label" id="fond-label">Fond de la page de démarrage <button type="button" class="tip" data-tip="La page où l'on choisit son profil. Ton image est réduite puis recopiée dans le dossier des données (accueil/fond.jpg), sans ses métadonnées : elle ne quitte pas l'ordinateur. Elle se voit avant la saisie du code d'un profil." aria-label="Plus d'infos">?</button></span>
+        <span class="field-label" id="fond-label">Fond de la page de démarrage <button type="button" class="tip" data-tip="La page où l'on choisit son profil, commune à tous les profils de cet ordinateur. Ton image est réduite puis recopiée dans le dossier des données (accueil/fond.jpg), sans ses métadonnées : elle ne quitte pas l'ordinateur. Elle se voit avant la saisie du code d'un profil." aria-label="Plus d'infos">?</button></span>
         <div class="fond-choice" id="fond-choice" role="group" aria-labelledby="fond-label">
           <button type="button" class="fond" data-fond="auto"><span class="fond-swatch"></span>Selon le thème</button>
           <button type="button" class="fond" data-fond="aube"><span class="fond-swatch"></span>Aube</button>
@@ -1061,61 +1101,15 @@
         <p id="fond-error" class="ko small" role="alert" hidden></p>
       </div>
       <form id="form-accueil" class="field accueil-form" novalidate autocomplete="off">
-        <label><span class="field-label">Mot d'accueil <button type="button" class="tip" data-tip="La phrase sous « Bienvenue dans Patrimoine », sur la page de démarrage. 120 caractères au plus ; vide pour remettre le texte d'origine." aria-label="Plus d'infos">?</button></span>
+        <label><span class="field-label">Mot d'accueil</span>
           <input name="texte" type="text" maxlength="120" autocomplete="off">
         </label>
         <div class="form-actions"><button type="submit">Enregistrer</button></div>
         <p id="accueil-state" class="small" role="status" hidden></p>
       </form>
     </section>
-    <section class="card half" data-card="reglages">
-      <div class="card-head">
-        <h2>Général <button type="button" class="tip" data-tip="Communs à tous les profils de cet ordinateur, rangés dans le dossier des données (reglages.json). Un réglage écrit dans le fichier .env garde la main : il s'affiche ici sans pouvoir être changé. Champ vide : valeur par défaut." aria-label="Plus d'infos">?</button></h2>
-      </div>
-      <form id="form-settings" class="settings-form" novalidate autocomplete="off">
-        <label><span>Cache des prix, en minutes <button type="button" class="tip" data-tip="Un cours plus récent que cette durée est réutilisé sans redemander à Yahoo ou CoinGecko. De 1 à 1 440 minutes." aria-label="Plus d'infos">?</button></span>
-          <input name="price_ttl_minutes" type="number" inputmode="numeric" min="1" max="1440" step="1">
-          <span class="muted small" data-locked="price_ttl_minutes" hidden></span>
-        </label>
-        <label><span>Sauvegardes quotidiennes gardées <button type="button" class="tip" data-tip="Une copie par jour de lancement, plus une par mois sur 12 mois et une par an, gardées en plus de ce nombre. De 1 à 365." aria-label="Plus d'infos">?</button></span>
-          <input name="backup_keep" type="number" inputmode="numeric" min="1" max="365" step="1">
-          <span class="muted small" data-locked="backup_keep" hidden></span>
-        </label>
-        <label><span>Verrouiller un profil après, en minutes <button type="button" class="tip" data-tip="Sans geste (souris, clavier, toucher) pendant cette durée, l'app revient au choix du profil et redemande le code s'il y en a un. Les actualisations automatiques de la page ne comptent pas. De 1 à 720 minutes." aria-label="Plus d'infos">?</button></span>
-          <input name="profile_lock_minutes" type="number" inputmode="numeric" min="1" max="720" step="1">
-          <span class="muted small" data-locked="profile_lock_minutes" hidden></span>
-        </label>
-        <label class="wide"><span>Recopier les sauvegardes dans <button type="button" class="tip" data-tip="Un dossier déjà créé sur un autre disque de cet ordinateur ou une clé USB, pour survivre à une panne du disque principal. Refusés : dossiers synchronisés (OneDrive, Dropbox…) et partages réseau, d'où les bases quitteraient la machine (un NAS se règle dans le fichier .env, BACKUP_COPY_DIR). Une première copie part dès l'enregistrement, puis chaque heure." aria-label="Plus d'infos">?</button></span>
-          <input name="backup_copy_dir" maxlength="400" autocomplete="off" spellcheck="false" placeholder="D:\Patrimoine-sauvegardes">
-          <span class="muted small" data-locked="backup_copy_dir" hidden></span>
-        </label>
-        <label class="wide"><span>Clé CoinGecko <button type="button" class="tip" data-tip="Facultative : la clé gratuite « demo » de CoinGecko donne plus d'appels par minute pour les cours crypto. Elle n'est jamais réaffichée une fois enregistrée." aria-label="Plus d'infos">?</button></span>
-          <input name="coingecko_api_key" type="password" maxlength="128" autocomplete="off" spellcheck="false" placeholder="Facultative">
-          <span class="muted small" data-locked="coingecko_api_key" hidden></span>
-        </label>
-        <div class="form-actions wide">
-          <button type="button" id="settings-key-remove" class="link-plain" hidden>Retirer la clé</button>
-          <button type="submit">Enregistrer</button>
-        </div>
-      </form>
-      <p id="settings-state" class="small" role="status" hidden></p>
-    </section>
-    <section class="card half" data-card="correspondances-import">
-      <div class="card-head"><h2>Colonnes retenues pour l'import <button type="button" class="tip" data-tip="Quand tu importes un fichier CSV, l'app retient quelle colonne contient quoi et la reprend pour les fichiers aux mêmes titres de colonnes. Seuls des noms de colonnes sont gardés, jamais un montant. Oublier une ligne : l'app redevine les colonnes au prochain import. Propre à ce profil." aria-label="Plus d'infos">?</button></h2></div>
-      <div class="table-scroll"><table id="import-maps-table">
-        <thead><tr><th data-sort="name"><button type="button" class="sort">Compte</button></th><th data-sort="columns"><button type="button" class="sort">Titres des colonnes</button></th><th data-sort="fields" class="num"><button type="button" class="sort">Reliées</button></th><th></th></tr></thead>
-        <tbody></tbody>
-      </table></div>
-    </section>
     <section class="card half" data-card="alertes-et-mises-a-jour">
-      <div class="card-head"><h2>Alertes, mises à jour et logos</h2></div>
-      <h3 class="card-part">Alerte de variation <button type="button" class="tip" data-tip="Message quand le total ou une position varie d'au moins ce seuil sur la dernière séance. La notification du système dit seulement qu'une ligne a fortement varié, sans nom ni chiffre (le système la garde dans son historique) ; le détail est dans le bandeau de l'app. Une fois par jour, et seulement si la page est ouverte. Réglage gardé dans ce navigateur." aria-label="Plus d'infos">?</button></h3>
-      <form id="form-alert" class="alert-form" autocomplete="off">
-        <label>Seuil de variation du jour, en %
-          <input name="threshold" inputmode="decimal" placeholder="vide = pas d'alerte">
-        </label>
-        <label class="check"><input name="notify" type="checkbox"> Notification du système aussi</label>
-      </form>
+      <div class="card-head"><h2>Données et alertes</h2></div>
       <h3 class="card-part">Mises à jour <button type="button" class="tip" data-tip="L'app demande à GitHub, une fois par jour au plus, le numéro de la dernière version publiée, sans rien envoyer d'autre. Elle prévient seulement : télécharger et dézipper la nouvelle version reste ton geste, les données restent dans leur dossier. Réglage commun à tous les profils de cet ordinateur." aria-label="Plus d'infos">?</button></h3>
       <label class="check"><input id="updates-enabled" type="checkbox"> Prévenir quand une nouvelle version sort</label>
       <p id="updates-state" class="muted small"></p>
@@ -1126,10 +1120,50 @@
       <h3 class="card-part">Logos <button type="button" class="tip" data-tip="Pour une action que l'app ne connaît pas et dont la fiche a un ISIN (code de 12 caractères, comme FR0000120073) : ce code est envoyé à Wikidata, la base de faits de Wikipédia, puis l'image est prise chez Wikimedia Commons et gardée dans ta base. Wikimedia voit donc les titres cherchés et ton adresse IP, jamais un montant, un compte ni sa banque. Introuvable : nouvel essai après 90 jours. Propre à ce profil." aria-label="Plus d'infos">?</button></h3>
       <label class="check"><input id="logos-online" type="checkbox"> Chercher en ligne les logos manquants</label>
       <p id="logos-online-state" class="muted small" role="status"></p>
+      <h3 class="card-part">Alerte de variation <button type="button" class="tip" data-tip="Message quand le total ou une ligne varie d'au moins ce seuil dans la journée. Les cryptos bougent plus : elles ont le leur. La notification du système dit seulement qu'une ligne a fortement varié, sans nom ni chiffre (le système la garde dans son historique) ; le détail est dans le bandeau de l'app. Une fois par jour, et seulement si la page est ouverte. Réglage gardé dans ce navigateur." aria-label="Plus d'infos">?</button></h3>
+      <form id="form-alert" class="alert-form" autocomplete="off">
+        <label>Bourse et total, en %
+          <input name="threshold" inputmode="decimal" placeholder="vide = pas d'alerte">
+        </label>
+        <label>Crypto, en %
+          <input name="crypto" inputmode="decimal" placeholder="vide = pas d'alerte">
+        </label>
+        <label class="check"><input name="notify" type="checkbox"> Notification du système aussi</label>
+      </form>
+      <div id="import-maps" hidden>
+      <h3 class="card-part">Colonnes retenues pour l'import <button type="button" class="tip" data-tip="Quand tu importes un fichier CSV, l'app retient quelle colonne contient quoi et la reprend pour les fichiers aux mêmes titres de colonnes. Seuls des noms de colonnes sont gardés, jamais un montant. Oublier une ligne : l'app redevine les colonnes au prochain import. Propre à ce profil." aria-label="Plus d'infos">?</button></h3>
+      <div class="table-scroll"><table id="import-maps-table">
+        <thead><tr><th data-sort="name"><button type="button" class="sort">Compte</button></th><th data-sort="columns"><button type="button" class="sort">Titres des colonnes</button></th><th data-sort="fields" class="num"><button type="button" class="sort">Reliées</button></th><th></th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+      </div>
+    </section>
+    <section class="card" data-card="reglages">
+      <div class="card-head"><h2>Avancé</h2></div>
+      <details class="note" id="settings-advanced">
+        <summary>Cache des prix, clé CoinGecko, inflation</summary>
+      <form class="settings-form" novalidate autocomplete="off">
+        <label><span>Cache des prix, en minutes <button type="button" class="tip" data-tip="Un cours plus récent que cette durée est réutilisé sans redemander à Yahoo ou CoinGecko. De 1 à 1 440 minutes." aria-label="Plus d'infos">?</button></span>
+          <input name="price_ttl_minutes" type="number" inputmode="numeric" min="1" max="1440" step="1">
+          <span class="muted small" data-locked="price_ttl_minutes" hidden></span>
+        </label>
+        <label><span>Clé CoinGecko <button type="button" class="tip" data-tip="Facultative : la clé gratuite « demo » de CoinGecko donne plus d'appels par minute pour les cours crypto. Elle n'est jamais réaffichée une fois enregistrée." aria-label="Plus d'infos">?</button></span>
+          <input name="coingecko_api_key" type="password" maxlength="128" autocomplete="off" spellcheck="false" placeholder="Facultative">
+          <span class="muted small" data-locked="coingecko_api_key" hidden></span>
+        </label>
+        <div class="form-actions wide">
+          <button type="button" id="settings-key-remove" class="link-plain" hidden>Retirer la clé</button>
+          <button type="submit">Enregistrer</button>
+        </div>
+      </form>
+      <p class="settings-state small" role="status" hidden></p>
+      <h3 class="card-part">Courbe de l'inflation</h3>
+      <label class="inline" id="inflation-label">Après le dernier mois publié par Eurostat : <input id="inflation-rate" autocomplete="off" type="number" step="0.1" min="-10" max="30" inputmode="decimal" class="narrow"> % par an <button type="button" class="tip" data-tip="Sert après le dernier mois publié, ou partout si Eurostat ne répond pas. Propre à ce profil." aria-label="Plus d'infos">?</button></label>
+      </details>
     </section>
     <section class="card" id="card-how" data-card="aide">
       <div class="card-head">
-        <h2>Aide <button type="button" class="tip" data-tip="Repères lus sur cet ordinateur à l'ouverture de Réglages." aria-label="Plus d'infos">?</button></h2>
+        <h2>Aide</h2>
         <span class="muted small"><span id="app-version"></span> <button type="button" class="tip" data-tip="Logiciel libre (licence GNU GPL v3 ou ultérieure), fourni sans aucune garantie. Les chiffres affichés sont des estimations : ni conseil en investissement, ni conseil fiscal." aria-label="Plus d'infos">?</button></span>
       </div>
       <div id="how-blocks" class="how-grid"></div>

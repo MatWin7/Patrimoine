@@ -72,4 +72,6 @@ def page(navigateur, serveur):
     )
     pg.adresse = serveur
     yield pg
+    # Une réponse simulée encore en route à la fin d'un essai ferait échouer le suivant.
+    pg.unroute_all(behavior="ignoreErrors")
     ctx.close()

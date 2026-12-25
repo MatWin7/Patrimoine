@@ -27,14 +27,14 @@ RATE_GAP_DAYS = 7  # opération plus ancienne que le premier taux connu de plus 
 
 # Écran qui corrige (ancre de la page, nom affiché) ; « Actualiser » rapporte aussi les taux.
 GERER = ("gerer", "Gérer")
+COMPTES = ("comptes", "Comptes et actifs")
 POSITIONS = ("positions", "Positions")
 APERCU = ("apercu", "Vue d'ensemble")
 
 
 @dataclass(frozen=True)
 class Point:
-    # Clé stable : cours, taux, transfert, division, echeance, categorie, compte, vide, impossible,
-    # pea
+    # Clé stable : cours, taux, transfert, division, echeance, compte, vide, impossible, pea
     check: str
     severity: str
     label: str  # nom court du contrôle, affiché
@@ -42,11 +42,18 @@ class Point:
     detail: str
     page: str  # ancre de l'écran qui corrige
     page_label: str
-    account_id: int | None = None  # compte dont la page ouvre la fiche, s'il y en a un
+    # Ce que la page ouvre d'un clic (D-198) : l'opération, sinon l'actif, sinon le compte ; à
+    # défaut, la carte de l'écran qui corrige.
+    account_id: int | None = None
+    asset_id: int | None = None
+    operation_id: int | None = None
+    card: str | None = None
 
 
-def _point(check: str, severity: str, label: str, subject: str, detail: str, where) -> Point:
-    return Point(check, severity, label, subject, detail, where[0], where[1])
+def _point(
+    check: str, severity: str, label: str, subject: str, detail: str, where, **target
+) -> Point:
+    return Point(check, severity, label, subject, detail, *where, **target)
 
 
 def business_days(since: date, today: date) -> int:
@@ -74,16 +81,13 @@ def stale_prices(
             continue
         day = last_price.get(asset.id)
         if day is None:
-            out.append(
-                _point(
-                    "cours", ALERTE, "Cours périmé", asset.name, "Aucun cours enregistré.", GERER
-                )
-            )
-            continue
-        age = business_days(day, today)
-        if age > STALE_DAYS:
+            detail = "Aucun cours enregistré."
+        elif (age := business_days(day, today)) > STALE_DAYS:
             detail = f"Dernier cours du {day.strftime('%d/%m/%Y')} ({age} jours ouvrés)."
-            out.append(_point("cours", ALERTE, "Cours périmé", asset.name, detail, GERER))
+        else:
+            continue
+        target = {"asset_id": asset.id}
+        out.append(_point("cours", ALERTE, "Cours périmé", asset.name, detail, COMPTES, **target))
     return out
 
 
@@ -130,9 +134,9 @@ def transfers_without_arrival(
         detail = (
             f"{what} du {op.op_date.strftime('%d/%m/%Y')} : ni compte d'arrivée, ni destination."
         )
-        out.append(
-            _point("transfert", ALERTE, what, account.name if account else "?", detail, POSITIONS)
-        )
+        subject = account.name if account else "?"
+        target = {"operation_id": op.id}
+        out.append(_point("transfert", ALERTE, what, subject, detail, POSITIONS, **target))
     return out
 
 
@@ -152,12 +156,18 @@ def impossible(
         groups.setdefault((p.rule, p.account_id, p.asset_id), []).append(p)
     out = []
     for (rule, account_id, asset_id), items in groups.items():
-        where = GERER if rule in ("solde", "programme") else POSITIONS
+        if rule == "solde":
+            where, target = COMPTES, {"account_id": account_id}
+        elif rule == "programme":
+            where, target = GERER, {"card": "achats-programmes"}
+        else:
+            where, target = POSITIONS, {"operation_id": items[0].operation_id}
         subject = assets[asset_id].name if asset_id else accounts[account_id].name
         more = f" (et {len(items) - 1} autres opérations)" if len(items) > 2 else ""
         more = more or (" (et une autre opération)" if len(items) == 2 else "")
         detail = items[0].detail + more
-        out.append(_point("impossible", ALERTE, "Opération impossible", subject, detail, where))
+        label = "Opération impossible"
+        out.append(_point("impossible", ALERTE, label, subject, detail, where, **target))
     return out
 
 
@@ -172,22 +182,11 @@ def pea_outside_eea(found: Iterable[tuple[Account, Asset]]) -> list[Point]:
             asset.name,
             f"ISIN {asset.isin[:2]} sur « {account.name} » : un PEA n'admet que des sociétés de"
             " l'Union européenne ou de l'EEE.",
-            POSITIONS,
+            COMPTES,
+            asset_id=asset.id,
         )
         for account, asset in found
     ]
-
-
-def uncategorized(held: Iterable[Asset]) -> list[Point]:
-    """Lignes détenues sans catégorie personnelle : elles comptent dans leur classe (D-061).
-    Une seule ligne pour toutes, sinon un portefeuille neuf noierait les autres points."""
-    names = sorted((a.name for a in held if not (a.category or "").strip()), key=str.lower)
-    if not names:
-        return []
-    shown = ", ".join(names[:4]) + (f" et {len(names) - 4} autres" if len(names) > 4 else "")
-    subject = f"{len(names)} ligne{'s' if len(names) > 1 else ''}"
-    detail = f"{shown}. Rangées dans leur classe ; une catégorie affine l'allocation cible."
-    return [_point("categorie", INFO, "Sans catégorie", subject, detail, GERER)]
 
 
 def late_recurring(
@@ -206,7 +205,10 @@ def late_recurring(
         many = f" ({len(dues)} échéances)" if len(dues) > 1 else ""
         detail = f"Échéance du {dues[0].strftime('%d/%m/%Y')} à valider ou ignorer{many}."
         subject = names.get(item["asset_id"], "?")
-        out.append(_point("echeance", ALERTE, "Échéance en retard", subject, detail, GERER))
+        target = {"card": "achats-programmes"}
+        out.append(
+            _point("echeance", ALERTE, "Échéance en retard", subject, detail, GERER, **target)
+        )
     return out
 
 
@@ -230,7 +232,10 @@ def unreconciled(
             detail = f"Solde saisi le {day.strftime('%d/%m/%Y')} ({(today - day).days} jours)."
         else:
             continue
-        out.append(_point("compte", INFO, "Compte à rapprocher", account.name, detail, GERER))
+        target = {"account_id": account.id}
+        out.append(
+            _point("compte", INFO, "Compte à rapprocher", account.name, detail, COMPTES, **target)
+        )
     return out
 
 
@@ -239,13 +244,13 @@ def empty_accounts(accounts: Iterable[Account], used: set[int]) -> list[Point]:
     le dise. `used` : comptes d'une opération, ou qui en reçoivent un transfert. Un compte soldé
     a des opérations : il n'est pas signalé."""
     return [
-        Point(
+        _point(
             "vide",
             INFO,
             "Compte vide",
             account.name,
             "Il compte pour 0 € : indique son solde ou ajoute ses placements.",
-            *GERER,
+            COMPTES,
             account_id=account.id,
         )
         for account in accounts
@@ -260,9 +265,9 @@ def probable_divisions(probables: Iterable[Probable], names: dict[int, str]) -> 
         ratio = f"{p.to_shares.normalize():f} pour {p.from_shares.normalize():f}"
         after = p.after.strftime("%d/%m/%Y")
         detail = f"Prix saisis compatibles avec une division {ratio} après le {after}."
+        subject = names.get(p.asset_id, "?")
+        target = {"card": "divisions"}
         out.append(
-            _point(
-                "division", ALERTE, "Division probable", names.get(p.asset_id, "?"), detail, GERER
-            )
+            _point("division", ALERTE, "Division probable", subject, detail, COMPTES, **target)
         )
     return out

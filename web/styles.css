@@ -284,8 +284,7 @@ td.note, td.clip { max-width: 150px; overflow: hidden; text-overflow: ellipsis; 
 td.clip { max-width: 260px; }
 td.empty-row { white-space: normal; }
 /* Dividendes par ligne : le nom prend la place qui reste, sans barre horizontale (D-195). */
-#income-lines-table td.clip { width: 100%; max-width: 0; }
-@media (max-width: 1200px) { .card.half[data-card="par-ligne"], .card.half[data-card="par-annee"] { grid-column: 1 / -1; } }
+@media (max-width: 900px) { #income-lines-table td.clip { width: 100%; max-width: 0; } }
 #operations-table th, #operations-table td { padding-left: var(--s-2); padding-right: var(--s-2); }
 button.link.edit { color: var(--accent); }
 button.link:hover { background: none; text-decoration: underline; }
@@ -402,10 +401,13 @@ button.link { border: none; background: none; box-shadow: none; color: var(--ko)
 /* Sélecteur à segments : un rail gris, le choix actif en pastille foncée (claire en thème sombre), comme l'onglet ouvert. */
 .segmented { display: inline-flex; align-items: stretch; gap: 2px; background: var(--surface-2); border-radius: var(--radius); padding: 3px; }
 #target-level { margin-bottom: var(--s-4); }
-.segmented button { align-self: stretch; display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); border: none; background: none; box-shadow: none; min-height: 0; padding: 0 var(--s-3); border-radius: calc(var(--radius) - 2px); color: var(--text-2); font-size: var(--t-sm); }
-.segmented button:hover { color: var(--text); background: var(--hover); }
-.segmented button.active:hover { background: var(--inverse); color: var(--on-inverse); }
-.segmented button.active { background: var(--inverse); color: var(--on-inverse); box-shadow: var(--shadow-sm); }
+/* Gérer : ses deux vues, au-dessus des cartes (D-198). */
+.page > .page-views { justify-self: start; margin-bottom: var(--s-4); background: var(--surface); box-shadow: var(--shadow-sm); }
+.segmented :is(button, a) { align-self: stretch; display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); border: none; background: none; box-shadow: none; min-height: 0; padding: 0 var(--s-3); border-radius: calc(var(--radius) - 2px); color: var(--text-2); font-size: var(--t-sm); }
+.segmented a { text-decoration: none; }
+.segmented :is(button, a):hover { color: var(--text); background: var(--hover); }
+.segmented :is(button, a).active:hover { background: var(--inverse); color: var(--on-inverse); }
+.segmented :is(button, a).active { background: var(--inverse); color: var(--on-inverse); box-shadow: var(--shadow-sm); }
 label.inline { flex-direction: row; align-items: center; gap: var(--s-2); font-size: var(--t-sm); }
 label.inline input { padding: var(--s-2) var(--s-2); }
 .presets { display: flex; flex-wrap: wrap; gap: var(--s-2); }
@@ -743,8 +745,8 @@ form button[type="submit"]:disabled { opacity: 0.5; cursor: not-allowed; filter:
 
 /* Retouches série 6 (D-076) : sélecteur Latentes | Réalisées dans l'en-tête d'une carte,
    sous-totaux par compte des frais courants, cases du calendrier des dividendes. */
-.card-head .tax-mode, .card-head .account-view { align-self: center; margin-right: auto; }
-.card-head .tax-mode button, .card-head .account-view button { padding: var(--s-1) var(--s-3); font-size: var(--t-sm); }
+.card-head :is(.tax-mode, .account-view, #income-view) { align-self: center; margin-right: auto; }
+.card-head :is(.tax-mode, .account-view, #income-view) button { padding: var(--s-1) var(--s-3); font-size: var(--t-sm); }
 tr.group-row td { font-weight: 500; background: var(--surface-2); }
 .heat-table td.heat { background: color-mix(in srgb, var(--series-1) var(--heat, 0%), transparent); white-space: nowrap; }
 .heat-table th, .heat-table td { padding-left: var(--s-2); padding-right: var(--s-2); }
@@ -1143,18 +1145,18 @@ html:has(.profile-picker:not([hidden])) { scrollbar-gutter: auto; overflow: hidd
    ------------------------------------------------------------------------------------------ */
 body { font-size: var(--t-md); line-height: 1.5; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-:is(.segmented, .fond-choice) button { --veil: var(--focus-veil); --focus-text: var(--text); }
+:is(.segmented, .fond-choice) :is(button, a) { --veil: var(--focus-veil); --focus-text: var(--text); }
 /* Bouton ou onglet atteint au clavier (D-192) : un voile sur sa surface, bordure comprise (sinon un
    liseré apparaît), jamais un contour. Le trait transparent reste invisible, sauf en contraste élevé
    de Windows, qui le colore lui-même. */
-:is(button, a.button, a.icon-button, .tabs a):focus-visible { outline: 2px solid transparent !important; }
-:is(button, a.button, a.icon-button, .tabs a):not(.link, .link-plain):focus-visible {
+:is(button, a.button, a.icon-button, .tabs a, .segmented a):focus-visible { outline: 2px solid transparent !important; }
+:is(button, a.button, a.icon-button, .tabs a, .segmented a):not(.link, .link-plain):focus-visible {
   color: var(--focus-text, var(--text)) !important; border-color: var(--veil, var(--focus-veil)) !important;
   box-shadow: inset 0 0 0 100vmax var(--veil, var(--focus-veil)) !important;
 }
 :is(button.link, button.link-plain):focus-visible { text-decoration: underline; }
 /* Pastille du choix actif : son fond est déjà au plus foncé (ou au plus clair en sombre). */
-:is(.segmented button, .tabs a, a.icon-button, .fond-choice button).active:focus-visible { color: var(--on-inverse) !important; border-color: transparent !important; box-shadow: none !important; background: color-mix(in srgb, var(--inverse) 72%, var(--bg)); }
+:is(.segmented :is(button, a), .tabs a, a.icon-button, .fond-choice button).active:focus-visible { color: var(--on-inverse) !important; border-color: transparent !important; box-shadow: none !important; background: color-mix(in srgb, var(--inverse) 72%, var(--bg)); }
 
 button, a.button, input, select { min-height: var(--control); }
 button.link, button.link-plain, button.icon, button.tip, .segmented button, th button.sort, .drag-handle, input[type="checkbox"], input[type="radio"], input[type="color"] { min-height: 0; }
@@ -1202,7 +1204,7 @@ td { padding: var(--s-2) var(--s-3); font-size: var(--t-sm); }
   .hero .kpis { margin-top: var(--s-4); }
   .hero .hero-head { display: flex; }
   .hero #total-scope { margin: var(--s-3) 0 0; }
-  .segmented button { padding: var(--s-1) var(--s-2); }
+  .segmented :is(button, a) { padding: var(--s-1) var(--s-2); }
   label.inline { flex-wrap: wrap; }
   .chart:has(#chart-allocation) { height: 400px; }
   .kpis, #perf-card .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1233,7 +1235,8 @@ td { padding: var(--s-2) var(--s-3); font-size: var(--t-sm); }
   #accounts-list td.name, #assets-list td.name, #assets-sold td.name, #debts-list td.name { width: auto; max-width: none; }
   .account-block .card-head > .muted { margin-left: 0; flex-basis: 100%; }
 }
-/* Carte Réglages (D-130) : chaque champ occupe trois rangées partagées (libellé, saisie, note
+#settings-advanced[open] > summary { margin-bottom: var(--s-4); }
+/* Champs des réglages (D-130) : chaque champ occupe trois rangées partagées (libellé, saisie, note
    « Défini dans .env ») : une note sous un champ ne décale pas ses voisins. */
 .settings-form { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); row-gap: 0; column-gap: var(--s-4); }
 .settings-form label { display: grid; grid-template-rows: subgrid; grid-row: span 3; gap: var(--s-2); margin-bottom: var(--s-4); }

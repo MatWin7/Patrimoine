@@ -53,14 +53,13 @@ async function readImportFile(file) {
   return res.text;
 }
 
-$("form-import-start").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const form = event.target;
+// Choisir le fichier ouvre l'aperçu (D-198) ; rien n'est enregistré avant « Importer ».
+$("form-import-start").addEventListener("submit", (event) => event.preventDefault());
+$("form-import-start").file.addEventListener("change", async (event) => {
+  const { form } = event.target;
   const file = form.file.files[0];
-  if (!file) {
-    showMessage("Choisis d'abord un fichier, ou utilise « Coller depuis un tableur ».", true);
-    return;
-  }
+  if (!file) return;
+  form.file.value = ""; // le même fichier pourra être relu après correction
   if (file.size > 2_000_000) {
     showMessage("Fichier trop gros (2 Mo au plus) : découpe-le par années.", true);
     return;
@@ -92,7 +91,6 @@ $("form-import-start").addEventListener("submit", async (event) => {
   $("import-paste-zone").hidden = true;
   importState.title = `Import de ${file.name}`;
   importState.accountName = form.account_id.value ? form.account_id.selectedOptions[0]?.text : null;
-  form.file.value = ""; // le même fichier pourra être relu après correction
   // Fenêtre ouverte tout de suite, avec un message d'attente : l'aperçu la remplit ensuite.
   $("dlg-import-title").textContent = importState.title;
   renderImport({ profile: null, columns: [], mapping: {}, parts: [], rows: [], ignored: [], counts: {}, plans: [] });
@@ -746,7 +744,7 @@ $("import-go").addEventListener("click", async () => {
     $("dlg-import").close();
     refreshImportMaps().catch(() => {});
     const plans = result.plans ? ` et ${result.plans} achat${result.plans > 1 ? "s" : ""} programmé${result.plans > 1 ? "s" : ""} créé${result.plans > 1 ? "s" : ""}` : "";
-    const auto = result.auto_assets?.length ? ` ; ${result.auto_assets.length} actif${result.auto_assets.length > 1 ? "s" : ""} déjà revendu${result.auto_assets.length > 1 ? "s" : ""} créé${result.auto_assets.length > 1 ? "s" : ""} (dans Gérer > Actifs soldés)` : "";
+    const auto = result.auto_assets?.length ? ` ; ${result.auto_assets.length} actif${result.auto_assets.length > 1 ? "s" : ""} déjà revendu${result.auto_assets.length > 1 ? "s" : ""} créé${result.auto_assets.length > 1 ? "s" : ""} (dans Gérer, « Actifs soldés »)` : "";
     // Le relevé reste en clair là où il a été téléchargé : l'app ne connaît pas son emplacement
     // et ne peut pas l'effacer elle-même (D-167).
     const reminder = importState.fromFile && result.imported ? " Pense à supprimer le fichier d'origine (souvent dans Téléchargements) : il reste lisible en clair." : "";
@@ -775,6 +773,7 @@ bindSortable("import-maps-table", ["fields"]);
 
 async function refreshImportMaps() {
   const rows = (await api("/api/import/mappings")).map((m) => ({ ...m, titles: m.columns.join(" · ") }));
+  $("import-maps").hidden = !rows.length;
   fillSortable(
     "import-maps-table",
     rows.map((m) => ({ name: m.name || "—", columns: m.titles, fields: m.fields, raw: m.columns })),
@@ -796,6 +795,6 @@ async function refreshImportMaps() {
       last.append(forget);
       return rowOf(cell(m.name), cell(m.columns), cell(String(m.fields), "num"), last);
     },
-    "Aucune pour l'instant : elles apparaissent après un import CSV.",
+    "",
   );
 }

@@ -221,7 +221,7 @@ function priceCell(p) {
   if (p.manual) {
     // Valeur saisie (D-056) : la date de la dernière saisie plutôt qu'un cours unitaire.
     td.textContent = p.price_source === "manuel" ? `saisie le ${frDate(p.price_at.slice(0, 10))}` : "à saisir";
-    td.title = p.price_source === "manuel" ? "Dernière valeur saisie dans « Gérer » > Actifs > Valeur" : "Aucune valeur saisie : valeur au prix d'achat";
+    td.title = p.price_source === "manuel" ? "Dernière valeur saisie dans Gérer, « Comptes et actifs »" : "Aucune valeur saisie : valeur au prix d'achat";
     td.className = p.price_source === "manuel" ? "num muted" : "num warn";
     return td;
   }
@@ -333,6 +333,9 @@ const sortNumeric = {};
 function bindSortable(tableId, numeric) {
   const table = $(tableId);
   sorts[tableId] ??= SORT_DEFAULTS[tableId];
+  // Tri gardé sur une colonne qui n'existe plus : celui d'origine.
+  const { key } = sorts[tableId];
+  if (key && !table.querySelector(`th[data-sort="${key}"]`)) sorts[tableId] = { ...SORT_DEFAULTS[tableId] };
   sortNumeric[tableId] = numeric;
   const mark = () => {
     for (const th of table.querySelectorAll("th[data-sort]")) {

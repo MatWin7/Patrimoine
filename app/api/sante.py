@@ -58,7 +58,6 @@ def data_health() -> dict:
         *sante.transfers_without_arrival(operations, by_id),
         *sante.probable_divisions(guessed, names),
         *sante.late_recurring(items, due_dates, names, today),
-        *sante.uncategorized(held),
         *sante.empty_accounts(accounts, touched),
         *sante.unreconciled(accounts, {o.account_id for o in operations}, today),
     ]
@@ -79,6 +78,9 @@ def data_health() -> dict:
                 "page": p.page,
                 "page_label": p.page_label,
                 "account_id": p.account_id,
+                "asset_id": p.asset_id,
+                "operation_id": p.operation_id,
+                "card": p.card,
             }
             for n, p in enumerate(points)
         ],

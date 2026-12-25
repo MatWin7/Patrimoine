@@ -208,7 +208,7 @@ def test_sante_des_donnees_a_quelque_chose_a_montrer(client):
     """La page « Santé des données » (D-164) affiche de vrais points sur la démo."""
     data = client.get("/api/sante").json()
     assert data["points"]
-    assert {p["check"] for p in data["points"]} >= {"categorie"}
+    assert {p["check"] for p in data["points"]} >= {"echeance", "transfert"}
 
 
 def test_dividendes_a_valider(client):

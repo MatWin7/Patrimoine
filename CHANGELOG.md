@@ -12,6 +12,13 @@ la page de la release sur GitHub.
 
 ### Application
 
+- Gérer se lit en deux vues, avec un sélecteur en haut : « Opérations » (saisir, importer, achats programmés) et « Comptes et actifs » (comptes, dettes, actifs, divisions) (D-198).
+- L'app n'affiche que ce qui te concerne : pas de carte PER sans PER, pas d'onglet Crypto sans crypto, ni Dettes ni Divisions d'actions tant qu'il n'y en a pas. Une ligne en bas de Fiscalité nomme les enveloppes absentes ; « Ajouter une dette » et « Ajouter une division d'actions » restent dans « Comptes et actifs » (D-198).
+- Santé des données : un bouton ouvre directement l'opération, l'actif ou le compte à corriger. « Sans catégorie » n'y figure plus (D-198).
+- Alerte du jour : un seuil à part pour les cryptos, 8 % au départ, réglable ; 2 % pour la bourse et le total (D-198).
+- Importer un relevé : choisir le fichier ouvre l'aperçu, sans « Lire le fichier » (D-198).
+- Réglages regroupés : verrouillage et sauvegardes dans Sécurité ; cache des prix, clé CoinGecko et inflation repliés dans Avancé. L'avis sur les nouvelles versions attend la fin du tutoriel (D-198).
+- Revenus : « Par ligne » et le calendrier des dividendes dans une seule carte, les frais dans la leur. Allocation cible : « À acheter » seulement avec un versement saisi. Listes de suivi en bas de Visualisations. Livret : son solde, sans colonnes vides (D-198).
 - Financier, Brut ou Net : ton choix de Vue d'ensemble vaut maintenant aussi pour la courbe Évolution, Performance, la comparaison, le calendrier et Projection, qui partent tous du même chiffre ; tu peux le changer depuis ces onglets. En Net, la courbe montre tes titres moins tes dettes, jour par jour. Par défaut (Financier), l'immobilier ne compte donc plus dans ta performance ni dans ta projection : « Brut » le remet (D-197).
 - Performance : six chiffres en tête, les autres sous « Plus de chiffres ». Vue d'ensemble : plus de tuile seule sur sa ligne (D-197).
 - Ajouter un placement en une seule fenêtre : tape un nom (« msci world », « air liquide », « bitcoin »), un ticker ou un code ISIN, choisis dans la liste, puis donne le compte, la quantité et ton prix de revient. Un fonds euros, une SCPI ou un bien immobilier s'ajoute dans le même écran, avec sa valeur et le montant investi. Le prix de revient d'un titre en dollars peut se donner en euros. Le tutoriel ouvre directement cette fenêtre. Le texte tapé part chez Yahoo et CoinGecko, jamais un montant ; un IBAN ou une adresse de portefeuille est refusé (D-196).

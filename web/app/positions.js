@@ -57,7 +57,7 @@ function makeReorderable(container, itemSelector, handleSelector, onChange) {
     const item = handle?.closest(itemSelector);
     if (!step || !item || item.parentElement !== container) return;
     e.preventDefault();
-    const list = items();
+    const list = items().filter((el) => !el.hidden); // une carte cachée ne compte pas comme une place
     const target = list[list.indexOf(item) + step];
     if (!target) return;
     if (step > 0) target.after(item);
@@ -395,6 +395,14 @@ function cashRow(c) {
   return tr;
 }
 
+// Compte sans titres (livret) : le solde seul, sans colonnes toujours vides (D-198).
+const CASH_COLUMNS = POSITION_COLUMNS.filter((c) => ["asset", "value_eur"].includes(c.key));
+function cashOnlyRow(c) {
+  const tr = cashRow(c);
+  for (const td of [...tr.cells]) if (!td.textContent) td.remove();
+  return tr;
+}
+
 // Quantité saisie ; avant une division appliquée (D-163), celle d'aujourd'hui en dessous.
 function quantityCell(op) {
   const td = cell(formatDecimal(op.quantity), "num");
@@ -532,7 +540,7 @@ function renderPositions() {
     ].filter(Boolean).join(" · ");
     // Positions ou Opérations : un tableau à la fois par compte, choix gardé (D-117).
     const panels = {
-      positions: accountPanel("Positions", "positions-table", POSITION_COLUMNS, POSITION_NUMERIC, positions, positionRow, cash.map(cashRow), "Aucune position."),
+      positions: accountPanel("Positions", "positions-table", all.length ? POSITION_COLUMNS : CASH_COLUMNS, POSITION_NUMERIC, positions, positionRow, cash.map(all.length ? cashRow : cashOnlyRow), "Aucune position."),
       operations: accountPanel("Opérations", "operations-table", OPERATION_COLUMNS, OPERATION_NUMERIC, ops, operationRow, [], "Aucune opération."),
     };
     const counts = { positions: positions.length, operations: ops.length };
@@ -569,7 +577,7 @@ function renderPositions() {
     : `${shownLines} sur ${lines} lignes`;
   $("account-blocks").replaceChildren(...(blocks.length ? blocks : [Object.assign(document.createElement("p"), {
     className: "muted",
-    textContent: lists.accounts.length ? "Rien ne correspond à la recherche." : "Aucun compte pour l'instant : crée-en un dans « Gérer ».",
+    textContent: lists.accounts.length ? "Rien ne correspond à la recherche." : "Aucun compte pour l'instant : crée-en un dans Gérer, « Comptes et actifs ».",
   })]));
 }
 $("positions-search").addEventListener("input", (e) => {
