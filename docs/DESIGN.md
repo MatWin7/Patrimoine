@@ -17,7 +17,8 @@ En une phrase : **un tableau de bord sobre, où l'on trouve le chiffre cherché 
 
 - **Les champs se suivent dans la grille**, alignés, sur la même hauteur. Un libellé tient sur une ligne : s'il passe à deux, il décale son champ.
 - **Ce qui se déroule va en dernier** : une zone qui grandit (répartition par pays) ne pousse pas les autres champs.
-- **Les actions d'un formulaire sont en bas**, côte à côte (« Remplir » à côté de « Tester le cours »).
+- **Les actions d'un formulaire sont en bas**, côte à côte, « Annuler » à gauche de l'action. Rien à cliquer pour ce que l'app peut chercher seule : « Réessayer » seulement après un échec.
+- **D'abord les champs indispensables**, le reste replié sous « Plus de détails ».
 - **Les cadres restent** autour d'un groupe de chiffres ou d'un tableau. Pour alléger, adoucir le fond, pas supprimer le cadre.
 - **Les onglets restent en haut, sur une ligne**, avec leur nom complet. Pas de menu à gauche.
 - **La page utilise la largeur de la fenêtre.**

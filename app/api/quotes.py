@@ -6,12 +6,22 @@ from datetime import date
 
 from fastapi import APIRouter, HTTPException
 
-from app import config, db, dividends, prices, providers, repository, secteurs, tickers
+from app import (
+    config,
+    db,
+    dividends,
+    prices,
+    providers,
+    recherche,
+    repository,
+    secteurs,
+    tickers,
+)
 from app.api.common import pct, price_text
 from app.api.deps import HttpClient
 from app.portfolio import ratio
 from app.providers import coingecko, yahoo
-from app.schemas import plain
+from app.schemas import SearchIn, plain
 
 router = APIRouter()
 
@@ -24,6 +34,7 @@ def check_quote(
 
     Rien n'est enregistré. Seuls l'identifiant et la devise partent sur le réseau.
     """
+    _refuse_private(coingecko_id or ticker or "")
     try:
         if coingecko_id and coingecko_id.strip():
             coin = coingecko_id.strip().lower()
@@ -78,6 +89,28 @@ def _refuse_private(text: str) -> None:
         )
 
 
+@router.post("/api/placements/search")
+def search_placements(client: HttpClient, body: SearchIn) -> list[dict]:
+    """Placements d'après un nom, un ISIN ou un ticker (D-196), pour « Ajouter un placement ».
+    Seul le texte tapé part, chez Yahoo et CoinGecko."""
+    text = " ".join(body.q.split())
+    if recherche.private(text):
+        raise HTTPException(
+            status_code=422,
+            detail="Écris un nom, un ticker ou un code ISIN entier (12 caractères). Un IBAN, une"
+            " adresse de portefeuille ou un montant ne se cherche pas : rien n'a été envoyé.",
+        )
+    if not 2 <= len(text) <= 60:
+        raise HTTPException(status_code=422, detail="Écris entre 2 et 60 caractères.")
+    try:
+        return recherche.placements(client, text, config.coingecko_api_key())
+    except providers.ProviderError as err:
+        raise HTTPException(
+            status_code=502,
+            detail="La recherche ne répond pas. Vérifie ta connexion, puis réessaie.",
+        ) from err
+
+
 @router.get("/api/tickers/info")
 def ticker_info(client: HttpClient, ticker: str) -> dict:
     """Fiche d'un ticker Yahoo (D-155) pour remplir un actif : nom, devise, classe, place,
@@ -100,14 +133,16 @@ def ticker_info(client: HttpClient, ticker: str) -> dict:
             sector = secteurs.secteur(yahoo.get_sector(client, ticker) or "")
         except providers.ProviderError:
             sector = None
+    price = info.pop("price")
     facts = _facts(
-        info.pop("price"), info["currency"], info.pop("low"), info.pop("high"),
-        info.pop("dividends"),
-    )  # fmt: skip
+        price, info["currency"], info.pop("low"), info.pop("high"), info.pop("dividends")
+    )
     return {
         "ticker": ticker,
         "isin": tickers.isin_of(ticker),
         **info,
+        "name": info["name"] and recherche.short_name(info["name"]),
+        "price": price and price_text(price),
         "sector": sector,
         "facts": facts,
     }

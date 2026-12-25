@@ -368,7 +368,7 @@
     </section>
     <section class="card" data-card="exposition-secteurs">
       <div class="card-head">
-        <h2>Exposition par secteur <button type="button" class="tip" data-tip="Part en actions seulement (actions, ETF et fonds actions) : obligations, espèces, livrets, immobilier, fonds euros, or et crypto n'ont pas de secteur. Chaque ligne est répartie selon les secteurs de sa fiche (Gérer, Actifs) : secteur Yahoo d'une action (« Remplir »), fichier de l'émetteur d'un ETF, ou saisie. Sans rien de saisi, un ETF prend le modèle de son indice. Secteurs : classification GICS de MSCI et S&amp;P." aria-label="Plus d'infos">?</button></h2>
+        <h2>Exposition par secteur <button type="button" class="tip" data-tip="Part en actions seulement (actions, ETF et fonds actions) : obligations, espèces, livrets, immobilier, fonds euros, or et crypto n'ont pas de secteur. Chaque ligne est répartie selon les secteurs de sa fiche (Gérer, Actifs) : secteur Yahoo d'une action, fichier de l'émetteur d'un ETF, ou saisie. Sans rien de saisi, un ETF prend le modèle de son indice. Secteurs : classification GICS de MSCI et S&amp;P." aria-label="Plus d'infos">?</button></h2>
         <span class="muted small">Dans quels secteurs ta part en actions est investie</span>
       </div>
       <div class="table-fit"><table id="sector-table">
@@ -882,7 +882,7 @@
     <section class="card half" data-card="actifs">
       <div class="card-head">
         <h2>Actifs</h2>
-        <button type="button" data-add="asset">Ajouter</button>
+        <button type="button" data-add="asset">Ajouter un placement</button>
       </div>
       <div class="table-scroll"><table><tbody id="assets-list"></tbody></table></div>
       <details id="assets-sold-box" class="sold-box" hidden>
@@ -1154,8 +1154,8 @@
       <label data-for="trade initial valued income">Actif <select name="asset_id"></select></label>
       <label>Date <input name="op_date" type="date" required></label>
       <label data-for="trade initial">Quantité <input name="quantity" inputmode="decimal" placeholder="10"></label>
-      <label data-for="initial"><span>Montant actuel de la ligne<span data-asset-cur></span></span> <input name="line_value" inputmode="decimal" placeholder="1 250"></label>
       <label data-for="trade initial"><span data-price-label>Prix unitaire</span> <input name="unit_price" inputmode="decimal" placeholder="5,25"></label>
+      <label data-for="initial"><span>ou montant actuel<span data-asset-cur></span></span> <input name="line_value" inputmode="decimal" placeholder="1 250"></label>
       <label data-for="trade valued">Frais <input name="fees" inputmode="decimal" placeholder="0"></label>
       <label data-for="cash valued income"><span data-amount-label>Montant</span> <input name="amount" inputmode="decimal" placeholder="100"></label>
       <label data-for="trade" data-buy-only><span class="lab">Dont offert (facultatif) <button type="button" class="tip" data-tip="Saveback, action offerte : cette part ne sort pas de tes espèces. L'action garde son prix réel ; les frais qu'elle couvre ne comptent pas dans tes frais payés." aria-label="Plus d'infos">?</button></span> <input name="offered" inputmode="decimal" placeholder="0"></label>
@@ -1167,7 +1167,7 @@
       <label data-transfer data-transfer-text>Où, hors de l'app (facultatif) <input name="destination" maxlength="80" placeholder="Ledger, cadeau, autre plateforme..."></label>
       <label class="wide">Note <input name="note" maxlength="200"></label>
       <p class="muted small wide" data-hint></p>
-      <div class="form-actions wide"><button type="submit">Enregistrer</button></div>
+      <div class="form-actions wide"><button type="button" data-cancel hidden>Annuler</button><button type="submit">Enregistrer</button></div>
     </form>
   </template>
 </main>
@@ -1362,16 +1362,11 @@
       <label data-for="pea assurance_vie autre"><span class="lab">Date d'ouverture <button type="button" class="tip" data-tip="Sert aux repères fiscaux : 5 ans d'un PEA, 8 ans d'une assurance-vie." aria-label="Plus d'infos">?</button></span> <input name="opened_on" type="date"></label>
       <!-- Versements : PEA, assurance-vie, PER (fiscalité) ; espèces saisies : livret, CTO,
            crypto, Autre (D-075) ; immobilier : ni l'un ni l'autre. -->
-      <label data-kind="deposits"><span class="lab">Versements <button type="button" class="tip" data-tip="Total versé sur le compte avant les opérations « Versement » saisies ici (ta banque l'affiche comme « montant des versements »)." aria-label="Plus d'infos">?</button></span> <input name="deposits_before" inputmode="decimal" placeholder="0"></label>
-      <label data-kind="cash"><span id="account-cash-label">Espèces aujourd'hui</span> <input name="cash" inputmode="decimal" placeholder="0"></label>
-      <p class="muted small wide" data-kind="deposits"><span id="account-deposits-why"></span> Les opérations
-        « Versement » saisies ensuite s'y ajoutent. Les espèces en découlent : versements + ventes +
-        dividendes − achats − frais − retraits ; un achat plus gros que les versements suppose un
-        versement plus tôt.</p>
+      <label data-kind="deposits"><span class="lab">Versements <button type="button" class="tip" id="account-deposits-tip" data-tip="" aria-label="Plus d'infos">?</button></span> <input name="deposits_before" inputmode="decimal" placeholder="0"></label>
+      <label data-kind="cash"><span class="lab"><span id="account-cash-label">Espèces aujourd'hui</span> <button type="button" class="tip" id="account-cash-tip" data-tip="" aria-label="Plus d'infos">?</button></span> <input name="cash" inputmode="decimal" placeholder="0"></label>
       <p class="warn small wide" id="account-deposits-warn" hidden></p>
       <p class="warn small wide" id="account-cash-warn" hidden></p>
-      <p class="muted small wide" data-kind="cash" id="account-cash-help"></p>
-      <div class="form-actions wide"><button type="submit">Enregistrer</button></div>
+      <div class="form-actions wide"><button type="button" data-close>Annuler</button><button type="submit">Enregistrer</button></div>
     </form>
   </dialog>
 
@@ -1435,7 +1430,7 @@
       <label>Début du prêt <input name="start_date" type="date" required></label>
       <label><span class="lab">Taux annuel (%) <button type="button" class="tip" data-tip="Taux nominal du contrat, hors assurance (pas le TAEG). Vide : 0 %." aria-label="Plus d'infos">?</button></span> <input name="rate_pct" inputmode="decimal" placeholder="3,6"></label>
       <label><span class="lab">Durée (mois) <button type="button" class="tip" data-tip="Vide pour un prêt in fine ou sans échéancier : le capital ne baisse alors qu'avec un capital restant dû saisi." aria-label="Plus d'infos">?</button></span> <input name="months" type="number" min="1" max="600" placeholder="240"></label>
-      <div class="form-actions wide"><button type="submit">Enregistrer</button></div>
+      <div class="form-actions wide"><button type="button" data-close>Annuler</button><button type="submit">Enregistrer</button></div>
     </form>
   </dialog>
 
@@ -1449,7 +1444,7 @@
       <label><span class="lab">Date <button type="button" class="tip" data-tip="Premier jour coté après la division, sur le relevé ou chez l'émetteur. Les opérations d'avant cette date sont ajustées." aria-label="Plus d'infos">?</button></span> <input name="split_date" type="date" required></label>
       <label><span class="lab">Nouvelles actions <button type="button" class="tip" data-tip="10 pour 1 : 10 nouvelles pour 1 ancienne. Regroupement 1 pour 10 : 1 nouvelle pour 10 anciennes." aria-label="Plus d'infos">?</button></span> <input name="to_shares" inputmode="decimal" required placeholder="10"></label>
       <label>Pour anciennes <input name="from_shares" inputmode="decimal" required value="1"></label>
-      <div class="form-actions wide"><button type="submit">Appliquer</button></div>
+      <div class="form-actions wide"><button type="button" data-close>Annuler</button><button type="submit">Appliquer</button></div>
     </form>
   </dialog>
 
@@ -1463,7 +1458,7 @@
       <label>Au <input name="balance_date" type="date" required></label>
       <p class="muted small wide">Lu sur un relevé ou un tableau d'amortissement. <button type="button" class="tip" data-tip="Les échéances suivantes partent de ce montant, avec la même mensualité. Utile après un remboursement anticipé." aria-label="Plus d'infos">?</button></p>
       <div class="table-scroll wide"><table><tbody id="debt-balances"></tbody></table></div>
-      <div class="form-actions wide"><button type="submit">Enregistrer</button></div>
+      <div class="form-actions wide"><button type="button" data-close>Annuler</button><button type="submit">Enregistrer</button></div>
     </form>
   </dialog>
 
@@ -1499,98 +1494,125 @@
       <label>À partir du <input name="start_date" type="date" required></label>
       <label class="wide">Note <input name="note" maxlength="200" placeholder="Achat programmé"></label>
       <p class="muted small wide">Jour du mois : 1 à 28. Choisis la date du premier achat à suivre. <button type="button" class="tip" data-tip="Tous les mois ont un jour 1 à 28. En trimestriel, les achats tombent tous les 3 mois à partir du mois de début. Les échéances d'avant la date choisie ne sont pas proposées." aria-label="Plus d'infos">?</button></p>
-      <div class="form-actions wide"><button type="submit">Enregistrer</button></div>
+      <div class="form-actions wide"><button type="button" data-close>Annuler</button><button type="submit">Enregistrer</button></div>
     </form>
   </dialog>
 
   <dialog id="dlg-asset" class="form-dialog" aria-labelledby="dlg-asset-title">
     <div class="card-head">
-      <h2 id="dlg-asset-title">Actif</h2>
+      <h2 id="dlg-asset-title">Ajouter un placement</h2>
       <button type="button" class="icon" data-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
     </div>
     <form id="form-asset" autocomplete="off">
-      <label>Classe
-        <select name="asset_class">
-          <option value="etf">ETF</option>
-          <option value="action">Action</option>
-          <option value="fonds">Fonds (OPCVM, UC)</option>
-          <option value="crypto">Crypto</option>
-          <option value="obligation">Obligation</option>
-          <option value="fonds_euros">Fonds euros</option>
-          <option value="scpi">SCPI</option>
-          <option value="or">Or</option>
-          <option value="immobilier">Immobilier</option>
-          <option value="autre">Divers</option>
-        </select>
-      </label>
-      <label data-for="action etf fonds obligation scpi or crypto autre"><span class="lab"><span id="asset-ticker-label">Ticker Yahoo ou ISIN</span> <button type="button" class="tip" data-ticker-tip data-tip="Dès le ticker ou l'ISIN saisi, nom, devise, classe et repères sont complétés d'après Yahoo, sans toucher à ce que tu as rempli ; « Remplir » relance la recherche. Seul l'identifiant part chez Yahoo, jamais un montant. Le ticker sert au cours ; vide (fonds non coté, SCPI, or physique), la valeur se saisit à la main. L'ISIN est gardé (visible au survol du champ) : il sert aussi à reconnaître l'actif dans un relevé importé. Fonds sans cours : laisse son ISIN dans ce champ." aria-label="Plus d'infos">?</button><button type="button" class="tip" data-crypto-tip hidden data-tip="Facultatif. Sert à l'historique (Listes de suivi, Calendrier), pas au cours du jour. Vide : l'app le trouve pour les cryptos courantes. Une crypto inconnue garde un an d'historique via CoinGecko." aria-label="Plus d'infos">?</button></span>
-        <input name="ticker" placeholder="ex. CW8.PA">
-      </label>
-      <label>Nom <input name="name" required></label>
-      <p class="wide filter-banner" id="asset-currency-hint" hidden></p>
-      <input type="hidden" name="isin">
-      <label data-for="crypto autre"><span class="lab"><span id="asset-coin-label">Id CoinGecko</span> <button type="button" class="tip" data-tip="Saisis le nom ou le symbole (BTC) : l'app propose les cryptos qui correspondent. Seul ce texte part chez CoinGecko." aria-label="Plus d'infos">?</button></span> <input name="coingecko_id" placeholder="ex. BTC ou Bitcoin"></label>
-      <label>Devise de cotation <input name="currency" value="EUR" maxlength="3" required></label>
-      <label data-for="etf fonds autre">Frais courants (TER, %/an) <input name="ter" inputmode="decimal" placeholder="ex. 0,2"></label>
-      <label>Catégorie <input name="category" list="category-list" maxlength="40" placeholder="vide = la classe"></label>
-      <datalist id="category-list"></datalist>
-      <label>Couleur dans les graphiques
-        <span class="color-pick">
-          <span class="dot" id="asset-color-dot" aria-hidden="true"></span>
-          <select name="color">
-            <option value="">Automatique</option>
-            <option value="1">Bleu</option>
-            <option value="2">Orange</option>
-            <option value="3">Vert d'eau</option>
-            <option value="4">Jaune</option>
-            <option value="5">Rose</option>
-            <option value="6">Vert</option>
-            <option value="7">Violet</option>
-            <option value="8">Cyan</option>
-            <option value="9">Brun</option>
-            <option value="10">Magenta</option>
-            <option value="11">Ardoise</option>
-            <option value="12">Citron vert</option>
-          </select>
-        </span>
-      </label>
-      <div class="wide logo-pick">
-        <span class="lab">Logo <button type="button" class="tip" data-tip="Montré devant le nom, dans tous les tableaux. Crypto : pris une fois chez CoinGecko. Grande action (par son ISIN ou son ticker) et ETF d'un émetteur connu : fourni avec l'app, sans rien demander en ligne ; les autres actions peuvent être cherchées en ligne si tu l'actives dans Réglages. Sinon, les initiales. Le point à gauche a la couleur des graphiques. Tu peux choisir une image (PNG, JPEG, WebP, SVG), réduite puis gardée dans ta base. Les logos restent les marques de leurs propriétaires." aria-label="Plus d'infos">?</button></span>
-        <span class="logo big-logo" id="asset-logo" aria-hidden="true"></span>
-        <button type="button" class="chip" id="asset-logo-pick">Choisir une image</button>
-        <button type="button" class="chip" id="asset-logo-none" hidden>Initiales</button>
-        <button type="button" class="chip" id="asset-logo-auto" hidden>Logo CoinGecko</button>
-        <span class="muted small" id="asset-logo-note"></span>
-        <input type="file" id="asset-logo-input" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden>
+      <div class="wide placement-find" id="placement-find">
+        <label><span class="lab">Que détiens-tu ? <button type="button" class="tip" data-tip="Tape un nom, un ticker ou un code ISIN, puis choisis dans la liste. Seul ce texte part chez Yahoo et CoinGecko, jamais un montant ni une quantité." aria-label="Plus d'infos">?</button></span>
+          <input id="placement-query" type="search" maxlength="60" placeholder="Nom, code ISIN ou ticker" aria-controls="placement-results">
+        </label>
+        <div id="placement-results" class="placement-results" role="group" aria-label="Résultats"></div>
+        <p class="muted small" id="placement-status" role="status" hidden></p>
+        <button type="button" class="chip" id="placement-retry" hidden>Réessayer</button>
+        <div class="presets" id="placement-manual" role="group" aria-label="Sans cours en Bourse"><span class="muted small">Sans cours en Bourse :</span></div>
       </div>
-      <label><span class="lab">Exposition géographique <button type="button" class="tip" data-tip="Pays où l'actif est investi, pour la carte de l'onglet Visualisations. Automatique : l'app devine d'après l'ISIN ou la place de cotation (action), l'indice dans le nom (ETF), la devise (stablecoin) ; France pour l'immobilier et les fonds euros. Les modèles d'indices viennent des positions SPDR et des fiches MSCI et STOXX de fin 2026 ; ils ne se mettent pas à jour seuls. « Fichier de l'émetteur », en bas : le fichier « Positions », « Holdings » ou « Composition » téléchargé sur le site de l'émetteur (iShares, Amundi, Xtrackers, SPDR…) remplit la répartition réelle, et le nom, l'ISIN et la devise quand il les donne ; il est lu sur cet ordinateur puis oublié. ETF synthétique (la plupart des ETF PEA sur le MSCI World ou le S&amp;P 500) : son fichier ne décrit que les titres détenus, l'app prend alors le modèle de l'indice." aria-label="Plus d'infos">?</button></span>
-        <select id="asset-geo-model"></select>
-      </label>
-      <label id="asset-geo-one" hidden>Pays <select id="asset-geo-country"></select></label>
-      <div class="wide geo-rows" id="asset-geo-rows" hidden>
-        <div id="asset-geo-list"></div>
-        <p class="geo-rows-foot"><button type="button" class="chip" id="asset-geo-add">Ajouter un pays</button> <span class="muted small" id="asset-geo-total"></span></p>
+      <div id="asset-main" class="form-part">
+        <div id="asset-identity" class="form-part">
+          <label>Classe
+            <select name="asset_class">
+              <option value="etf">ETF</option>
+              <option value="action">Action</option>
+              <option value="fonds">Fonds (OPCVM, UC)</option>
+              <option value="crypto">Crypto</option>
+              <option value="obligation">Obligation</option>
+              <option value="fonds_euros">Fonds euros</option>
+              <option value="scpi">SCPI</option>
+              <option value="or">Or</option>
+              <option value="immobilier">Immobilier</option>
+              <option value="autre">Divers</option>
+            </select>
+          </label>
+          <label data-for="action etf fonds obligation scpi or crypto autre"><span class="lab"><span id="asset-ticker-label">Ticker ou ISIN</span> <button type="button" class="tip" data-ticker-tip data-tip="Dès le ticker ou l'ISIN saisi, nom, devise, classe et repères sont complétés d'après Yahoo, sans toucher à ce que tu as rempli. Fin du ticker : .PA pour Paris, .DE pour l'Allemagne, rien pour les États-Unis. Seul l'identifiant part chez Yahoo, jamais un montant. Le ticker sert au cours ; vide (fonds non coté, SCPI, or physique), la valeur se saisit à la main. L'ISIN est gardé (visible au survol du champ) : il sert aussi à reconnaître l'actif dans un relevé importé. Fonds sans cours : laisse son ISIN dans ce champ." aria-label="Plus d'infos">?</button><button type="button" class="tip" data-crypto-tip hidden data-tip="Facultatif. Sert à l'historique (Listes de suivi, Calendrier), pas au cours du jour. Vide : l'app le trouve pour les cryptos courantes. Une crypto inconnue garde un an d'historique via CoinGecko." aria-label="Plus d'infos">?</button></span>
+            <input name="ticker" placeholder="ex. CW8.PA">
+          </label>
+          <label class="wide">Nom <input name="name" required></label>
+          <p class="wide filter-banner" id="asset-currency-hint" hidden></p>
+          <input type="hidden" name="isin">
+          <label data-for="crypto autre"><span class="lab"><span id="asset-coin-label">Id CoinGecko</span> <button type="button" class="tip" data-tip="Saisis le nom ou le symbole (BTC) : l'app propose les cryptos qui correspondent. Seul ce texte part chez CoinGecko." aria-label="Plus d'infos">?</button></span> <input name="coingecko_id" placeholder="ex. BTC ou Bitcoin"></label>
+          <label>Devise de cotation <input name="currency" value="EUR" maxlength="3" required></label>
+        </div>
+        <p class="wide filter-banner fill-result" id="asset-fill-result" role="status" hidden></p>
+        <p class="wide ticker-choices" id="asset-ticker-choices" hidden></p>
+        <button type="button" class="chip" id="asset-retry" hidden>Réessayer</button>
       </div>
-      <label data-for="action etf fonds"><span class="lab">Exposition par secteur <button type="button" class="tip" data-tip="Secteurs où l'actif est investi, pour la carte « Exposition par secteur » de l'onglet Visualisations. Automatique : un ETF prend le modèle de son indice (positions SPDR et fiche STOXX de fin 2026), ou le secteur écrit dans son nom. Action : « Remplir » choisit le secteur donné par Yahoo. « Fichier de l'émetteur » remplit aussi les secteurs. Un ETF obligataire ou monétaire ne compte pas." aria-label="Plus d'infos">?</button></span>
-        <select id="asset-sector-model"></select>
-      </label>
-      <div class="wide geo-rows" id="asset-sector-rows" hidden>
-        <div id="asset-sector-list"></div>
-        <p class="geo-rows-foot"><button type="button" class="chip" id="asset-sector-add">Ajouter un secteur</button> <span class="muted small" id="asset-sector-total"></span></p>
+      <div id="placement-holding" class="form-part" hidden>
+        <label>Compte <select name="account_id"></select></label>
+        <label data-holding="quoted">Quantité <input name="quantity" inputmode="decimal" placeholder="ex. 15"></label>
+        <label data-holding="quoted"><span class="lab"><span id="placement-price-label">Prix de revient (PRU)</span> <button type="button" class="tip" data-tip="Ce que t'a coûté une part en moyenne, frais compris : ton relevé l'appelle PRU ou prix moyen d'achat. Vide : le cours du jour est pris, et ton gain part de zéro aujourd'hui." aria-label="Plus d'infos">?</button></span>
+          <span class="price-in"><input name="unit_price" inputmode="decimal" placeholder="sur ton relevé"><select name="price_currency" aria-label="Devise du prix de revient" hidden></select></span></label>
+        <label data-holding="manual"><span class="lab"><span id="placement-value-label">Valeur aujourd'hui</span> <button type="button" class="tip" data-tip="D'après ton dernier relevé ou ton estimation. Tu la mets à jour quand tu veux, dans « Gérer », bouton « Valeur »." aria-label="Plus d'infos">?</button></span> <input name="value" inputmode="decimal" placeholder="ex. 12 000"></label>
+        <label data-holding="manual"><span class="lab"><span id="placement-invested-label">Montant investi</span> <button type="button" class="tip" data-tip="Ce que tu y as mis en tout (versements, prix d'achat du bien). Le gain est la valeur moins ce montant. Vide : ton gain part de zéro aujourd'hui." aria-label="Plus d'infos">?</button></span> <input name="invested" inputmode="decimal" placeholder="facultatif"></label>
+        <p class="wide placement-worth" id="placement-worth" role="status" hidden></p>
       </div>
-      <p class="wide filter-banner fill-result" id="asset-geo-file-result" role="status" hidden></p>
+      <details class="wide note" id="asset-more">
+        <summary>Plus de détails : <span id="asset-more-list">catégorie, frais, couleur, logo, pays, secteurs</span></summary>
+        <div class="form-grid" id="asset-more-fields">
+          <label data-for="etf fonds autre"><span class="lab">Frais du fonds (%/an) <button type="button" class="tip" data-tip="Frais courants (TER), sur le document d'informations clés (DIC) ou la fiche du fonds. Déjà déduits du cours : l'app s'en sert pour te montrer ce qu'ils coûtent." aria-label="Plus d'infos">?</button></span> <input name="ter" inputmode="decimal" placeholder="ex. 0,2"></label>
+          <label>Catégorie <input name="category" list="category-list" maxlength="40" placeholder="vide = la classe"></label>
+          <datalist id="category-list"></datalist>
+          <label>Couleur dans les graphiques
+            <span class="color-pick">
+              <span class="dot" id="asset-color-dot" aria-hidden="true"></span>
+              <select name="color">
+                <option value="">Automatique</option>
+                <option value="1">Bleu</option>
+                <option value="2">Orange</option>
+                <option value="3">Vert d'eau</option>
+                <option value="4">Jaune</option>
+                <option value="5">Rose</option>
+                <option value="6">Vert</option>
+                <option value="7">Violet</option>
+                <option value="8">Cyan</option>
+                <option value="9">Brun</option>
+                <option value="10">Magenta</option>
+                <option value="11">Ardoise</option>
+                <option value="12">Citron vert</option>
+              </select>
+            </span>
+          </label>
+          <div class="wide logo-pick">
+            <span class="lab">Logo <button type="button" class="tip" data-tip="Montré devant le nom, dans tous les tableaux. Crypto : pris une fois chez CoinGecko. Grande action (par son ISIN ou son ticker) et ETF d'un émetteur connu : fourni avec l'app, sans rien demander en ligne ; les autres actions peuvent être cherchées en ligne si tu l'actives dans Réglages. Sinon, les initiales. Le point à gauche a la couleur des graphiques. Tu peux choisir une image (PNG, JPEG, WebP, SVG), réduite puis gardée dans ta base. Les logos restent les marques de leurs propriétaires." aria-label="Plus d'infos">?</button></span>
+            <span class="logo big-logo" id="asset-logo" aria-hidden="true"></span>
+            <button type="button" class="chip" id="asset-logo-pick">Choisir une image</button>
+            <button type="button" class="chip" id="asset-logo-none" hidden>Initiales</button>
+            <button type="button" class="chip" id="asset-logo-auto" hidden>Logo CoinGecko</button>
+            <span class="muted small" id="asset-logo-note"></span>
+            <input type="file" id="asset-logo-input" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden>
+          </div>
+          <label><span class="lab">Exposition géographique <button type="button" class="tip" data-tip="Pays où l'actif est investi, pour la carte de l'onglet Visualisations. Automatique : l'app devine d'après l'ISIN ou la place de cotation (action), l'indice dans le nom (ETF), la devise (stablecoin) ; France pour l'immobilier et les fonds euros. Les modèles d'indices viennent des positions SPDR et des fiches MSCI et STOXX de fin 2026 ; ils ne se mettent pas à jour seuls. « Fichier de l'émetteur » : le fichier « Positions », « Holdings » ou « Composition » téléchargé sur le site de l'émetteur (iShares, Amundi, Xtrackers, SPDR…) remplit la répartition réelle, et le nom, l'ISIN et la devise quand il les donne ; il est lu sur cet ordinateur puis oublié. ETF synthétique (la plupart des ETF PEA sur le MSCI World ou le S&amp;P 500) : son fichier ne décrit que les titres détenus, l'app prend alors le modèle de l'indice." aria-label="Plus d'infos">?</button></span>
+            <select id="asset-geo-model"></select>
+          </label>
+          <label id="asset-geo-one" hidden>Pays <select id="asset-geo-country"></select></label>
+          <div class="wide geo-rows" id="asset-geo-rows" hidden>
+            <div id="asset-geo-list"></div>
+            <p class="geo-rows-foot"><button type="button" class="chip" id="asset-geo-add">Ajouter un pays</button> <span class="muted small" id="asset-geo-total"></span></p>
+          </div>
+          <label data-for="action etf fonds"><span class="lab">Exposition par secteur <button type="button" class="tip" data-tip="Secteurs où l'actif est investi, pour la carte « Exposition par secteur » de l'onglet Visualisations. Automatique : un ETF prend le modèle de son indice (positions SPDR et fiche STOXX de fin 2026), ou le secteur écrit dans son nom. Action : le secteur donné par Yahoo. « Fichier de l'émetteur » remplit aussi les secteurs. Un ETF obligataire ou monétaire ne compte pas." aria-label="Plus d'infos">?</button></span>
+            <select id="asset-sector-model"></select>
+          </label>
+          <div class="wide geo-rows" id="asset-sector-rows" hidden>
+            <div id="asset-sector-list"></div>
+            <p class="geo-rows-foot"><button type="button" class="chip" id="asset-sector-add">Ajouter un secteur</button> <span class="muted small" id="asset-sector-total"></span></p>
+          </div>
+          <p class="wide"><button type="button" class="chip" id="asset-geo-file-pick" data-for="etf fonds" title="Remplit la fiche d'après le fichier des positions téléchargé chez l'émetteur (lu sur cet ordinateur)">Fichier de l'émetteur</button></p>
+          <input type="file" id="asset-geo-file-input" accept=".csv,.xlsx,.xls,.txt" hidden>
+          <p class="wide filter-banner fill-result" id="asset-geo-file-result" role="status" hidden></p>
+          <div class="wide" id="asset-facts-box" hidden>
+            <p class="muted small facts-title">Repères <button type="button" class="tip" data-tip="Rendement brut : dividendes d'une année ÷ cours actuel, avant impôt. Rythme « Non établi » : un seul versement connu, ou trop espacés. Un rendement très élevé vient souvent d'un cours qui a chuté, pas d'un dividende généreux. Capitalisation d'une crypto : cours × jetons en circulation." aria-label="Plus d'infos">?</button></p>
+            <dl id="asset-facts" class="kpis"></dl>
+          </div>
+        </div>
+      </details>
       <p class="muted small wide" id="asset-help"></p>
-      <p class="wide filter-banner fill-result" id="asset-fill-result" role="status" hidden></p>
-      <p class="wide ticker-choices" id="asset-ticker-choices" hidden></p>
-      <div class="wide" id="asset-facts-box" hidden>
-        <p class="muted small facts-title">Repères <button type="button" class="tip" data-tip="Rendement brut : dividendes d'une année ÷ cours actuel, avant impôt. Rythme « Non établi » : un seul versement connu, ou trop espacés. Un rendement très élevé vient souvent d'un cours qui a chuté, pas d'un dividende généreux. Capitalisation d'une crypto : cours × jetons en circulation." aria-label="Plus d'infos">?</button></p>
-        <dl id="asset-facts" class="kpis"></dl>
-      </div>
       <div class="form-actions wide">
-        <button type="button" class="secondary" id="asset-geo-file-pick" data-for="etf fonds" title="Remplit la fiche d'après le fichier des positions téléchargé chez l'émetteur (lu sur cet ordinateur)">Fichier de l'émetteur</button>
-        <input type="file" id="asset-geo-file-input" accept=".csv,.xlsx,.xls,.txt" hidden>
-        <button type="button" class="secondary" id="asset-fill" data-for="action etf fonds obligation scpi or crypto autre" title="Relance la recherche (envoie seulement le ticker, l'ISIN ou l'id CoinGecko)">Remplir</button>
-        <button type="button" data-test-quote data-for="action etf fonds crypto obligation scpi or autre">Tester le cours</button>
+        <button type="button" data-close>Annuler</button>
         <button type="submit">Enregistrer</button>
       </div>
     </form>
@@ -1629,7 +1651,7 @@
         <thead><tr><th>Ligne</th><th class="num">Selon l'app</th><th class="num">Selon la banque</th><th>Écart</th></tr></thead>
         <tbody id="reconcile-lines"></tbody>
       </table></div>
-      <div class="form-actions wide"><button type="submit">Comparer</button></div>
+      <div class="form-actions wide"><button type="button" data-close>Fermer</button><button type="submit">Comparer</button></div>
     </form>
     <div id="reconcile-result"></div>
   </dialog>
@@ -1641,10 +1663,9 @@
     </div>
     <form id="form-valuation" autocomplete="off">
       <label>Date <input name="value_date" type="date" required></label>
-      <label><span>Valeur totale de la ligne<span data-valuation-cur></span></span>
+      <label><span class="lab">Valeur de la ligne<span data-valuation-cur></span> <button type="button" class="tip" data-tip="Valeur de toute la ligne ce jour-là : relevé d'assurance-vie, estimation du bien… Une nouvelle saisie le même jour remplace l'ancienne." aria-label="Plus d'infos">?</button></span>
         <input name="value" inputmode="decimal" required placeholder="250 000"></label>
-      <div class="form-actions"><button type="submit">Enregistrer</button></div>
-      <p class="muted small wide">Valeur de toute la ligne ce jour-là (relevé d'assurance-vie, estimation du bien…). Une nouvelle saisie le même jour remplace l'ancienne.</p>
+      <div class="form-actions wide"><button type="button" data-close>Annuler</button><button type="submit">Enregistrer</button></div>
     </form>
     <div class="table-scroll valuation-list"><table><tbody id="valuation-rows"></tbody></table></div>
   </dialog>

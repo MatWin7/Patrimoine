@@ -134,7 +134,9 @@ Seulement des demandes publiques, sans montant ni quantité :
 
 - cours de bourse, dividendes et divisions publiés, et clôtures quotidiennes des cryptos, par ticker (Yahoo Finance) ; cours du
   jour des cryptos par identifiant (CoinGecko) ;
-- quand vous saisissez le ticker, l'ISIN ou l'identifiant d'un nouvel actif (ou sur « Remplir »),
+- quand vous ajoutez un placement, le texte que vous tapez (nom, ticker ou ISIN), à Yahoo Finance et
+  à CoinGecko ; un texte qui ressemble à un IBAN, à une adresse de portefeuille ou à un montant est refusé avant l'envoi ;
+- quand vous choisissez un placement ou saisissez son ticker, son ISIN ou son identifiant,
   et quand vous ouvrez la fiche d'une crypto suivie, sa fiche publique (Yahoo Finance : le ticker, ou l'ISIN puis le nom public du titre trouvé ;
   CoinGecko : l'identifiant ou le symbole de la crypto) ;
 - le logo de vos cryptos, demandé à l'ouverture de la page ou après un ajout, une seule fois chacune

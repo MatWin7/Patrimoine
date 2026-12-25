@@ -222,16 +222,32 @@ def _splits(result: dict, offset: int) -> list[tuple[date, Decimal, Decimal]]:
     return [(d, t, f) for d, (t, f) in sorted(out.items())]
 
 
-def search(client: httpx2.Client, query: str) -> list[dict]:
-    """Titres trouvés par Yahoo pour un ISIN ou un nom (D-083) : [{symbol, name}, ...]. Seul le
-    texte cherché part sur le réseau, jamais un montant."""
+def find(client: httpx2.Client, query: str) -> list[dict]:
+    """Titres trouvés par Yahoo pour un ISIN, un nom ou un ticker : [{symbol, name, kind, place}],
+    du plus au moins ressemblant (D-196). Seul le texte cherché part, jamais un montant."""
     data = get_json(client, SEARCH, params={"q": query, "quotesCount": 10, "newsCount": 0})
     try:
         quotes = data["quotes"]
     except (KeyError, TypeError) as err:
         raise ProviderError("réponse de recherche Yahoo inattendue") from err
     return [
-        {"symbol": str(q["symbol"]).upper(), "name": q.get("longname") or q.get("shortname")}
+        {
+            "symbol": str(q["symbol"]).upper(),
+            "name": q.get("longname") or q.get("shortname"),
+            "kind": q["quoteType"],
+            "place": q.get("exchDisp"),
+        }
         for q in quotes
-        if isinstance(q, dict) and q.get("symbol") and q.get("quoteType") in ("EQUITY", "ETF")
+        if isinstance(q, dict)
+        and q.get("symbol")
+        and q.get("quoteType") in ("EQUITY", "ETF", "MUTUALFUND")
+    ]
+
+
+def search(client: httpx2.Client, query: str) -> list[dict]:
+    """Actions et ETF d'un ISIN ou d'un nom (D-083) : [{symbol, name}, ...]."""
+    return [
+        {"symbol": q["symbol"], "name": q["name"]}
+        for q in find(client, query)
+        if q["kind"] != "MUTUALFUND"
     ]

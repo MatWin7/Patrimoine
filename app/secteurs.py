@@ -10,7 +10,7 @@ un fonds obligataire (reconnu à son nom) aussi.
 
 D'où vient la répartition d'un actif, dans l'ordre :
 1. celle enregistrée dans sa fiche (table asset_sector) : saisie, lue dans le fichier de
-   l'émetteur, ou secteur d'une action donné par Yahoo (« Remplir ») ;
+   l'émetteur, ou secteur d'une action donné par Yahoo ;
 2. sinon, pour un ETF ou un fonds, le modèle de l'indice reconnu dans son nom (mêmes clés
    que les modèles de pays, app/geo.py) ;
 3. sinon « Non renseigné ».

@@ -3,10 +3,11 @@
 // complète. Un champ que tu as rempli n'est jamais remplacé. Seul l'identifiant part.
 
 let fillRun = 0; // une réponse arrivée après une autre saisie ou une autre fiche est ignorée
-let fillBusy = ""; // recherche en cours, pour ne pas la lancer deux fois (saisie puis « Remplir »)
+let fillBusy = ""; // recherche en cours, pour ne pas la lancer deux fois (saisie puis « Réessayer »)
 let typedFields = new Set(); // champs remplis à la main depuis l'ouverture de la fiche
 let coinKnown = ""; // id CoinGecko sûr : celui de l'ouverture, ou trouvé depuis
 let coinUnchecked = ""; // saisi alors que CoinGecko ne répond pas
+let lastFill = "ticker"; // ce que « Réessayer » relance
 let fillPending = null; // recherche en cours, attendue avant d'enregistrer
 let autoFields = {}; // valeurs mises par l'app : remplaçables par la recherche suivante
 
@@ -89,10 +90,13 @@ async function fillFromCoin(text, run) {
   if (run !== fillRun) return;
   if (data.coin) {
     form.coingecko_id.value = coinKnown = data.coin.id;
-    const named = data.coin.name && canFill("name");
-    if (named) autoFill("name", data.coin.name);
+    if (data.coin.name && canFill("name")) autoFill("name", data.coin.name);
     showAssetFacts(coinFacts(data.coin));
-    showFillResult(named ? "Rempli : nom." : `Crypto trouvée : ${data.coin.name ?? data.coin.id}.`, "ok");
+    const quote = await loadQuote(run);
+    if (run !== fillRun) return;
+    const name = data.coin.name ?? data.coin.id;
+    if (!quote) showFillResult(`${name} : cours introuvable pour l'instant.`, "warn", true);
+    else showFillResult(placement ? "" : `${name}, cours trouvé : ${quoteText(quote.price, quote.currency)}.`, "ok");
     return;
   }
   if (!data.choices.length) {
@@ -111,6 +115,7 @@ async function fillFromCoin(text, run) {
 
 function runAssetFill(source) {
   const form = $("form-asset");
+  lastFill = source;
   const value = (source === "coin" ? form.coingecko_id : form.ticker).value.trim();
   const key = `${source} ${value.toUpperCase()}`;
   if (fillBusy === key) return fillPending;
@@ -128,33 +133,29 @@ async function searchAsset(source, value, key) {
     return true;
   }
   fillBusy = key;
-  const button = $("asset-fill");
-  button.setAttribute("aria-busy", "true");
-  showFillResult("Recherche…", "info");
+  // À l'ajout, « Recherche du cours… » s'affiche sous la quantité.
+  showFillResult(placement ? "" : "Recherche…", "info");
   try {
     if (source === "coin") await fillFromCoin(value, run);
     else await fillFromYahoo(value.toUpperCase(), run);
     return true;
   } catch (err) {
-    if (run === fillRun) showFillResult(frenchError(err.message), "ko");
+    if (run === fillRun) {
+      showFillResult(frenchError(err.message), "ko", true);
+      // Devise inconnue : à écrire, plutôt que des euros supposés.
+      if (placement && source === "ticker" && !typedFields.has("currency")) {
+        $("form-asset").currency.value = "";
+        $("asset-more").open = true;
+      }
+      setPlacementPrice(null, null);
+    }
     return false;
   } finally {
-    if (run === fillRun) {
-      fillBusy = "";
-      button.removeAttribute("aria-busy");
-    }
+    if (run === fillRun) fillBusy = "";
   }
 }
 
-$("asset-fill").addEventListener("click", () => {
-  const form = $("form-asset");
-  const crypto = form.asset_class.value === "crypto";
-  if (form.coingecko_id.value.trim() && !form.coingecko_id.closest("[hidden]")) return runAssetFill("coin");
-  if (form.ticker.value.trim()) return runAssetFill("ticker");
-  showFillResult(crypto
-    ? "Saisis d'abord le nom ou le symbole de la crypto (ex. Bitcoin ou BTC)."
-    : "Saisis d'abord un ticker Yahoo (ex. CW8.PA) ou un ISIN (ex. LU1681043599).", "ko");
-});
+$("asset-retry").addEventListener("click", () => runAssetFill(lastFill));
 
 // Un nom ou un symbole n'est pas un id CoinGecko : trouvé avant d'enregistrer, sinon « ETH »
 // serait gardé tel quel, sans cours (D-195). Sans réponse de CoinGecko, enregistré comme saisi.
@@ -171,9 +172,13 @@ $("dlg-asset").addEventListener("submit", async (event) => {
 $("form-asset").addEventListener("change", (event) => {
   const form = $("form-asset");
   const { name } = event.target;
-  if (form.dataset.id) return; // actif existant : sur « Remplir » seulement
+  if (form.dataset.id) {
+    // Actif existant : un nouveau ticker montre son cours, sans rien changer d'autre à la fiche.
+    for (const kept of ["name", "asset_class", "currency"]) typedFields.add(kept);
+  }
   if (name === "coingecko_id") runAssetFill("coin");
   else if (name === "ticker" && form.asset_class.value !== "crypto") runAssetFill("ticker");
+  else if (name === "currency" && form.coingecko_id.value.trim() && placement?.picked) loadQuote(++fillRun);
 });
 // `input` et `change` ne partent que d'un geste, jamais d'une valeur mise par l'app.
 for (const kind of ["input", "change"]) {

@@ -12,9 +12,10 @@ from fastapi import APIRouter, HTTPException, Query
 from app import coherence, custody, db, logos, prices, reconcile, repository, valuations
 from app.api.common import account_out, asset_out, backup_before_delete, conflict, reorder
 from app.api.deps import HttpClient
+from app.api.operations import save_holding
 from app.models import CASH_ENTERED, Account, Asset
 from app.portfolio import TRADES, PositionError, RateHistory, compute_positions, with_transfers
-from app.schemas import AccountIn, AssetIn, OrderIn, ReconcileIn, ValuationIn, money
+from app.schemas import AccountIn, AssetCreateIn, AssetIn, OrderIn, ReconcileIn, ValuationIn, money
 
 router = APIRouter()
 
@@ -246,9 +247,9 @@ def reorder_assets(body: OrderIn) -> None:
 
 
 @router.post("/api/assets", status_code=201)
-def create_asset(body: AssetIn) -> dict:
+def create_asset(body: AssetCreateIn, client: HttpClient) -> dict:
     try:
-        with db.connection() as conn:
+        with db.connection() as conn, coherence.guard(conn):
             asset = repository.create_asset(
                 conn,
                 body.name,
@@ -268,8 +269,12 @@ def create_asset(body: AssetIn) -> dict:
                     conn, asset.id, {c.sector: c.weight for c in body.sectors}
                 )
             asset = repository.get_asset(conn, asset.id)
+            if body.holding:
+                save_holding(conn, asset, body.holding, client)
     except db.IntegrityError as err:
         raise conflict(err) from err
+    except PositionError as err:
+        raise HTTPException(status_code=422, detail=str(err)) from err
     return asset_out(asset)
 
 

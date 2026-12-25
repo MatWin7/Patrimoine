@@ -281,7 +281,7 @@ def fill(conn) -> None:
 
 
 def secteurs(b: Builder) -> None:
-    """Exposition par secteur (D-159) : secteur de chaque action, comme « Remplir » le donnerait,
+    """Exposition par secteur (D-159) : secteur de chaque action, comme Yahoo le donnerait,
     et une répartition saisie pour le fonds retraite ; les ETF prennent le modèle de leur indice."""
     for name, key in [
         ("Banque Alpha", "finance"),

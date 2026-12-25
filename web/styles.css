@@ -349,7 +349,7 @@ input:disabled, select:disabled { background: var(--surface-2); color: var(--tex
 button:not([class]), button[class=""], a.button, button.primary, form button[type="submit"] { --veil: var(--focus-veil-full); --focus-text: var(--on-accent); background: var(--accent); color: var(--on-accent); box-shadow: var(--shadow-accent); }
 button:not([class]):hover, button[class=""]:hover, a.button:hover, button.primary:hover, form button[type="submit"]:hover { background: var(--accent-hover); }
 /* Bouton d'accompagnement : bleu teinté, pour qu'à côté d'un bouton plein l'action principale
-   reste évidente. Annuler, Fermer, Retour, aide dans un formulaire (Tester le cours), puce,
+   reste évidente. Annuler, Fermer, Retour, aide dans un formulaire, puce,
    ligne du menu « Fenêtre », « Précédent » du tutoriel, boutons de la carte Aide ; `class="secondary"` pour tout autre cas. */
 button.secondary, button.chip, button[data-cancel]:not(.link), button[data-close]:not(.icon),
 form button[type="button"]:not([class]), form button[type="button"][class=""],
@@ -754,7 +754,35 @@ tr.group-row td { font-weight: 500; background: var(--surface-2); }
 .import-dialog.busy #import-parts { opacity: 0.45; pointer-events: none; }
 .import-dialog.busy #import-summary { font-style: italic; }
 
-/* Champ ticker + bouton « Remplir » (D-155) et résultat : même style que les messages. */
+/* Ajouter un placement (D-196). Les parties du formulaire partagent sa grille : elles se montrent, se
+   cachent et changent de place sans décaler les champs. */
+.form-part:not([hidden]) { display: contents; }
+.form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: var(--s-4); margin-top: var(--s-4); }
+.placement-find:not([hidden]) { display: grid; gap: var(--s-3); }
+.placement-find > .chip, .form-part > .chip { justify-self: start; }
+.placement-find .presets { align-items: center; }
+.placement-results { display: grid; gap: var(--s-1); }
+.placement-results:empty { display: none; }
+button.result {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); align-self: stretch; min-width: 0;
+  padding: var(--s-2) var(--s-3); background: var(--field); border-color: var(--border); box-shadow: none; font-size: var(--t-md); font-weight: 400; text-align: left;
+}
+button.result:hover { background: var(--hover); }
+.result-name { overflow: hidden; text-overflow: ellipsis; }
+.result-detail { flex: none; color: var(--text-2); font-size: var(--t-sm); }
+/* Choix fait : même pastille que l'onglet ouvert. */
+button.result[aria-pressed="true"], button.result[aria-pressed="true"]:hover,
+.placement-find button.chip[aria-pressed="true"] { background: var(--inverse); color: var(--on-inverse); }
+button.result[aria-pressed="true"] .result-detail { color: inherit; opacity: 0.75; }
+@media (max-width: 480px) { button.result { flex-direction: column; align-items: flex-start; gap: 0; } .result-name { max-width: 100%; } }
+.placement-worth { margin: 0; font-size: var(--t-md); }
+.price-in { display: flex; gap: var(--s-1); margin-top: auto; }
+.price-in input { flex: 1; }
+.price-in select { flex: none; }
+dialog.form-dialog .price-in select { width: auto; }
+#asset-more { margin-top: 0; }
+
+/* Résultat d'une recherche dans la fiche (D-155) : même style que les messages. */
 .fill-result { margin: 0; background: var(--surface); }
 
 /* Exposition géographique (D-156) : carte du monde + tableau ; fiche de l'actif. */
@@ -786,7 +814,7 @@ tr.group-row td { font-weight: 500; background: var(--surface-2); }
 /* Repères d'un actif dans sa fiche (D-172). */
 #asset-facts-box .facts-title { margin: 0 0 var(--s-3); }
 
-/* Cotations proposées par « Remplir » à partir d'un ISIN (D-083, D-155). */
+/* Cotations proposées à partir d'un ISIN (D-083, D-155). */
 .ticker-choices:not([hidden]) { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; margin: 0; }
 
 /* Destination d'un transfert dans l'aperçu d'import (D-085). */

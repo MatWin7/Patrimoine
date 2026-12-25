@@ -38,15 +38,20 @@ SERVICES: tuple[Service, ...] = (
             "Cours, dividendes et divisions des actions et ETF, cours des indices et des "
             "cryptos ; recherche d'un ticker."
         ),
-        sent="Le ticker (CW8.PA), ou l'ISIN et le nom public du titre cherché, et une période.",
+        sent=(
+            "Le ticker (CW8.PA), ou l'ISIN et le nom public du titre cherché, et une période ; le "
+            "texte que tu tapes dans « Ajouter un placement »."
+        ),
         when=(
             "Quand une page s'affiche et que le dernier cours a plus de quelques minutes ; "
-            "historique une fois par jour ; fiche d'un titre quand tu saisis son ticker ou son "
-            "ISIN pour un nouvel actif, ou sur « Remplir »."
+            "historique une fois par jour ; recherche pendant que tu tapes le nom d'un "
+            "placement à ajouter ; fiche d'un titre quand tu le choisis, ou saisis son ticker ou "
+            "son ISIN."
         ),
         stop=(
             "Un actif sans ticker ni identifiant CoinGecko devient une valeur saisie à la "
-            "main : rien ne part."
+            "main : rien ne part. « Autre », dans « Ajouter un placement », l'ajoute sans "
+            "recherche."
         ),
     ),
     Service(
@@ -60,15 +65,19 @@ SERVICES: tuple[Service, ...] = (
         ),
         sent=(
             "L'identifiant du jeton (bitcoin), ceux de plusieurs jetons ensemble pour les logos, "
-            "ou le texte saisi à sa place, et la devise ; ta clé "
-            "CoinGecko si tu en as enregistré une."
+            "ou le texte tapé pour le chercher (aussi dans « Ajouter un placement »), et la "
+            "devise ; ta clé CoinGecko si tu en as enregistré une."
         ),
         when=(
             "Comme Yahoo, pour les cryptos qui ont un identifiant CoinGecko ; chiffres clés quand "
-            "tu ouvres leur fiche ou saisis leur identifiant ; logo de tes cryptos à "
-            "l'ouverture de la page ou après l'ajout de l'une d'elles, une seule fois chacune."
+            "tu ouvres leur fiche ou saisis leur identifiant ; recherche d'un placement à "
+            "ajouter ; logo de tes cryptos à l'ouverture de la page ou après l'ajout de "
+            "l'une d'elles, une seule fois chacune."
         ),
-        stop="Ne pas donner d'identifiant CoinGecko à l'actif.",
+        stop=(
+            "Ne pas donner d'identifiant CoinGecko à l'actif. La recherche d'un placement, elle, "
+            "interroge toujours CoinGecko : « Autre » ajoute un placement sans rien chercher."
+        ),
     ),
     Service(
         key="frankfurter",

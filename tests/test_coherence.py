@@ -628,7 +628,11 @@ ECRITURES = {
     "remove_with_operations", "update_account", "update_asset", "save_recurring",
 }  # fmt: skip
 # Appelées par une route qui a déjà ouvert le contrôle.
-SOUS_CONTROLE = {("operations.py", "save_operation"), ("imports.py", "_import_plans")}
+SOUS_CONTROLE = {
+    ("operations.py", "save_operation"),
+    ("operations.py", "save_holding"),
+    ("imports.py", "_import_plans"),
+}
 
 
 def test_toute_ecriture_de_l_api_passe_par_le_controle():

@@ -1,16 +1,21 @@
 // --- Formulaire d'opération (ajout dans « Gérer », correction dans une fenêtre) -----------
 
+// Une ligne visible sous le formulaire, puis le détail en infobulle (D-091) : [ligne, détail].
 const OP_HINTS = {
-  achat: "Débite les espèces du compte : quantité × prix + frais.",
-  vente: "Crédite les espèces du compte : quantité × prix − frais.",
-  versement: "Argent déposé sur le compte : ajouté à ses espèces.",
-  retrait: "Argent retiré du compte : déduit de ses espèces. Vers un autre de tes comptes de l'app : il y arrive en versement.",
-  dividende: "Dividende ou coupon reçu (montant net crédité), ajouté aux espèces du compte. Visible dans l'onglet Revenus et frais.",
-  frais: "Droits de garde, frais de gestion... débités des espèces du compte. Comptés dans l'onglet Revenus et frais.",
-  transfert_sortant:
-    "Titres ou crypto envoyés hors de ce compte (ton wallet, un autre courtier) : la quantité baisse sans vente ni espèces. Vers un autre de tes comptes de l'app : ils y arrivent au même prix de revient (ni gain ni perte). Prix = valeur unitaire ce jour-là, pour la performance. Vendus ailleurs ? Saisis plutôt une vente.",
-  solde_initial:
-    "Titres détenus avant le suivi. Saisis ton PRU si tu l'as ; sinon le montant actuel de la ligne : le PRU devient montant ÷ quantité et la plus-value part de zéro à cette date.",
+  achat: ["Débite les espèces du compte : quantité × prix + frais."],
+  vente: ["Crédite les espèces du compte : quantité × prix − frais."],
+  versement: ["Argent déposé sur le compte : ajouté à ses espèces."],
+  retrait: ["Argent retiré du compte : déduit de ses espèces.", "Vers un autre de tes comptes de l'app : il y arrive en versement."],
+  dividende: ["Montant net crédité, ajouté aux espèces du compte.", "Dividende ou coupon reçu. Visible dans l'onglet Revenus et frais."],
+  frais: ["Débités des espèces du compte.", "Droits de garde, frais de gestion... Comptés dans l'onglet Revenus et frais."],
+  transfert_sortant: [
+    "Titres ou crypto envoyés hors de ce compte : ni vente, ni espèces.",
+    "Vers un autre de tes comptes de l'app : ils y arrivent au même prix de revient (ni gain ni perte). Prix = valeur unitaire ce jour-là, pour la performance. Vendus ailleurs ? Saisis plutôt une vente.",
+  ],
+  solde_initial: [
+    "Titres détenus avant le suivi : ton prix de revient, sinon leur montant actuel.",
+    "PRU : prix de revient unitaire, sur ton relevé. Avec le montant actuel, il devient montant ÷ quantité et la plus-value part de zéro à cette date.",
+  ],
 };
 // Titres déjà détenus : payés par les versements du compte, ou avant le solde saisi (D-195).
 const heldHint = (account) => account?.kind in DEPOSITS_WHY
@@ -18,10 +23,14 @@ const heldHint = (account) => account?.kind in DEPOSITS_WHY
   : " Les espèces du compte ne changent pas.";
 // Actif à valeur saisie (fonds euros, bien immobilier...) : un montant, pas de quantité (D-056).
 const VALUED_HINTS = {
-  achat: "Montant investi, débité des espèces du compte. Mets ensuite à jour la valeur de la ligne (Gérer > Actifs > Valeur).",
-  vente: "Montant retiré de la ligne (rachat, vente), crédité aux espèces du compte.",
-  solde_initial: "Ce que tu as investi dans cette ligne avant le suivi (prix d'achat du bien, versements...). Saisis ensuite sa valeur actuelle avec le bouton « Valeur ».",
+  achat: ["Montant investi, débité des espèces du compte.", "Mets ensuite à jour la valeur de la ligne (Gérer > Actifs > Valeur)."],
+  vente: ["Montant retiré de la ligne (rachat, vente), crédité aux espèces du compte."],
+  solde_initial: ["Ce que tu y as investi avant le suivi (prix d'achat du bien, versements...).", "Saisis ensuite sa valeur actuelle avec le bouton « Valeur »."],
 };
+
+function setHint(el, line, detail = "") {
+  el.replaceChildren(line, ...(detail ? [" ", makeTip(detail)] : []));
+}
 
 function fillOperationSelects(form) {
   fillSelect(form.account_id, lists.accounts, (a) => a.name);
@@ -128,16 +137,17 @@ function syncOperationForm(form) {
       input.required = on && !optional.includes(input.name);
     }
   }
-  form.querySelector("[data-price-label]").textContent = want === "initial" ? "ou ton PRU, si tu l'as" : "Prix unitaire";
+  form.querySelector("[data-price-label]").textContent = want === "initial" ? `Prix de revient${asset ? ` (${asset.currency})` : ""}` : "Prix unitaire";
   // Montant et PRU dans la devise de cotation de l'actif (ex. USD pour une crypto cotée en dollars).
-  form.querySelector("[data-asset-cur]").textContent = asset ? `, en ${asset.currency}` : "";
+  form.querySelector("[data-asset-cur]").textContent = asset ? ` (${asset.currency})` : "";
   form.querySelector("[data-amount-label]").textContent = valued || want === "income"
-    ? `${type === "solde_initial" ? "Montant investi" : "Montant"}${asset ? `, en ${asset.currency}` : ""}`
+    ? `${type === "solde_initial" ? "Montant investi" : "Montant"}${asset ? ` (${asset.currency})` : ""}`
     : "Montant";
   const account = lists.accounts.find((a) => String(a.id) === form.account_id.value);
   const nothing = nothingToPick(form, type);
-  const hint = ((valued ? VALUED_HINTS : OP_HINTS)[type] ?? "") + (type === "solde_initial" ? heldHint(account) : "");
-  form.querySelector("[data-hint]").textContent = nothing || hint;
+  const [line, detail = ""] = (valued ? VALUED_HINTS : OP_HINTS)[type] ?? [""];
+  if (nothing) setHint(form.querySelector("[data-hint]"), nothing);
+  else setHint(form.querySelector("[data-hint]"), line, detail + (type === "solde_initial" ? heldHint(account) : ""));
   form.querySelector("button[type=submit]").disabled = Boolean(nothing);
   // Vente d'un compte crypto (D-066) : échange non imposable, valeur globale du portefeuille.
   const cryptoSale = type === "vente" && account?.kind === "crypto" && !valued;
@@ -186,7 +196,7 @@ function operationBody(form) {
   if (f.op_type === "solde_initial") {
     // PRU ou montant actuel : le serveur calcule le PRU en Decimal (montant ÷ quantité).
     if (!cleanDecimal(f.unit_price ?? "") && !cleanDecimal(f.line_value ?? "")) {
-      throw new Error("Indique le montant actuel de la ligne, ou ton PRU si tu l'as.");
+      throw new Error("Indique ton prix de revient, ou le montant actuel de la ligne.");
     }
     return {
       ...body,
@@ -210,10 +220,14 @@ function operationBody(form) {
   };
 }
 
+// `onCancel` : « Annuler » d'une correction ; absent dans « Gérer », où le formulaire reste ouvert.
 // Crée une copie du formulaire dans `container` ; `onSaved` reçoit l'opération enregistrée.
-function operationForm(container, onSaved) {
+function operationForm(container, onSaved, onCancel = null) {
   const form = $("tpl-operation").content.firstElementChild.cloneNode(true);
   container.replaceChildren(form);
+  const cancel = form.querySelector("[data-cancel]");
+  cancel.hidden = !onCancel;
+  if (onCancel) cancel.addEventListener("click", onCancel);
   form.typeOptions = [...form.op_type.options];
   fillOperationSelects(form);
   form.op_date.value = isoDate(new Date());
@@ -271,7 +285,7 @@ const editOperation = operationForm($("edit-operation"), async () => {
   $("dlg-operation").close();
   showMessage("Opération modifiée.");
   await refresh();
-});
+}, () => $("dlg-operation").close());
 
 function openOperationEdit(op) {
   const form = editOperation;
@@ -347,9 +361,9 @@ function openAccount(account = null, preset = {}) {
 // espèces lues chez la banque, puis les opérations suivantes. Immobilier : aucun des deux.
 const CASH_ENTERED = ["livret", "cto", "crypto", "autre"];
 const DEPOSITS_WHY = {
-  pea: "Versements : le total versé sur le PEA (ta banque l'affiche). Il sert au plafond de 150 000 € et à l'impôt au retrait (gain = valeur − versements).",
-  assurance_vie: "Versements : le total des primes versées. L'impôt d'un rachat porte sur la part de gains (valeur − versements).",
-  per: "Versements : le total versé sur le PER. Ceux de l'année sont déductibles ; à la sortie, versements et gains sont imposés différemment.",
+  pea: "Le total versé sur le PEA (ta banque l'affiche). Il sert au plafond de 150 000 € et à l'impôt au retrait (gain = valeur − versements).",
+  assurance_vie: "Le total des primes versées. L'impôt d'un rachat porte sur la part de gains (valeur − versements).",
+  per: "Le total versé sur le PER. Ceux de l'année sont déductibles ; à la sortie, versements et gains sont imposés différemment.",
 };
 
 // Noms proposés dans « Établissement » selon la garde, et devinette de la garde et de « à
@@ -382,9 +396,9 @@ function syncAccountForm() {
   const entered = CASH_ENTERED.includes(kind) && !(wallet && !(stored && Number(stored.cash)));
   const deposits = kind in DEPOSITS_WHY;
   for (const el of form.querySelectorAll("[data-kind]")) el.hidden = el.dataset.kind === "cash" ? !entered : !deposits;
-  $("account-deposits-why").textContent = DEPOSITS_WHY[kind] ?? "";
+  $("account-deposits-tip").dataset.tip = `${DEPOSITS_WHY[kind] ?? ""} Les opérations « Versement » saisies ensuite s'y ajoutent. Les espèces en découlent : versements + ventes + dividendes − achats − frais − retraits ; un achat plus gros que les versements suppose un versement plus tôt.`;
   $("account-cash-label").textContent = kind === "livret" ? "Solde du livret aujourd'hui" : "Espèces aujourd'hui";
-  $("account-cash-help").textContent = kind === "livret"
+  $("account-cash-tip").dataset.tip = kind === "livret"
     ? "Ce solde devient la référence ; les versements et retraits enregistrés ensuite le feront bouger."
     : "Les espèces disponibles sur le compte, comme ta banque les affiche (« solde espèces », « liquidités ») ; 0 si tout est investi, ou si la plateforme mélange espèces et compte courant (Trade Republic). Les opérations enregistrées ensuite le font bouger ; un achat sans assez d'espèces compte un versement supposé.";
   const account = lists.accounts.find((a) => String(a.id) === form.dataset.id);
