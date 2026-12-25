@@ -12,6 +12,7 @@ En une phrase : **un tableau de bord sobre, où l'on trouve le chiffre cherché 
 | Une ligne de texte au plus sous un titre, le reste dans l'infobulle « ? » | Un paragraphe d'explication dans une carte |
 | Une liste déroulante quand il y a beaucoup de comptes | Une rangée de boutons qui déborde |
 | Un avis seulement quand il y a quelque chose à faire | Un bandeau permanent |
+| Une carte seulement si les données s'en servent, et son nom quelque part sinon | Une carte PER sans PER |
 
 ## Placer
 

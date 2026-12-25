@@ -152,6 +152,7 @@ def test_proteger_ses_donnees(tutoriel, tmp_path_factory):
     """Copie ailleurs et avis de mise à jour se règlent sans quitter le tutoriel."""
     page = tutoriel
     contenu = page.locator("#tutorial-content")
+    expect(page.locator("#update-ask")).to_be_hidden()  # posée ici, pas dans l'avis (D-198)
     cliquer(page, "Passer l'étape")
     cliquer(page, "Passer l'étape")
     dossier = tmp_path_factory.mktemp("cle-usb")

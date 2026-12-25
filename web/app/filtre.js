@@ -203,26 +203,35 @@ const ALERT_KEY = "alerte";
 const ALERT_SEEN_KEY = "alerte.vue";
 const alertPref = loadPref(ALERT_KEY, { threshold: "2", notify: false });
 
-function alertThreshold() {
-  const value = Number(cleanDecimal(alertPref.threshold ?? ""));
-  return value > 0 ? value : null; // vide, 0 ou invalide : alerte coupée
+function alertThreshold(value) {
+  const number = Number(cleanDecimal(value ?? ""));
+  return number > 0 ? number : null; // vide, 0 ou invalide : alerte coupée
+}
+// Réglage d'avant le seuil des cryptos (D-198) : une alerte coupée le reste, un seuil plus haut aussi.
+if (alertPref.crypto === undefined) {
+  const before = alertThreshold(alertPref.threshold);
+  alertPref.crypto = before === null ? "" : before > 8 ? alertPref.threshold : "8";
 }
 
-// Variations du jour (total et actifs) dont la valeur absolue atteint le seuil. Un actif détenu
-// sur plusieurs comptes a la même variation partout : il n'est cité qu'une fois.
-function alertItems(portfolio, threshold) {
+// Variations du jour (total et actifs) dont la valeur absolue atteint leur seuil : celui des
+// cryptos pour elles, et pour le total s'il n'y a qu'elles. Un actif détenu sur plusieurs comptes
+// a la même variation partout : il n'est cité qu'une fois.
+function alertItems(portfolio) {
+  const limits = { bourse: alertThreshold(alertPref.threshold), crypto: alertThreshold(alertPref.crypto) };
+  const crypto = new Set(lists.assets.filter((a) => a.asset_class === "crypto").map((a) => a.id));
+  const onlyCrypto = portfolio.positions.length > 0 && portfolio.positions.every((p) => crypto.has(p.asset_id));
   const items = [];
   for (const [cur, t] of Object.entries(portfolio.totals)) {
-    if (t.day_change_pct) items.push({ key: `total-${cur}`, label: "Total", pct: t.day_change_pct });
+    if (t.day_change_pct) items.push({ key: `total-${cur}`, label: "Total", pct: t.day_change_pct, limit: onlyCrypto ? limits.crypto : limits.bourse });
   }
   const seen = new Set();
   for (const p of portfolio.positions) {
     if (!p.day_change_pct || seen.has(p.asset_id)) continue;
     seen.add(p.asset_id);
-    items.push({ key: `actif-${p.asset_id}`, label: p.asset, pct: p.day_change_pct });
+    items.push({ key: `actif-${p.asset_id}`, label: p.asset, pct: p.day_change_pct, limit: crypto.has(p.asset_id) ? limits.crypto : limits.bourse });
   }
   // Number() ne sert qu'à comparer au seuil : aucun montant n'est recalculé ici.
-  return items.filter((i) => Math.abs(Number(i.pct)) >= threshold);
+  return items.filter((i) => i.limit !== null && Math.abs(Number(i.pct)) >= i.limit);
 }
 
 // Alerte fermée avec ✕ : lignes concernées retenues pour la journée. Elle revient le
@@ -243,8 +252,7 @@ setInterval(() => {
 }, 1000);
 
 function checkAlerts(portfolio) {
-  const threshold = alertThreshold();
-  const items = threshold ? alertItems(portfolio, threshold) : [];
+  const items = alertItems(portfolio);
   const el = $("alert");
   const shown = alertKeys;
   alertKeys = items.map((i) => i.key);
@@ -258,7 +266,7 @@ function checkAlerts(portfolio) {
   syncToasts();
   if (!items.length) return;
   const text = items.map((i) => `${i.label} ${formatPct(i.pct)}`).join(", ");
-  el.querySelector("[data-text]").textContent = `Variation du jour au-delà de ${formatDecimal(String(threshold))} % : ${text}.`;
+  el.querySelector("[data-text]").textContent = `Forte variation du jour : ${text}.`;
   notifyOnce(items);
 }
 
@@ -284,13 +292,16 @@ function notifyOnce(items) {
 
 const alertForm = $("form-alert");
 alertForm.threshold.value = alertPref.threshold ?? "";
+alertForm.crypto.value = alertPref.crypto;
 alertForm.notify.checked = Boolean(alertPref.notify) && window.Notification?.permission === "granted";
 alertForm.addEventListener("submit", (event) => event.preventDefault());
-alertForm.threshold.addEventListener("change", () => {
-  alertPref.threshold = alertForm.threshold.value.trim();
-  savePref(ALERT_KEY, alertPref);
-  if (lastPortfolio) checkAlerts(lastPortfolio);
-});
+for (const name of ["threshold", "crypto"]) {
+  alertForm.elements[name].addEventListener("change", () => {
+    alertPref[name] = alertForm.elements[name].value.trim();
+    savePref(ALERT_KEY, alertPref);
+    if (lastPortfolio) checkAlerts(lastPortfolio);
+  });
+}
 alertForm.notify.addEventListener("change", async () => {
   if (alertForm.notify.checked) {
     // L'autorisation se demande sur un clic de l'utilisateur, une seule fois par navigateur.

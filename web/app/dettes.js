@@ -70,7 +70,8 @@ function renderDebts() {
     tr.append(name, money, actions);
     rows.push(tr);
   }
-  $("debts-list").replaceChildren(...(rows.length ? rows : [emptyRow("Aucune dette.")]));
+  $("debts-list").replaceChildren(...rows);
+  showRelevant();
 }
 
 function openDebt(debt = null) {
@@ -160,7 +161,7 @@ $("form-debt-balance").addEventListener("submit", async (event) => {
   }
 });
 
-document.querySelector('[data-add="debt"]').addEventListener("click", () => openDebt());
+for (const b of document.querySelectorAll('[data-add="debt"]')) b.addEventListener("click", () => openDebt());
 makeReorderable($("debts-list"), "tr[data-id]", ".drag-handle", (rows, moved) => saveOrder("debts", rows, moved));
 
 // Tuiles placées devant les chiffres clés selon le patrimoine affiché (D-143), montants
@@ -171,20 +172,23 @@ function scopeTiles(view) {
   if (!s) return [];
   const debts = view.debts_eur;
   const hasDebts = debts !== null && debts !== undefined;
+  // Une tuile qui redit le grand chiffre ne s'affiche pas (D-198).
   if (view.scope === "net") {
+    if (!hasDebts) return [];
     // Une seule tuile en tête : sept tuiles passeraient sur deux lignes.
-    const tile = kpi("Dettes", formatDecimal(hasDebts ? debts : "0", "EUR"));
+    const tile = kpi("Dettes", formatDecimal(debts, "EUR"));
     tile.title = `Patrimoine brut ${formatDecimal(s.brut, "EUR")} moins le capital restant dû des dettes`;
     return [tile];
   }
   if (view.scope === "financier") {
+    if (s.brut === s.financier) return [];
     const tile = kpi("Patrimoine brut", formatDecimal(s.brut, "EUR"));
     tile.title = "Tout ce que tu possèdes : immobilier, livrets et comptes bancaires compris";
     return [tile];
   }
   if (!hasDebts) return [];
   const tile = kpi("Patrimoine net", formatDecimal(s.net, "EUR"), `dettes ${formatDecimal(debts, "EUR")}`);
-  tile.title = "Patrimoine brut moins le capital restant dû des dettes (Gérer > Dettes)";
+  tile.title = "Patrimoine brut moins le capital restant dû des dettes (Gérer, « Comptes et actifs »)";
   return [tile];
 }
 
@@ -269,7 +273,7 @@ $("borrow-new").addEventListener("click", async () => {
   try {
     const [assets, chains] = await Promise.all([api("/api/assets"), api("/api/aave/chains")]);
     const crypto = assets.filter((a) => a.asset_class === "crypto");
-    if (!crypto.length) throw new Error("Crée d'abord l'actif crypto emprunté (ex. USDC) dans Gérer.");
+    if (!crypto.length) throw new Error("Crée d'abord l'actif crypto emprunté (ex. USDC) dans Gérer, « Comptes et actifs ».");
     fillSelect(form.elements.chain_id, chains.map((c) => ({ id: c.chain_id, name: c.name })), (c) => c.name);
     fillSelect(form.elements.asset_id, crypto, (a) => a.name);
     form.elements.op_date.value = aaveToday();

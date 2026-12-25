@@ -31,6 +31,7 @@ PAGE_KEYS = (
     "performance",
     "projection",
     "repartition",
+    "revenus",
     "tri",
     "vue-compte",
 )

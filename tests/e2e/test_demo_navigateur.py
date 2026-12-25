@@ -26,6 +26,7 @@ ONGLETS = [
     "crypto",
     "positions",
     "gerer",
+    "comptes",
     "reglages",
     "sante",
 ]
@@ -69,7 +70,7 @@ def test_alerte_du_jour_cite_chaque_actif_une_fois(page):
         lignes = [p for p in donnees["positions"] if p["asset"] == "Bitcoin fictif"]
         assert len(lignes) == 2
         for ligne in lignes:
-            ligne["day_change_pct"] = "5.00"
+            ligne["day_change_pct"] = "9.00"  # au-delà des 8 % des cryptos (D-198)
         route.fulfill(response=reponse, json=donnees)
 
     page.route("**/api/portfolio*", forte_variation)
@@ -156,7 +157,7 @@ def ouvrir_fiche(page):
 def test_fiche_remplie_sans_clic(page):
     """D-172 : le ticker saisi suffit ; ce que l'utilisateur a rempli n'est jamais remplacé."""
     page.route("**/api/tickers/info?*", lambda r: r.fulfill(json=FICHE))
-    page.goto(f"{page.adresse}/#gerer")
+    page.goto(f"{page.adresse}/#comptes")
     page.wait_for_load_state("networkidle")
     form = ouvrir_fiche(page)
     form.locator("[name=ticker]").fill("fake")
@@ -189,7 +190,7 @@ def test_crypto_remplie_par_son_symbole(page):
         lambda r: r.fulfill(json=choix if "q=FIC" in r.request.url else {"coin": JETON}),
     )
     page.route("**/api/quote?*", lambda r: r.fulfill(json=COURS))
-    page.goto(f"{page.adresse}/#gerer")
+    page.goto(f"{page.adresse}/#comptes")
     page.wait_for_load_state("networkidle")
     form = ouvrir_fiche(page)
     form.locator("[name=asset_class]").select_option("crypto")
@@ -213,7 +214,7 @@ def test_dividendes_estimes(page):
 
 def test_logo_de_la_banque_des_que_l_etablissement_change(page):
     """D-193 : l'établissement saisi suffit, sans recharger la page."""
-    page.goto(f"{page.adresse}/#gerer")
+    page.goto(f"{page.adresse}/#comptes")
     ligne = page.locator("#accounts-list tr").filter(has_text="CTO démo")
     expect(ligne.locator(".logo")).to_have_attribute("data-initials", "CD")
     ligne.get_by_role("button", name="Modifier").click()
@@ -224,7 +225,7 @@ def test_logo_de_la_banque_des_que_l_etablissement_change(page):
 
 def test_logo_noir_ou_blanc_garde_un_fond_lisible(page, tmp_path):
     """D-193 : pas de rond ; un fond seulement sous un logo qui se perdrait dans le thème."""
-    page.goto(f"{page.adresse}/#gerer")
+    page.goto(f"{page.adresse}/#comptes")
     page.locator("#assets-list tr", has_text="Énergie Bêta").get_by_role(
         "button", name="Modifier"
     ).click()
@@ -261,7 +262,7 @@ def test_logo_noir_ou_blanc_garde_un_fond_lisible(page, tmp_path):
 
 def test_point_de_couleur_devant_le_logo(page):
     """D-193 : la couleur des graphiques reste visible, qu'il y ait un logo ou des initiales."""
-    page.goto(f"{page.adresse}/#gerer")
+    page.goto(f"{page.adresse}/#comptes")
     for liste in ("accounts-list", "assets-list"):
         page.wait_for_function(  # couleurs posées quand les parts sont chargées
             """(liste) => {
@@ -275,7 +276,7 @@ def test_point_de_couleur_devant_le_logo(page):
 
 
 def test_boutons_des_dettes_entiers(page):
-    page.goto(f"{page.adresse}/#gerer")
+    page.goto(f"{page.adresse}/#comptes")
     expect(page.locator("#debts-list tr").first).to_be_visible()
     cadre = page.locator(".table-scroll", has=page.locator("#debts-list"))
     for largeur in (1440, 1280, 390):
@@ -308,7 +309,7 @@ def test_logo_choisi_dans_la_fiche(page, tmp_path):
         "<rect width='300' height='150' fill='teal'/></svg>",
         encoding="utf-8",
     )
-    page.goto(f"{page.adresse}/#gerer")
+    page.goto(f"{page.adresse}/#comptes")
     ligne = page.locator("#assets-list tr", has_text="Énergie Bêta")
     expect(ligne.locator(".logo")).to_have_attribute("data-initials", "ÉB")
     ligne.get_by_role("button", name="Modifier").click()
@@ -332,8 +333,7 @@ def test_import_d_un_csv_fictif(page):
     page.goto(f"{page.adresse}/#gerer")
     debut = page.locator("#form-import-start")
     debut.locator("select[name=account_id]").select_option(label="CTO démo")
-    debut.locator("input[type=file]").set_input_files(CSV)
-    debut.locator("button[type=submit]").click()
+    debut.locator("input[type=file]").set_input_files(CSV)  # l'aperçu s'ouvre seul (D-198)
     expect(page.locator("#dlg-import")).to_be_visible()
     expect(page.locator("#import-summary")).to_contain_text("1 opération à importer")
     page.locator("#import-go").click()
@@ -599,7 +599,7 @@ def test_clic_a_cote_ne_ferme_aucune_fenetre(page):
 
 def test_saisie_commencee_pas_perdue(page):
     """D-195 : curseur dans le premier champ ; Échap demande avant de perdre une saisie."""
-    page.goto(f"{page.adresse}/#gerer")
+    page.goto(f"{page.adresse}/#comptes")
     page.locator('[data-add="account"]').click()
     fenetre, nom = page.locator("#dlg-account"), page.locator("#form-account [name=name]")
     expect(nom).to_be_focused()
@@ -643,7 +643,7 @@ def test_frais_trop_eleves_a_confirmer(page):
 def test_actions_des_listes_dans_leur_carte(page, largeur):
     """D-195 : un nom long se coupe, « Modifier » et « Supprimer » restent visibles."""
     page.set_viewport_size({"width": largeur, "height": 860})
-    page.goto(f"{page.adresse}/#gerer")
+    page.goto(f"{page.adresse}/#comptes")
     for liste in ("#accounts-list", "#assets-list", "#debts-list"):
         expect(page.locator(f"{liste} td.actions").first).to_be_visible()
         assert page.locator(liste).evaluate(
@@ -673,7 +673,7 @@ def test_symbole_crypto_change_en_id_avant_d_enregistrer(page):
     envois = []
     page.on("request", lambda r: envois.append(r) if r.method in ("POST", "PATCH") else None)
     page.route("**/api/quote?*", lambda r: r.fulfill(json=COURS))
-    page.goto(f"{page.adresse}/#gerer")
+    page.goto(f"{page.adresse}/#comptes")
     page.wait_for_load_state("networkidle")
     form = ouvrir_fiche(page)
     form.locator("[name=asset_class]").select_option("crypto")

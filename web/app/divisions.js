@@ -34,6 +34,7 @@ function renderSplits() {
   // Titre « Enregistrées » seulement quand des propositions le précèdent.
   $("splits-saved-head").hidden = !pending.length;
   fillSortable("splits-table", rows, splitRow, "Aucune division enregistrée.");
+  showRelevant();
 }
 
 function pendingSplitRow(s) {
@@ -136,6 +137,6 @@ $("form-split").addEventListener("submit", async (event) => {
   }
 });
 
-document.querySelector('[data-add="split"]').addEventListener("click", () => openSplit());
+for (const b of document.querySelectorAll('[data-add="split"]')) b.addEventListener("click", () => openSplit());
 bindSortable("splits-pending-table", ["ratio"]);
 bindSortable("splits-table", ["ratio"]);

@@ -40,7 +40,7 @@ def fenetre(page):
     page.route("**/api/tickers/info?*", fiche)
     cours = {"price": "200", "currency": "EUR", "source": "yahoo"}
     page.route("**/api/quote?*", lambda r: r.fulfill(json=cours))
-    page.goto(f"{page.adresse}/#gerer")
+    page.goto(f"{page.adresse}/#comptes")
     page.wait_for_load_state("networkidle")
     page.locator('[data-add="asset"]').click()
     return page.locator("#form-asset")

@@ -23,7 +23,7 @@ const heldHint = (account) => account?.kind in DEPOSITS_WHY
   : " Les espèces du compte ne changent pas.";
 // Actif à valeur saisie (fonds euros, bien immobilier...) : un montant, pas de quantité (D-056).
 const VALUED_HINTS = {
-  achat: ["Montant investi, débité des espèces du compte.", "Mets ensuite à jour la valeur de la ligne (Gérer > Actifs > Valeur)."],
+  achat: ["Montant investi, débité des espèces du compte.", "Mets ensuite à jour la valeur de la ligne (Gérer, « Comptes et actifs », Valeur)."],
   vente: ["Montant retiré de la ligne (rachat, vente), crédité aux espèces du compte."],
   solde_initial: ["Ce que tu y as investi avant le suivi (prix d'achat du bien, versements...).", "Saisis ensuite sa valeur actuelle avec le bouton « Valeur »."],
 };

@@ -16,12 +16,18 @@ async function refreshTargets() {
   const addable = data.addable ?? [];
   const keyOf = (a) => (level === "categorie" ? a : String(a.asset_id));
   targetExtras[level] = targetExtras[level].filter((k) => addable.some((a) => keyOf(a) === k));
-  const empty = { value: "0.00", weight_pct: null, target: null, current_pct: null, target_pct: null, gap: null, buy: null, lines: [], buy_asset: null };
+  const empty = { value: "0.00", target: null, current_pct: null, target_pct: null, gap: null, buy: null, lines: [], buy_asset: null };
   const extras = targetExtras[level].map((k) => {
     const a = addable.find((x) => keyOf(x) === k);
     return level === "categorie" ? { ...empty, category: a } : { ...empty, asset_id: a.asset_id, asset: a.asset };
   });
   fillTargetAdd(addable.filter((a) => !targetExtras[level].includes(keyOf(a))), level);
+  // Deux colonnes seulement quand elles servent (D-198) : la cible ramenée à 100 % si le total est
+  // autre, l'achat proposé si un versement est saisi.
+  const rescaled = data.rows.some((r) => r.target !== null) && Number(data.targets_total) !== 100;
+  const buying = Number(data.contribution) > 0;
+  $("target-pct-head").hidden = !rescaled;
+  $("target-buy-head").hidden = !buying;
   const rows = [...data.rows, ...extras].map((r) => ({ ...r, label: level === "categorie" ? r.category : r.asset }));
   fillSortable("target-table", rows, (r) => {
     const input = document.createElement("input");
@@ -59,12 +65,11 @@ async function refreshTargets() {
     return rowOf(
       first,
       cell(formatDecimal(r.value, "EUR"), "num"),
-      cell(pctText(r.weight_pct), "num"),
-      td,
       cell(pctText(r.current_pct), "num"),
-      cell(pctText(r.target_pct), "num"),
+      td,
+      ...(rescaled ? [cell(pctText(r.target_pct), "num")] : []),
       gap,
-      buy,
+      ...(buying ? [buy] : []),
     );
   }, level === "categorie" ? "Aucune catégorie détenue." : "Aucune ligne détenue.");
   showTargetTotal();

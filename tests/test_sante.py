@@ -68,7 +68,7 @@ def test_cours_perime_apres_trois_jours_ouvres():
         ("Vieux", "alerte"),
         ("Sans cours", "alerte"),
     }
-    assert all(p.page == "gerer" for p in points)
+    assert {p.asset_id for p in points} == {2, 3}  # la page ouvre la fiche de l'actif (D-198)
 
 
 def test_taux_manquant_ou_trop_recent():
@@ -98,14 +98,7 @@ def test_transfert_sans_arrivee_ni_destination():
     ]
     points = sante.transfers_without_arrival(ops, accounts)
     assert [p.label for p in points] == ["Transfert sortant", "Retrait", "Transfert sortant"]
-    assert {p.page for p in points} == {"positions"}
-
-
-def test_sans_categorie_en_une_ligne():
-    held = [asset(1, "A", category="Cœur"), asset(2, "B"), asset(3, "C", category="  ")]
-    [p] = sante.uncategorized(held)
-    assert p.subject == "2 lignes" and "B, C" in p.detail and p.severity == "info"
-    assert sante.uncategorized([asset(1, "A", category="Cœur")]) == []
+    assert [p.operation_id for p in points] == [1, 4, 5]  # la page ouvre l'opération (D-198)
 
 
 def test_echeance_en_retard_apres_sept_jours():
@@ -181,7 +174,11 @@ def test_api_rassemble_les_controles(client, db_file):
     by_check = {}
     for p in data["points"]:
         by_check.setdefault(p["check"], []).append(p)
-    assert set(by_check) >= {"cours", "taux", "transfert", "echeance", "categorie"}
+    assert set(by_check) >= {"cours", "taux", "transfert", "echeance"}
+    assert "categorie" not in by_check  # une ligne sans catégorie n'est pas un défaut (D-198)
+    for p in data["points"]:  # chaque point mène quelque part
+        cible = p["operation_id"] or p["asset_id"] or p["account_id"] or p["card"]
+        assert cible or p["check"] == "taux"
     assert by_check["taux"][0]["subject"] == "USD" and by_check["taux"][0]["severity"] == "alerte"
     assert by_check["cours"][0]["subject"] == "Action fictive"
     # Alertes d'abord, puis les points à noter ; les compteurs suivent la liste.

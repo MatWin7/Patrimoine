@@ -176,6 +176,7 @@
     "app/fiscalite.js",
     "app/dettes.js",
     "app/divisions.js",
+    "app/visibilite.js",
     "app/sante.js",
     "app/securite.js",
     "app/demarrage.js",

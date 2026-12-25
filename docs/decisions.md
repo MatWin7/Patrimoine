@@ -1746,3 +1746,16 @@ Complète D-133, D-150 et D-169. Retours de l'utilisateur sur Mac : un bouton «
 **Effet visible** : en Financier, choix de départ, la performance affichée change pour qui possède de l'immobilier, une SCPI ou un livret.
 
 **Limites.** Un prêt commencé avant l'achat qu'il finance fait un creux dans la courbe nette, l'argent reçu n'ayant pas d'historique. Titres en devise arrivés d'un compte hors périmètre : la courbe convertit leur prix de revient au taux du transfert, la ligne au taux de l'achat. Les dettes ne suivent pas le filtre de lignes, comme le grand chiffre (D-107).
+
+## D-198 · 2026-12-25 · Audit, lot 4 : une app allégée
+**Pourquoi** : l'audit a trouvé des cartes sans objet (PER sans PER), une page Gérer qui mêle le geste de chaque semaine et la configuration, des liens de Santé des données qui mènent en haut d'une page. Lot 4 lancé par James, sans migration.
+- **Montrer ce qui concerne** (`web/app/visibilite.js`, `showRelevant`) : cartes de Fiscalité selon les types de comptes, onglet Crypto s'il y a un compte ou un actif crypto, Dettes et Divisions d'actions s'il y en a. Une fonction cachée se découvre moins : elle reste nommée, par une ligne en bas de Fiscalité (comptes à l'étranger compris) ou un lien « Ajouter… » dans Gérer. Seul `hidden` change : l'ordre choisi par « Réorganiser » reste.
+- **Gérer en deux vues** : deux pages (`#gerer`, `#comptes`), un seul onglet (`PAGE_TABS`), donc le bouton « Précédent » marche et chaque vue a son adresse. L'ordre des cartes choisi avant est repris.
+- **Santé des données** : chaque point porte `operation_id`, `asset_id`, `account_id` ou `card`. La fenêtre qui corrige s'ouvre sans quitter la liste. « Sans catégorie » retiré : une ligne sans catégorie compte dans sa classe (D-061), rien n'est faux.
+- **Alerte du jour** : 2 % en bourse et pour le total, 8 % en crypto ; le total suit le seuil des cryptos quand il n'y a qu'elles. Ancien réglage : une alerte coupée le reste, un seuil au-dessus de 8 % vaut aussi pour les cryptos.
+- **Import** : choisir le fichier ouvre l'aperçu ; rien n'est enregistré avant « Importer ».
+- **Réglages** : un formulaire dans Sécurité (verrouillage, sauvegardes), un dans Avancé (replié), chacun n'envoie que ses champs. « Colonnes retenues » seulement s'il y en a.
+- **Avis sur les nouvelles versions** : pas à la première visite ni dans la Démo, le tutoriel pose déjà la question.
+- **Colonnes et tuiles** : une tuile qui redit le grand chiffre disparaît ; Allocation cible perd « Poids », et ne montre « Cible sur 100 % » et « À acheter » que si elles servent.
+
+**Écarté** : un mode débutant et un mode expert (deux apps à entretenir).
