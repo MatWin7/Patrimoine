@@ -25,6 +25,7 @@ import json
 import os
 import subprocess
 import sys
+import threading
 from collections.abc import Callable
 from decimal import Decimal
 from pathlib import Path
@@ -45,6 +46,7 @@ UNSUPPORTED_RENDERERS = {"mshtml"}
 # d'environnement remplace les arguments posés par pywebview et Chromium ne garde qu'un
 # --disable-features : celui de pywebview (ElasticOverscroll) est donc repris ici.
 WEBVIEW2_ARGS = "--disable-features=msSmartScreenProtection,ElasticOverscroll"
+FOLDER_DIALOG = 20  # webview.FileDialog.FOLDER (pywebview 6)
 # Textes de pywebview en français (D-137) : boutons des boîtes confirm(), titre de la boîte
 # « Enregistrer », et sous macOS les menus de la barre du haut (Patrimoine, Présentation,
 # Édition), que le système affiche toujours. Le menu Édition porte Cmd+C / Cmd+V.
@@ -330,6 +332,26 @@ def open_data_folder() -> bool:
         return False
     open_folder(folder)
     return True
+
+
+_choosing = threading.Lock()  # une seule boîte de dialogue à la fois
+
+
+def choose_folder() -> str | None:
+    """Boîte « Choisir un dossier » du système (D-199). Le chemin choisi revient dans le champ de
+    la page, que l'utilisateur enregistre lui-même. None : boîte fermée, impossible à ouvrir, ou
+    app dans le navigateur."""
+    window = _current
+    if window is None or not _choosing.acquire(blocking=False):
+        return None
+    try:
+        chosen = window.create_file_dialog(FOLDER_DIALOG)
+    except Exception as err:  # noqa: BLE001 : le chemin peut encore s'écrire à la main
+        print(f"Choix du dossier impossible : {err}")
+        return None
+    finally:
+        _choosing.release()
+    return str(chosen[0]) if chosen else None
 
 
 def reset_current_zoom() -> bool:

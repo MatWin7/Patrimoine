@@ -131,8 +131,11 @@ def transfers_without_arrival(
             continue
         account = accounts.get(op.account_id)
         what = "Retrait" if op.op_type == "retrait" else "Transfert sortant"
+        day = op.op_date.strftime("%d/%m/%Y")
         detail = (
-            f"{what} du {op.op_date.strftime('%d/%m/%Y')} : ni compte d'arrivée, ni destination."
+            f"Où est parti ce retrait du {day} ? Indique le compte ou la dépense."
+            if op.op_type == "retrait"
+            else f"Où sont partis ces titres le {day} ? Indique le compte ou la destination."
         )
         subject = account.name if account else "?"
         target = {"operation_id": op.id}

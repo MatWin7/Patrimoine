@@ -41,7 +41,19 @@ function showPage() {
   closeMenu();
   renderFilterButton();
   resizeCharts();
+  if (!loadedPages.has(currentPage)) document.querySelector(`[data-page="${currentPage}"]`).dataset.loading = "";
   loadPage();
+}
+
+// Premier chargement d'une page (D-199) : des blocs gris à la place des chiffres et des graphiques
+// pas encore arrivés (`data-loading`, styles.css), retirés dès la réponse, même en échec.
+const loadedPages = new Set();
+const WITH_REFRESH = ["apercu", "performance", "positions"]; // remplies par refresh(), pas par PAGES
+function pagesLoaded(names) {
+  for (const name of names) {
+    loadedPages.add(name);
+    delete document.querySelector(`[data-page="${name}"]`).dataset.loading;
+  }
 }
 
 // Un graphique dessiné dans une page cachée (ou une carte repliée) a une taille nulle : on le recalcule.
@@ -114,14 +126,14 @@ function arrangeButton(page) {
         delete layout[page.dataset.page];
         savePref(LAYOUT_KEY, layout);
         applyLayout(page);
-      }, ""));
+      }, "secondary"));
     }
     buttons.push(
       smallButton("Onglets par défaut", "Tous les onglets affichés, dans l'ordre d'origine", () => {
         Object.assign(tabsOrder, { order: null, hidden: [] });
         savePref(TABS_KEY, tabsOrder);
         applyTabsOrder();
-      }, ""),
+      }, "secondary"),
       smallButton("Terminé", "Quitter le mode Réorganiser", stopArranging, "primary"),
     );
     page.querySelector(".layout-bar").replaceChildren(...buttons);
@@ -216,7 +228,9 @@ makeReorderable($("tabs"), 'a[data-tab]:not([data-tab="gerer"])', '#tabs.arrangi
 applyTabsOrder();
 
 function loadPage() {
-  PAGES[currentPage]?.().catch((err) => showMessage(err.message, true));
+  const name = currentPage;
+  const loading = PAGES[name]?.().catch((err) => showMessage(err.message, true));
+  if (!WITH_REFRESH.includes(name)) Promise.resolve(loading).then(() => pagesLoaded([name]));
 }
 
 window.addEventListener("hashchange", showPage);
@@ -312,18 +326,8 @@ async function refresh(force = false) {
     .catch((err) => {
       $("perf-status").textContent = `Performance indisponible : ${frenchError(err.message)}`;
     })
+    .then(() => pagesLoaded(WITH_REFRESH))
     .then(loadPage); // page ouverte (calendrier, comparaison...) mise à jour elle aussi
-}
-
-async function deleteOperation(op) {
-  if (!await askConfirm(`Supprimer l'opération du ${op.op_date} ?`)) return;
-  try {
-    await api(`/api/operations/${op.id}`, { method: "DELETE" });
-    showMessage("Opération supprimée.");
-    await refresh();
-  } catch (err) {
-    showMessage(err.message, true);
-  }
 }
 
 const orNull = (v) => (v && v.trim() !== "" ? v.trim() : null);

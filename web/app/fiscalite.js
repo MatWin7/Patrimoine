@@ -78,7 +78,7 @@ async function refreshTax() {
   if (ceiling) params.set("per_ceiling", ceiling);
   if ($("form-av").couple.value) params.set("couple", "true");
   const data = await api(`/api/tax?${params}`);
-  $("tax-rules").textContent = `règles de ${data.rules_date}`;
+  $("tax-rules").textContent = ` (règles de ${data.rules_date})`;
   form.pfu.value = data.pfu_pct.replace(".", ",");
   form.pfu.dataset.default = data.pfu_default_pct;
 
@@ -285,7 +285,7 @@ function renderCryptoTax(k) {
   );
   const warning = $("tax-crypto-warning");
   warning.hidden = !k.estimated;
-  warning.textContent = "≈ Valeur du portefeuille estimée pour certaines ventes : l'app ne garde pas les anciens cours des cryptos (vendue au prix de la vente, les autres au dernier cours gardé ce jour-là, sinon au prix de leur dernière opération). Pour le chiffre exact, saisis sur la vente la valeur de toutes tes cryptos ce jour-là (Gérer > Opérations > Modifier).";
+  warning.replaceChildren("≈ Valeur estimée pour certaines ventes. ", makeTip("L'app n'a pas tous les anciens cours : elle prend le dernier cours gardé ce jour-là, sinon le prix de la dernière opération. Pour le chiffre exact, modifie la vente et saisis la valeur de toutes tes cryptos ce jour-là."));
   $("tax-crypto-title").textContent = `Ventes imposables de ${k.year} (aide au formulaire 2086)`;
   fillSortable("tax-crypto-table", k.sales, (v) => {
     const value = cell(`${v.estimated ? "≈ " : ""}${formatDecimal(v.portfolio_value, "EUR")}`, "num");

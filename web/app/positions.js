@@ -372,12 +372,12 @@ function positionRow(p) {
   const tr = document.createElement("tr");
   tr.append(
     assetCell(p.asset),
-    p.manual ? cell("–", "num muted") : cell(formatDecimal(p.quantity), "num"),
-    p.manual ? cell("–", "num muted") : cell(formatDecimal(p.pru, p.currency), "num"),
+    p.manual ? cell("–", "num muted") : quantityValueCell(p.quantity),
+    p.manual ? cell("–", "num muted") : priceValueCell(p.pru, p.currency),
     priceCell(p),
     cell(formatDecimal(p.value, p.currency), "num"),
     p.weight_pct ? cell(`${formatDecimal(p.weight_pct)} %`, "num") : cell("–", "num muted"),
-    cell(`${formatDecimal(p.gain, p.currency)}${p.gain_pct ? ` (${formatPct(p.gain_pct)})` : ""}`, signClass(p.gain)),
+    cell(`${formatDecimal(signed(p.gain), p.currency)}${p.gain_pct ? ` (${formatPct(p.gain_pct)})` : ""}`, signClass(p.gain)),
     p.day_change
       ? cell(`${formatDecimal(signed(p.day_change), p.currency)} (${formatPct(p.day_change_pct)})`, signClass(p.day_change))
       : cell("–", "num muted"),
@@ -405,11 +405,11 @@ function cashOnlyRow(c) {
 
 // Quantité saisie ; avant une division appliquée (D-163), celle d'aujourd'hui en dessous.
 function quantityCell(op) {
-  const td = cell(formatDecimal(op.quantity), "num");
+  const td = quantityValueCell(op.quantity);
   if (op.split_quantity) {
     const now = document.createElement("span");
     now.className = "muted small block";
-    now.textContent = `→ ${formatDecimal(op.split_quantity)}`;
+    now.textContent = `→ ${quantityText(op.split_quantity)}`;
     td.title = `${formatDecimal(op.split_quantity)} aujourd'hui, après division (Gérer, « Divisions d'actions »)`;
     td.append(now);
   }
@@ -424,7 +424,7 @@ function operationRow(op) {
     cell(TYPES_FULL[op.op_type] ?? op.op_type),
     op.asset ? assetCell(op.asset) : cell("–", "muted"),
     quantityCell(op),
-    cell(formatDecimal(op.unit_price, op.currency), "num"),
+    priceValueCell(op.unit_price, op.currency),
     cell(cash ? "" : formatDecimal(op.fees, op.currency), "num"),
     cell(formatDecimal(op.total, op.currency), `num ${["achat", "retrait", "frais"].includes(op.op_type) ? "" : "ok"}`),
     noteCell([op.where, op.note].filter(Boolean).join(" · ")),

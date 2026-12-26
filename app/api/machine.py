@@ -256,6 +256,15 @@ def window_folder() -> dict:
     return {"done": window.open_data_folder()}
 
 
+@router.post("/api/window/choose-folder")
+def window_choose_folder() -> dict:
+    """Dossier choisi dans la boîte du système, pour le champ de la copie (D-199). Profil ouvert
+    exigé, contrairement aux autres actions de la fenêtre : il ne sert que dans ses réglages."""
+    from app import window
+
+    return {"folder": window.choose_folder()}
+
+
 @router.post("/api/window/zoom")
 def window_zoom() -> dict:
     from app import window

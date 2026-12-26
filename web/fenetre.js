@@ -3,6 +3,7 @@
 // « ?fenetre » ; le serveur confirme qu'une fenêtre est bien ouverte. Chaque action est une
 // route fixe de l'API locale (aucun pont Python exposé à la page, aucun paramètre envoyé).
 // Indépendant de app.js : il reste utilisable sur l'écran de choix du profil ou si app.js plante.
+// « Choisir un dossier » (D-199) : la boîte du système remplit le champ, rien n'est enregistré.
 (() => {
   if (!new URLSearchParams(location.search).has("fenetre")) return;
   const $ = (id) => document.getElementById(id);
@@ -35,8 +36,33 @@
     }
   }
 
-  fetch("/api/window")
-    .then((res) => (res.ok ? res.json() : {}))
+  const opened = fetch("/api/window").then((res) => (res.ok ? res.json() : {})).catch(() => ({}));
+
+  async function folderButton(input, place) {
+    if (!(await opened).window) return;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "secondary";
+    button.textContent = "Choisir un dossier";
+    button.addEventListener("click", async () => {
+      if (input.disabled) return; // réglage fixé par .env
+      button.disabled = true;
+      try {
+        const res = await fetch("/api/window/choose-folder", { method: "POST" });
+        const { folder } = res.ok ? await res.json() : {};
+        if (folder) input.value = folder;
+      } catch {
+        // serveur injoignable : le chemin s'écrit encore à la main
+      } finally {
+        button.disabled = false;
+        input.focus();
+      }
+    });
+    place(button);
+  }
+  window.patrimoineFenetre = { folderButton };
+
+  opened
     .then((info) => {
       if (!info.window) return;
       panel.querySelector('[data-window="zoom"]').hidden = !info.zoom;
@@ -44,6 +70,5 @@
       panel.querySelectorAll("[data-window]").forEach((button) => {
         button.addEventListener("click", () => run(button.dataset.window));
       });
-    })
-    .catch(() => {}); // serveur injoignable : pas d'actions, la page le signale déjà
+    }); // serveur injoignable : pas d'actions, la page le signale déjà
 })();

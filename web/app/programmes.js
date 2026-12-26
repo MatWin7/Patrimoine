@@ -167,7 +167,6 @@ function openRecurring(r = null) {
   form.dataset.id = r?.id ?? "";
   fillForm(form, r, { account_id: accounts[0].id, asset_id: "", frequency: "mensuel", day: 5, start_date: isoDate(new Date()) });
   syncRecurringAssets();
-  if (r) form.amount.value = r.amount.replace(".", ",");
   const weekly = WEEKLY.includes(r?.frequency);
   form.weekday.value = weekly ? r.day : 1;
   if (weekly) form.day.value = 5;

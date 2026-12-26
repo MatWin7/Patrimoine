@@ -64,7 +64,7 @@ function dividendRow(p) {
   tr.append(
     cell(frDate(p.ex_date)),
     asset,
-    cell(formatDecimal(p.per_share, p.per_share_currency), "num"),
+    priceValueCell(p.per_share, p.per_share_currency),
     cell(qtyText(p.quantity), "num"),
     dateTd,
     amountTd,

@@ -164,6 +164,13 @@ def iban_valide(texte: str) -> bool:
     return int("".join(str(int(c, 36)) for c in brut[4:] + brut[:4])) % 97 == 1
 
 
+def test_infobulles_courtes():
+    """Deux ou trois phrases (D-199) : une règle longue va dans un `<details class="note">`."""
+    page = (RACINE / "web/index.html").read_text(encoding="utf-8")
+    longues = [t for t in re.findall(r'data-tip="([^"]*)"', page) if len(t) > 420]
+    assert longues == []
+
+
 def test_iban_reconnu():
     """IBAN d'exemple public de la norme, coupé ici pour ne pas déclencher le contrôle suivant."""
     exemple = "GB82 WEST 1234 " + "5698 7654 32"

@@ -118,7 +118,10 @@ def ticker_info(client: HttpClient, ticker: str) -> dict:
     ticker = ticker.strip().upper()
     _refuse_private(ticker)
     if not re.fullmatch(r"[A-Z0-9^][A-Z0-9.^=-]{0,19}", ticker):
-        raise HTTPException(status_code=422, detail="Ticker invalide.")
+        raise HTTPException(
+            status_code=422,
+            detail="Ce ticker n'a pas la bonne forme. Cherche le nom ou le code ISIN.",
+        )
     try:
         info = yahoo.get_info(client, ticker)
     except providers.ProviderError as err:

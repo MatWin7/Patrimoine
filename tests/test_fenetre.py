@@ -312,7 +312,7 @@ def test_actions_de_la_page(faux_webview, tmp_path, monkeypatch):
 
 def test_actions_refusees_depuis_un_autre_site(tmp_path):
     with TestClient(app) as client:
-        for action in ("browser", "folder", "zoom", "focus"):
+        for action in ("browser", "folder", "zoom", "focus", "choose-folder"):
             refus = client.post(f"/api/window/{action}", headers={"Origin": "https://exemple.test"})
             assert refus.status_code == 403
             refus = client.post(f"/api/window/{action}", headers={"Sec-Fetch-Site": "cross-site"})
@@ -329,6 +329,37 @@ def test_bouton_fenetre_sans_profil_ouvert(tmp_path):
         for action in ("browser", "folder", "zoom"):
             assert client.post(f"/api/window/{action}").status_code == 200
         assert client.get("/api/accounts").status_code == 401
+
+
+def test_choisir_un_dossier(tmp_path, monkeypatch):
+    """Boîte du système (D-199) : le chemin revient à la page, rien n'est enregistré."""
+    reponses = [("/Volumes/Cle fictive",), None, RuntimeError("boîte refusée")]
+    demandes = []
+
+    def boite(sorte):
+        demandes.append(sorte)
+        assert window.choose_folder() is None  # une seule boîte à la fois
+        reponse = reponses.pop(0)
+        if isinstance(reponse, Exception):
+            raise reponse
+        return reponse
+
+    with TestClient(app) as client:
+        choisir = lambda: client.post("/api/window/choose-folder").json()["folder"]  # noqa: E731
+        assert choisir() is None  # app dans le navigateur
+        monkeypatch.setattr(window, "_current", types.SimpleNamespace(create_file_dialog=boite))
+        assert choisir() == "/Volumes/Cle fictive"
+        assert choisir() is None  # boîte annulée
+        assert choisir() is None  # boîte impossible à ouvrir : le chemin s'écrit à la main
+    assert demandes == [window.FOLDER_DIALOG] * 3
+
+
+def test_choisir_un_dossier_demande_un_profil_ouvert(tmp_path):
+    from app import profiles
+
+    profiles.create("Alice fictive")
+    with TestClient(app) as client:
+        assert client.post("/api/window/choose-folder").status_code == 401
 
 
 # --- Second lancement -------------------------------------------------------------------------

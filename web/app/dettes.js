@@ -78,7 +78,6 @@ function openDebt(debt = null) {
   const form = $("form-debt");
   form.dataset.id = debt?.id ?? "";
   fillForm(form, debt, { kind: "immobilier", currency: "EUR" });
-  for (const name of ["principal", "rate_pct"]) form[name].value = form[name].value.replace(".", ",");
   $("dlg-debt-title").textContent = debt ? `Modifier « ${debt.name} »` : "Ajouter une dette";
   openForm($("dlg-debt"));
 }
@@ -251,6 +250,7 @@ function borrowRow(b) {
 async function borrowAction(promise, done) {
   try {
     const out = await promise;
+    if (out === false) return; // envoi refusé : déjà dit
     if (done) showMessage(typeof done === "function" ? done(out) : done);
     await refreshBorrows();
     await refreshRewards();
@@ -260,30 +260,19 @@ async function borrowAction(promise, done) {
   }
 }
 
-function hideBorrowForms() {
-  for (const id of ["form-borrow", "form-borrow-move", "form-borrow-check"]) $(id).hidden = true;
-}
-
-$("borrow-new").addEventListener("click", async () => {
+$("borrow-new").addEventListener("click", (event) => {
   const form = $("form-borrow");
-  const open = form.hidden;
-  hideBorrowForms();
-  if (!open) return;
-  form.hidden = false;
-  try {
+  loadThenOpen(event.currentTarget, $("dlg-borrow"), async () => {
     const [assets, chains] = await Promise.all([api("/api/assets"), api("/api/aave/chains")]);
     const crypto = assets.filter((a) => a.asset_class === "crypto");
-    if (!crypto.length) throw new Error("Crée d'abord l'actif crypto emprunté (ex. USDC) dans Gérer, « Comptes et actifs ».");
+    if (!crypto.length) throw new Error("Ajoute d'abord le jeton emprunté (ex. USDC) dans Gérer, « Comptes et actifs ».");
     fillSelect(form.elements.chain_id, chains.map((c) => ({ id: c.chain_id, name: c.name })), (c) => c.name);
     fillSelect(form.elements.asset_id, crypto, (a) => a.name);
     form.elements.op_date.value = aaveToday();
     form.elements.quantity.value = "";
     form.dataset.assets = JSON.stringify(crypto.map((a) => ({ id: a.id, name: a.name })));
     await loadBorrowReserves();
-  } catch (err) {
-    form.hidden = true;
-    showMessage(err.message, true);
-  }
+  });
 });
 
 async function loadBorrowReserves() {
@@ -304,9 +293,6 @@ function matchBorrowAsset() {
 
 $("form-borrow").elements.chain_id.addEventListener("change", () => loadBorrowReserves().catch((err) => showMessage(err.message, true)));
 $("form-borrow").elements.reserve.addEventListener("change", matchBorrowAsset);
-for (const button of document.querySelectorAll("#form-borrow [data-cancel], #form-borrow-move [data-cancel], #form-borrow-check [data-cancel]")) {
-  button.addEventListener("click", () => { button.closest("form").hidden = true; });
-}
 
 $("form-borrow").addEventListener("submit", (event) => {
   event.preventDefault();
@@ -321,52 +307,47 @@ $("form-borrow").addEventListener("submit", (event) => {
     quantity: decimalInput(form.elements.quantity.value),
     op_date: form.elements.op_date.value,
   };
-  form.hidden = true;
-  borrowAction(api("/api/aave/borrows", { method: "POST", body: JSON.stringify(body) }), "Emprunt suivi.");
+  borrowAction(sendDialog(form, () => api("/api/aave/borrows", { method: "POST", body: JSON.stringify(body) })), "Emprunt suivi.");
 });
 
 function openBorrowMove(b, direction) {
-  hideBorrowForms();
   borrowTarget = { ...b, direction };
   const form = $("form-borrow-move");
-  $("borrow-move-label").textContent = `${b.chain} · ${b.symbol}`;
-  form.querySelector("[data-move-word]").textContent = direction === "emprunt" ? "Emprunt" : "Remboursement";
+  const word = direction === "emprunt" ? "Emprunt" : "Remboursement";
+  $("dlg-borrow-move-title").textContent = `${word} · ${b.chain} · ${b.symbol}`;
+  form.querySelector("[data-move-word]").textContent = word;
   form.elements.quantity.value = "";
   form.elements.op_date.value = aaveToday();
-  form.hidden = false;
-  form.elements.quantity.focus();
+  openForm($("dlg-borrow-move"));
 }
 
 $("form-borrow-move").addEventListener("submit", (event) => {
   event.preventDefault();
   const form = event.target;
   const body = { direction: borrowTarget.direction, quantity: decimalInput(form.elements.quantity.value), op_date: form.elements.op_date.value };
-  form.hidden = true;
+  const { id } = borrowTarget;
   borrowAction(
-    api(`/api/aave/borrows/${borrowTarget.id}/moves`, { method: "POST", body: JSON.stringify(body) }),
+    sendDialog(form, () => api(`/api/aave/borrows/${id}/moves`, { method: "POST", body: JSON.stringify(body) })),
     body.direction === "emprunt" ? "Emprunt enregistré." : "Remboursement enregistré.",
   );
 });
 
 function openBorrowCheck(b) {
-  hideBorrowForms();
   borrowTarget = b;
   const form = $("form-borrow-check");
-  $("borrow-check-label").textContent = `${b.chain} · ${b.symbol}`;
+  $("dlg-borrow-check-title").textContent = `Vérifier · ${b.chain} · ${b.symbol}`;
   form.elements.check_date.value = aaveToday();
   form.elements.quantity.value = "";
-  form.hidden = false;
-  form.elements.quantity.focus();
+  openForm($("dlg-borrow-check"));
 }
 
 $("form-borrow-check").addEventListener("submit", (event) => {
   event.preventDefault();
   const form = event.target;
   const body = { check_date: form.elements.check_date.value, quantity: decimalInput(form.elements.quantity.value) };
-  const symbol = borrowTarget.symbol;
-  form.hidden = true;
+  const { id, symbol } = borrowTarget;
   borrowAction(
-    api(`/api/aave/borrows/${borrowTarget.id}/checks`, { method: "POST", body: JSON.stringify(body) }),
+    sendDialog(form, () => api(`/api/aave/borrows/${id}/checks`, { method: "POST", body: JSON.stringify(body) })),
     (out) => (out.gap === null ? "Dette enregistrée." : `L'estimation était à ${formatDecimal(out.gap)} ${symbol} du solde réel. Dette recalculée.`),
   );
 });

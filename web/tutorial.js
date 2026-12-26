@@ -94,33 +94,35 @@
   // Accueil : seulement quand il y a un profil à créer.
   const WELCOME = {
     title: "Bienvenue",
-    text: "Tes données restent sur cet ordinateur, et l'app ne peut passer aucun ordre.",
+    text: "Tous tes placements au même endroit : valeur, gains, impôts. Tes données restent sur cet ordinateur.",
     tip: "Sur Internet, l'app ne demande que des informations publiques (cours, taux, indices), sans montant, quantité ni adresse. Elle est en lecture seule : elle ne peut rien acheter ni virer.",
     body(box) {
       const form = el("form", { id: "form-tutorial-profile", className: "tutorial-form" });
       const encrypt = el("input", { name: "encrypt", type: "checkbox", checked: true });
-      const secretTip = tip("Le code évite les regards curieux dans l'app. Il ne chiffre pas les données : le fichier de la base reste lisible sur l'ordinateur. Code oublié : celui qui a installé l'app le retire dans le terminal.");
-      const secretLabel = el("span", { className: "lab" }, "Code (facultatif)", secretTip);
+      const secretTip = tip("Vide : pas de code. Il évite les regards curieux dans l'app, mais ne chiffre pas les données : le fichier de la base reste lisible sur l'ordinateur. Code oublié : celui qui a installé l'app le retire dans le terminal.");
+      const secretLabel = el("span", { className: "lab" }, "Code", secretTip);
       const secret = el("input", { name: "code", type: "password", minLength: 4, maxLength: 64, autocomplete: "new-password" });
       const again = el("input", { name: "confirm", type: "password", minLength: 12, maxLength: 64, autocomplete: "new-password" });
       const againLabel = el("label", {}, "Confirmer le mot de passe", again);
+      const lost = el("p", { className: "small wide" }, "Sans mot de passe ni clé de secours, tes données sont perdues : personne ne peut les récupérer.");
       // Chiffré par défaut (D-169) : mot de passe de 12 caractères au moins, clé de secours à noter.
       const sync = () => {
         const on = encrypt.checked;
-        secretLabel.firstChild.textContent = on ? "Mot de passe (12 caractères au moins)" : "Code (facultatif)";
+        secretLabel.firstChild.textContent = on ? "Mot de passe (12 caractères au moins)" : "Code";
         secret.minLength = on ? 12 : 4;
         secret.required = on;
         again.required = on;
-        againLabel.hidden = !on;
+        againLabel.hidden = lost.hidden = !on;
         secretTip.hidden = on;
       };
       encrypt.addEventListener("change", sync);
       const error = el("p", { className: "ko small", hidden: true, role: "alert" });
       form.append(
         el("label", {}, "Ton prénom", el("input", { name: "name", required: true, maxLength: 40, autocomplete: "given-name" })),
-        el("label", { className: "check" }, encrypt, "Chiffrer mes données", tip("La base est chiffrée (AES-256) : sans le mot de passe, le fichier ne se lit pas, même copié ailleurs. Une clé de secours à noter te sera donnée ; sans mot de passe ni clé, les données sont perdues. Décoché, le fichier reste en clair, avec un code facultatif contre les regards curieux.")),
+        el("label", { className: "check" }, encrypt, "Chiffrer mes données", tip("La base est chiffrée (AES-256) : sans le mot de passe, le fichier ne se lit pas, même copié ailleurs. Une clé de secours à noter te sera donnée juste après. Décoché, le fichier reste en clair, avec un code au choix contre les regards curieux.")),
         el("label", {}, secretLabel, secret),
         againLabel,
+        lost,
         error,
       );
       sync();
@@ -266,12 +268,13 @@
   }
 
   function copyChoice(backups, zone) {
-    const title = ["Copie sur un autre disque", tip("Un dossier sur une clé USB ou un disque externe. Écris son chemin complet : /Volumes/MaCle/Patrimoine sur Mac, D:\\Patrimoine sous Windows. Il se change dans Réglages, carte « Sécurité ».")];
+    const title = ["Copie sur un autre disque", tip("Un dossier sur une clé USB ou un disque externe. À la main, son chemin complet : /Volumes/MaCle/Patrimoine sur Mac, D:\\Patrimoine sous Windows. Il se change dans Réglages, carte « Sécurité ».")];
     if (backups.copy_dir) return choice([title[0]], `✓ ${backups.copy_dir}`);
     const form = el("form", { className: "tutorial-inline" });
     const input = el("input", { name: "folder", required: true, maxLength: 400, autocomplete: "off", spellcheck: false, placeholder: "Chemin du dossier", ariaLabel: "Dossier de la copie" });
     const error = el("p", { className: "ko small", hidden: true, role: "alert" });
     form.append(input, el("button", { type: "submit", className: "secondary", textContent: "Copier ici" }));
+    window.patrimoineFenetre?.folderButton(input, (button) => input.before(button));
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
       try {

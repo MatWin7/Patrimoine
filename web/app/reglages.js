@@ -76,13 +76,21 @@ $("updates-check").addEventListener("click", async (event) => {
 // Réglages de l'app (D-130) : ce que .env réglait. Seuls les champs changés sont envoyés ; la clé
 // CoinGecko n'est jamais renvoyée par le serveur, le champ reste vide une fois enregistrée.
 const SETTINGS_NUMBERS = {
-  price_ttl_minutes: "Cache des prix",
+  price_ttl_minutes: "Actualisation des cours",
   backup_keep: "Sauvegardes gardées",
   profile_lock_minutes: "Verrouillage",
 };
 // Un formulaire dans Sécurité, un dans Avancé (D-198) : chacun n'envoie que ses champs.
 const settingsForms = [...document.querySelectorAll(".settings-form")];
 let settingsFields = null;
+// Dans la fenêtre de l'app : la boîte du système, à côté du champ (D-199).
+const copyFolder = settingsForms.map((form) => form.elements.backup_copy_dir).find(Boolean);
+window.patrimoineFenetre?.folderButton(copyFolder, (button) => {
+  const row = document.createElement("span");
+  row.className = "field-row";
+  copyFolder.replaceWith(row);
+  row.append(copyFolder, button);
+});
 
 function settingsState(form, text, isError = false) {
   const state = form.nextElementSibling;

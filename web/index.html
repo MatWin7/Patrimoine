@@ -34,7 +34,7 @@
     <div class="picker-welcome">
       <svg class="logo" viewBox="0 0 1000 1000" aria-hidden="true"><rect class="logo-bg" x="60" y="60" width="880" height="880" rx="220"/><rect class="logo-bar" x="220" y="560" width="140" height="200"/><rect class="logo-bar" x="430" y="420" width="140" height="340"/><rect class="logo-bar" x="640" y="260" width="140" height="500"/></svg>
       <h1 id="picker-title">Bienvenue dans Patrimoine</h1>
-      <p class="picker-text" id="picker-text">La clarté de vos finances, à chaque décision.</p>
+      <p class="picker-text" id="picker-text">Tes finances au clair, à chaque décision.</p>
     </div>
     <div class="picker-panel">
       <h2 class="picker-ask">Qui consulte ?</h2>
@@ -126,7 +126,7 @@
       <button type="button" id="profile-edit-link" class="link edit profile-edit-link" title="Modifier le nom ou le code">Modifier</button>
     </div>
     <p id="profile-photo-error" class="ko small" role="alert" hidden></p>
-    <h3 id="profile-others-title" class="profile-others-title" hidden>Changer de compte</h3>
+    <h3 id="profile-others-title" class="profile-others-title" hidden>Changer de profil</h3>
     <div id="profile-others" class="profile-others" hidden></div>
     <form id="form-profile-open" class="profile-open" hidden autocomplete="off">
       <label><span><span id="profile-open-secret">Code</span> de <span id="profile-open-name"></span></span>
@@ -181,14 +181,14 @@
   </div>
   </div>
 
-  <div class="page" data-page="apercu">
+  <div class="page" data-page="apercu" data-loading>
     <section id="total" class="card hero">
       <div class="hero-main">
         <div class="hero-head">
           <h2 id="total-label">Patrimoine financier</h2>
           <button type="button" class="tip" data-tip="Financier : bourse, crypto, assurance-vie et PER, sans l'immobilier, les SCPI, les livrets ni les espèces des comptes « Autre » (comptes bancaires). Brut : tout ce que tu possèdes. Net : brut moins le capital restant dû des dettes. La courbe, Performance, Visualisations et Projection suivent ce choix." aria-label="Plus d'infos">?</button>
         </div>
-        <div id="total-value" class="big">–</div>
+        <div id="total-value" class="big"></div>
         <div class="segmented" id="total-scope" data-scopes role="group" aria-label="Patrimoine affiché">
           <button type="button" data-scope="financier">Financier</button>
           <button type="button" data-scope="brut">Brut</button>
@@ -295,7 +295,7 @@
         </table>
       </div>
       <p id="perf-status" class="muted small"></p>
-      <div class="card-foot"><a id="perf-csv" class="button" href="/api/performance.csv" download>Exporter en CSV</a></div>
+      <div class="card-foot"><a id="perf-csv" class="button secondary" href="/api/performance.csv" download>Exporter en CSV</a></div>
     </section>
     <section class="card" data-card="comparaison-a-un-indice-ou-a-un-livret">
       <div class="card-head">
@@ -306,8 +306,8 @@
         <label class="inline">Comparer à <select id="bench-select"></select></label>
         <label class="inline" id="bench-custom-label" hidden>Ticker Yahoo <input id="bench-custom" autocomplete="off" placeholder="ex. ^N225" maxlength="20"></label>
         <label class="inline" id="bench-rate-label" hidden>Taux du livret (%/an) <input id="bench-rate" autocomplete="off" inputmode="decimal" placeholder="ex. 1,7" maxlength="6"></label>
-        <button type="button" id="bench-save" hidden>Ajouter à la liste</button>
-        <button type="button" data-edit-list>Modifier la liste</button>
+        <button type="button" class="secondary" id="bench-save" hidden>Ajouter à la liste</button>
+        <button type="button" class="secondary" data-edit-list>Modifier la liste</button>
         <label class="inline">Depuis le <input id="bench-start" type="date"></label>
         <label class="inline">Jusqu'au <input id="bench-end" type="date"></label>
       </div>
@@ -354,7 +354,7 @@
     </section>
     <section class="card" data-card="exposition-geographique">
       <div class="card-head">
-        <h2>Exposition géographique <button type="button" class="tip" data-tip="Chaque ligne est répartie selon les pays de sa fiche (Gérer, « Comptes et actifs ») ; sans répartition saisie, l'app la devine. Espèces et livrets en euros : France. Plus la couleur est foncée, plus la part est grande. Crypto et or comptent en « Autres », qui garde sa valeur mais sort des pourcentages : les parts se calculent sur les pays connus. Zone euro et Autres ne sont pas sur la carte : ils restent dans le tableau." aria-label="Plus d'infos">?</button></h2>
+        <h2>Exposition géographique <button type="button" class="tip" data-tip="Chaque ligne est répartie selon les pays de sa fiche ; sans répartition saisie, l'app l'estime. Espèces et livrets en euros : France. Crypto et or sont en « Autres », hors des pourcentages. Zone euro et Autres restent dans le tableau, pas sur la carte." aria-label="Plus d'infos">?</button></h2>
         <span class="muted small">Où ton patrimoine est investi dans le monde</span>
       </div>
       <div class="perf-controls">
@@ -394,7 +394,7 @@
       </div>
       <div class="perf-controls">
         <label class="inline">Calendrier de <select id="cal-select"></select></label>
-        <button type="button" data-edit-list>Modifier la liste</button>
+        <button type="button" class="secondary" data-edit-list>Modifier la liste</button>
       </div>
       <div class="table-fit"><table class="heatmap" id="calendar"></table></div>
       <p class="muted small" id="cal-note"></p>
@@ -555,7 +555,7 @@
   </div>
 
   <div class="page" data-page="fiscalite" hidden>
-    <p class="filter-banner tax-banner">Estimation selon les règles fiscales françaises connues de l'app (<span id="tax-rules"></span>), pas un conseil fiscal.
+    <p class="filter-banner tax-banner">Estimation selon les règles fiscales françaises connues de l'app<span id="tax-rules"></span>, pas un conseil fiscal.
       <button type="button" class="tip" data-tip="Un repère pour anticiper. Les lois de finances changent ces règles chaque année." aria-label="Plus d'infos">?</button></p>
     <form id="form-tax" class="tax-form" autocomplete="off">
       <label>Année <select name="year"></select></label>
@@ -711,7 +711,7 @@
     </section>
     <section class="card" data-card="comptes-etranger">
       <div class="card-head">
-        <h2>Comptes à l'étranger <button type="button" class="tip" data-tip="À déclarer chaque année avec tes revenus, même sans opération ni gain : formulaire 3916 pour une banque, un courtier ou une assurance-vie, 3916-bis pour une plateforme crypto. Le formulaire demande l'établissement, son adresse, la date d'ouverture (ou de clôture) et le type d'usage. Un portefeuille personnel (Ledger, MetaMask…) ne se déclare pas. Coche « Établissement à l'étranger » dans la fiche du compte (Gérer, « Comptes et actifs »)." aria-label="Plus d'infos">?</button></h2>
+        <h2>Comptes à l'étranger <button type="button" class="tip" data-tip="À déclarer chaque année, même sans opération ni gain : formulaire 3916 pour une banque, un courtier ou une assurance-vie, 3916-bis pour une plateforme crypto. Un portefeuille personnel (Ledger, MetaMask…) ne se déclare pas. La case « Établissement à l'étranger » est dans la fiche du compte." aria-label="Plus d'infos">?</button></h2>
         <span class="muted small">Formulaires 3916 et 3916-bis</span>
       </div>
       <p class="filter-banner" id="tax-custody-warning" hidden></p>
@@ -733,35 +733,9 @@
     </section>
     <section class="card" data-card="mes-placements">
       <div class="card-head">
-        <h2>Mes placements <button type="button" class="tip" data-tip="Un placement : un jeton sur un compte qui rapporte des jetons (Aave, Earn, staking). Taux du jour : taux public Aave. Rendement 12 mois : jetons reçus ÷ jetons détenus en moyenne, ramené à un an, sans effet du cours. Revenu estimé : capital × taux du jour, sinon × rendement 12 mois. Aave : seuls la chaîne, le marché et le jeton partent vers Aave, une fois par jour ; « Vérifier » recale l'estimation sur le solde lu dans Aave." aria-label="Plus d'infos">?</button></h2>
-        <button type="button" id="aave-new">Suivre un placement</button>
+        <h2>Mes placements <button type="button" class="tip" data-tip="Taux du jour : taux public Aave. Rendement 12 mois : jetons reçus ÷ jetons détenus en moyenne, sans effet du cours. Revenu estimé : capital × taux du jour, sinon × rendement 12 mois. Seuls la chaîne, le marché et le jeton partent chez Aave, une fois par jour." aria-label="Plus d'infos">?</button></h2>
+        <button type="button" id="aave-new">Suivre un dépôt Aave</button>
       </div>
-      <form id="form-aave-line" class="perf-controls" hidden autocomplete="off">
-        <label class="inline">Chaîne <select name="chain_id" required></select></label>
-        <label class="inline">Marché <select name="reserve" required></select></label>
-        <label class="inline">Compte <select name="account" required></select></label>
-        <label class="inline">Jeton <select name="asset_id" required></select></label>
-        <label class="inline">Dépôt <input name="quantity" inputmode="decimal" placeholder="ex. 1000"></label>
-        <label class="inline">le <input type="date" name="op_date"></label>
-        <label class="inline">Venant de <select name="other"></select> <button type="button" class="tip" data-tip="Un compte de l'app : transfert, le prix de revient suit les jetons. Hors de l'app : jetons arrivés d'un portefeuille non suivi, sans toucher aux espèces." aria-label="Plus d'infos">?</button></label>
-        <button type="submit">Suivre</button>
-        <button type="button" class="chip" data-cancel>Annuler</button>
-      </form>
-      <form id="form-aave-move" class="perf-controls" hidden autocomplete="off">
-        <span id="aave-move-label"></span>
-        <label class="inline"><span data-move-word>Dépôt</span> <input name="quantity" inputmode="decimal" required placeholder="ex. 500"></label>
-        <label class="inline">le <input type="date" name="op_date" required></label>
-        <label class="inline"><span data-move-from>Venant de</span> <select name="other"></select></label>
-        <button type="submit">Enregistrer</button>
-        <button type="button" class="chip" data-cancel>Annuler</button>
-      </form>
-      <form id="form-aave-check" class="perf-controls" hidden autocomplete="off">
-        <span id="aave-check-label"></span>
-        <label class="inline">Solde lu dans Aave <input name="quantity" inputmode="decimal" required placeholder="ex. 1012.48"></label>
-        <label class="inline">le <input type="date" name="check_date" required></label>
-        <button type="submit">Vérifier</button>
-        <button type="button" class="chip" data-cancel>Annuler</button>
-      </form>
       <div class="table-scroll"><table id="placements-table">
         <thead><tr><th data-sort="label"><button type="button" class="sort">Placement</button></th><th class="num" data-sort="capital"><button type="button" class="sort">Capital</button></th><th class="num" data-sort="rate_today_pct"><button type="button" class="sort">Taux du jour</button></th><th class="num" data-sort="realized_pct"><button type="button" class="sort">Rendement 12 mois</button></th><th class="num" data-sort="income_12m"><button type="button" class="sort" title="Valeur à la réception">Revenus 12 mois</button></th><th class="num" data-sort="estimated"><button type="button" class="sort">Revenu estimé</button></th><th class="num" data-sort="current_value"><button type="button" class="sort" title="Aave : estimation, enregistrée le 1er du mois suivant">Mois en cours</button></th><th></th></tr></thead>
         <tbody id="placements-rows"></tbody>
@@ -770,33 +744,10 @@
     </section>
     <section class="card" data-card="emprunts-aave">
       <div class="card-head">
-        <h2>Mes Emprunts <button type="button" class="tip" data-tip="Dette estimée chaque jour avec le taux d'emprunt public du marché ; « Vérifier » la recale sur la dette lue dans Aave. Facteur de santé = dépôts suivis sur le même marché × seuil de liquidation ÷ dettes : sous 1, Aave vend une partie des dépôts. Juste seulement si tous tes dépôts Aave de ce marché sont suivis ici (mode E et isolation non pris en compte). Les jetons empruntés se saisissent à part, sur le compte où ils arrivent." aria-label="Plus d'infos">?</button></h2>
-        <button type="button" id="borrow-new">Suivre un emprunt</button>
+        <h2>Mes emprunts <button type="button" class="tip" data-tip="Dette estimée chaque jour au taux public ; « Vérifier » la recale sur celle lue dans Aave. Facteur de santé = dépôts suivis × seuil de liquidation ÷ dettes : sous 1, Aave vend une partie des dépôts. Il n'est juste que si tous tes dépôts Aave de ce marché sont suivis ici (mode E et isolation non pris en compte)." aria-label="Plus d'infos">?</button></h2>
+        <button type="button" id="borrow-new">Suivre un emprunt Aave</button>
       </div>
       <p class="warn small" id="borrow-warning" hidden></p>
-      <form id="form-borrow" class="perf-controls" hidden autocomplete="off">
-        <label class="inline">Chaîne <select name="chain_id" required></select></label>
-        <label class="inline">Marché <select name="reserve" required></select></label>
-        <label class="inline">Jeton <select name="asset_id" required></select></label>
-        <label class="inline">Emprunt <input name="quantity" inputmode="decimal" required placeholder="ex. 500"></label>
-        <label class="inline">le <input type="date" name="op_date" required></label>
-        <button type="submit">Suivre</button>
-        <button type="button" class="chip" data-cancel>Annuler</button>
-      </form>
-      <form id="form-borrow-move" class="perf-controls" hidden autocomplete="off">
-        <span id="borrow-move-label"></span>
-        <label class="inline"><span data-move-word>Emprunt</span> <input name="quantity" inputmode="decimal" required placeholder="ex. 100"></label>
-        <label class="inline">le <input type="date" name="op_date" required></label>
-        <button type="submit">Enregistrer</button>
-        <button type="button" class="chip" data-cancel>Annuler</button>
-      </form>
-      <form id="form-borrow-check" class="perf-controls" hidden autocomplete="off">
-        <span id="borrow-check-label"></span>
-        <label class="inline">Dette lue dans Aave <input name="quantity" inputmode="decimal" required placeholder="ex. 503.21"></label>
-        <label class="inline">le <input type="date" name="check_date" required></label>
-        <button type="submit">Vérifier</button>
-        <button type="button" class="chip" data-cancel>Annuler</button>
-      </form>
       <div class="table-scroll"><table id="borrows-table">
         <thead><tr><th data-sort="label"><button type="button" class="sort">Emprunt</button></th><th class="num" data-sort="value_eur"><button type="button" class="sort">Dette</button></th><th class="num" data-sort="apy_today_pct"><button type="button" class="sort">Taux d'emprunt</button></th><th class="num" data-sort="cost_year_eur"><button type="button" class="sort">Coût estimé</button></th><th class="num" data-sort="health_factor"><button type="button" class="sort" title="Sous 1 : liquidation possible">Facteur de santé</button></th><th></th></tr></thead>
         <tbody id="borrows-rows"></tbody>
@@ -868,7 +819,7 @@
             <button type="button" id="import-paste-open" class="secondary">Coller depuis un tableur</button>
           </div>
         </form>
-        <p class="muted small">Relevé Trade Republic ou Binance reconnu tout seul ; sinon, modèle <a href="#" id="import-template">d'opérations</a> ou <a href="#" id="import-template-positions">de positions</a>. <button type="button" class="tip" data-tip="Relevé reconnu (Trade Republic, Binance « Historique des transactions ») : l'app trouve les comptes et plans qu'il contient et propose de créer ceux qui manquent ; première utilisation, commence par là. Modèle d'opérations : une ligne par opération. Modèle de positions : une ligne par titre détenu (quantité, PRU), pour démarrer sans l'historique. À coller ici ou à importer en CSV. Le fichier ou le texte collé est lu sur ton ordinateur, puis oublié : seules les opérations validées sont enregistrées. Un même relevé importé deux fois ne crée pas de doublons." aria-label="Plus d'infos">?</button></p>
+        <p class="muted small">Relevé Trade Republic ou Binance reconnu tout seul ; sinon, modèle <a href="#" id="import-template">d'opérations</a> ou <a href="#" id="import-template-positions">de positions</a>. <button type="button" class="tip" data-tip="Trade Republic et Binance (« Historique des transactions ») : l'app propose de créer les comptes qui manquent. Autre banque : remplis un modèle, une ligne par opération ou par titre détenu. Le fichier est lu sur ton ordinateur, puis oublié. Importé deux fois, il ne crée pas de doublons." aria-label="Plus d'infos">?</button></p>
       </div>
     </section>
     <section class="card" id="card-recurring" data-card="achats-programmes">
@@ -952,7 +903,7 @@
   <div class="page" data-page="sante" hidden>
     <section class="card" data-card="sante">
       <div class="card-head">
-        <h2>Santé des données <button type="button" class="tip" data-tip="Contrôles faits sur tes données déjà enregistrées, sans réseau et sans rien modifier : cours de plus de 3 jours ouvrés, devise sans taux de change, retrait ou transfert sans arrivée, division d'actions probable, échéance d'achat programmé en retard, lignes sans catégorie, solde d'espèces saisi (livret, CTO, crypto, autre) à recaler depuis plus de 90 jours. Les jours fériés comptent comme des jours ouvrés. Les comptes PEA, assurance-vie et PER déduisent leurs espèces : la date de leur dernier rapprochement n'est pas gardée, ils ne sont pas contrôlés." aria-label="Plus d'infos">?</button></h2>
+        <h2>Santé des données <button type="button" class="tip" data-tip="Contrôles faits sur tes données, sans réseau et sans rien modifier : cours trop vieux, taux de change absent, retrait ou transfert sans arrivée, division probable, échéance en retard, compte vide, solde saisi depuis plus de 90 jours. Les espèces d'un PEA, d'une assurance-vie ou d'un PER sont déduites : elles ne sont pas contrôlées." aria-label="Plus d'infos">?</button></h2>
       </div>
       <p id="sante-summary" class="fill-result ok" role="status" hidden></p>
       <div class="table-scroll"><table id="sante-table">
@@ -1114,7 +1065,7 @@
       <label class="check"><input id="updates-enabled" type="checkbox"> Prévenir quand une nouvelle version sort</label>
       <p id="updates-state" class="muted small"></p>
       <div class="updates-actions">
-        <button type="button" id="updates-check">Vérifier maintenant</button>
+        <button type="button" class="secondary" id="updates-check">Vérifier maintenant</button>
         <a id="updates-releases" class="link-plain" target="_blank" rel="noopener noreferrer">Toutes les versions</a>
       </div>
       <h3 class="card-part">Logos <button type="button" class="tip" data-tip="Pour une action que l'app ne connaît pas et dont la fiche a un ISIN (code de 12 caractères, comme FR0000120073) : ce code est envoyé à Wikidata, la base de faits de Wikipédia, puis l'image est prise chez Wikimedia Commons et gardée dans ta base. Wikimedia voit donc les titres cherchés et ton adresse IP, jamais un montant, un compte ni sa banque. Introuvable : nouvel essai après 90 jours. Propre à ce profil." aria-label="Plus d'infos">?</button></h3>
@@ -1141,9 +1092,9 @@
     <section class="card" data-card="reglages">
       <div class="card-head"><h2>Avancé</h2></div>
       <details class="note" id="settings-advanced">
-        <summary>Cache des prix, clé CoinGecko, inflation</summary>
+        <summary>Cours, clé CoinGecko, inflation</summary>
       <form class="settings-form" novalidate autocomplete="off">
-        <label><span>Cache des prix, en minutes <button type="button" class="tip" data-tip="Un cours plus récent que cette durée est réutilisé sans redemander à Yahoo ou CoinGecko. De 1 à 1 440 minutes." aria-label="Plus d'infos">?</button></span>
+        <label><span>Actualiser les cours toutes les (minutes) <button type="button" class="tip" data-tip="Un cours plus récent que cette durée est réutilisé sans redemander à Yahoo ou CoinGecko. De 1 à 1 440 minutes." aria-label="Plus d'infos">?</button></span>
           <input name="price_ttl_minutes" type="number" inputmode="numeric" min="1" max="1440" step="1">
           <span class="muted small" data-locked="price_ttl_minutes" hidden></span>
         </label>
@@ -1193,7 +1144,7 @@
           <option value="vente">Vente</option>
           <option value="versement">Versement (argent déposé)</option>
           <option value="retrait">Retrait (argent retiré)</option>
-          <option value="solde_initial">Titres déjà détenus</option>
+          <option value="solde_initial">Ce que je détiens déjà</option>
           <option value="transfert_sortant">Transfert sortant (titres envoyés ailleurs)</option>
           <option value="dividende">Dividende ou coupon</option>
           <option value="frais">Frais (droits de garde...)</option>
@@ -1206,13 +1157,13 @@
       <label data-for="initial"><span>ou montant actuel<span data-asset-cur></span></span> <input name="line_value" inputmode="decimal" placeholder="1 250"></label>
       <label data-for="trade valued">Frais <input name="fees" inputmode="decimal" placeholder="0"></label>
       <label data-for="cash valued income"><span data-amount-label>Montant</span> <input name="amount" inputmode="decimal" placeholder="100"></label>
-      <label data-for="trade" data-buy-only><span class="lab">Dont offert (facultatif) <button type="button" class="tip" data-tip="Saveback, action offerte : cette part ne sort pas de tes espèces. L'action garde son prix réel ; les frais qu'elle couvre ne comptent pas dans tes frais payés." aria-label="Plus d'infos">?</button></span> <input name="offered" inputmode="decimal" placeholder="0"></label>
+      <label data-for="trade" data-buy-only><span class="lab">Dont offert <button type="button" class="tip" data-tip="Saveback, action offerte : cette part ne sort pas de tes espèces. L'action garde son prix réel ; les frais qu'elle couvre ne comptent pas dans tes frais payés." aria-label="Plus d'infos">?</button></span> <input name="offered" inputmode="decimal" placeholder="0"></label>
       <label data-crypto-reward><span class="lab">Type de récompense <button type="button" class="tip" data-tip="Rangé par type dans l'onglet Rendements crypto. Compte seulement si une part est offerte." aria-label="Plus d'infos">?</button></span> <select name="reward_kind"><option value="">Pas une récompense</option><option value="earn">Intérêts Earn</option><option value="staking">Staking</option><option value="airdrop">Airdrop</option><option value="cashback">Cashback</option><option value="parrainage">Parrainage</option><option value="autre">Autre</option></select></label>
-      <label data-for="income"><span class="lab">Impôt retenu (facultatif) <button type="button" class="tip" data-tip="Retenue du pays de la société, déjà déduite du montant reçu." aria-label="Plus d'infos">?</button></span> <input name="tax_withheld" inputmode="decimal" placeholder="0"></label>
+      <label data-for="income"><span class="lab">Impôt retenu <button type="button" class="tip" data-tip="Retenue du pays de la société, déjà déduite du montant reçu." aria-label="Plus d'infos">?</button></span> <input name="tax_withheld" inputmode="decimal" placeholder="0"></label>
       <label class="check wide" data-crypto-sale><input type="checkbox" name="crypto_swap"> Échange contre une autre crypto ou un stablecoin (non imposable)</label>
-      <label class="wide" data-crypto-sale data-crypto-value>Valeur de toutes tes cryptos juste avant la vente, en € (facultatif, estimée sinon) <input name="portfolio_value" inputmode="decimal" placeholder="relevé de tes plateformes"></label>
+      <label class="wide" data-crypto-sale data-crypto-value>Valeur de toutes tes cryptos juste avant la vente, en € <input name="portfolio_value" inputmode="decimal" placeholder="Vide : estimée"></label>
       <label data-transfer><span class="lab">Vers <button type="button" class="tip" data-tip="Un de tes comptes de l'app : les titres arrivent au même prix de revient, l'argent en versement." aria-label="Plus d'infos">?</button></span> <select name="to_account_id"></select></label>
-      <label data-transfer data-transfer-text>Où, hors de l'app (facultatif) <input name="destination" maxlength="80" placeholder="Ledger, cadeau, autre plateforme..."></label>
+      <label data-transfer data-transfer-text>Ou hors de l'app <input name="destination" maxlength="80" placeholder="Ledger, cadeau, autre plateforme..."></label>
       <label class="wide">Note <input name="note" maxlength="200"></label>
       <p class="muted small wide" data-hint></p>
       <div class="form-actions wide"><button type="button" data-cancel hidden>Annuler</button><button type="submit">Enregistrer</button></div>
@@ -1225,7 +1176,7 @@
       <h2 id="zoom-title"></h2>
       <button type="button" class="icon" data-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
     </div>
-    <div class="presets" id="zoom-chips" role="group" aria-label="Détail affiché"></div>
+    <div class="segmented" id="zoom-chips" role="group" aria-label="Répartition par"></div>
     <div class="zoom-body"><div class="chart" id="zoom-chart"><canvas id="chart-zoom"></canvas></div></div>
     <p id="zoom-note" class="muted small"></p>
   </dialog>
@@ -1297,7 +1248,7 @@
           <button type="button" data-kind="positions">Positions à une date</button>
         </div>
         <label class="inline" id="import-snapshot" hidden>Date des positions <input type="date" id="import-snapshot-date" required></label>
-        <button type="button" class="tip" data-tip="Positions : une ligne par titre détenu (quantité et PRU, sinon prix de revient total ou valeur de la ligne), pour démarrer sans saisir l'historique. Chaque ligne devient « Titres déjà détenus » à la date des positions, ou à celle de sa colonne Date. La performance part de ce jour, au cours de clôture ; la plus-value d'avant reste visible dans Positions. Fonds euros : le montant suffit. Montants dans la devise du titre, sinon ajoute une colonne Devise. Une ligne déjà présente dans le compte n'est pas reprise : pour un relevé plus récent, « Vérifier un relevé ». PEA, assurance-vie, PER : pense au champ Versements du compte." aria-label="Plus d'infos">?</button>
+        <button type="button" class="tip" data-tip="Positions : une ligne par titre détenu (quantité et PRU, ou valeur de la ligne), pour démarrer sans l'historique. Chacune devient « Ce que je détiens déjà » ; la performance part de ce jour. Une ligne déjà présente n'est pas reprise : pour un relevé plus récent, « Vérifier » le compte. PEA, assurance-vie, PER : pense au champ Versements." aria-label="Plus d'infos">?</button>
       </div>
       <p class="muted small" id="import-generic-help">Colonne de chaque information, proposée d'après les titres. Requis : date, type, actif, quantité, prix ou montant.</p>
       <div id="import-mapping" class="import-mapping"></div>
@@ -1510,6 +1461,88 @@
     </form>
   </dialog>
 
+  <!-- Dépôts et emprunts Aave (D-095, D-108) : des fenêtres comme partout ailleurs (D-199). -->
+  <dialog id="dlg-aave-line" class="form-dialog" aria-labelledby="dlg-aave-line-title">
+    <div class="card-head">
+      <h2 id="dlg-aave-line-title">Suivre un dépôt Aave</h2>
+      <button type="button" class="icon" data-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </div>
+    <form id="form-aave-line" autocomplete="off">
+      <label>Chaîne <select name="chain_id" required></select></label>
+      <label>Marché <select name="reserve" required></select></label>
+      <label>Compte <select name="account" required></select></label>
+      <label>Jeton <select name="asset_id" required></select></label>
+      <label>Dépôt <input name="quantity" inputmode="decimal" placeholder="1000"></label>
+      <label>Date <input type="date" name="op_date"></label>
+      <label><span class="lab">Venant de <button type="button" class="tip" data-tip="Un compte de l'app : transfert, le prix de revient suit les jetons. Hors de l'app : jetons arrivés d'un portefeuille non suivi, sans toucher aux espèces." aria-label="Plus d'infos">?</button></span> <select name="other"></select></label>
+      <div class="form-actions wide"><button type="button" data-close>Annuler</button><button type="submit">Suivre</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-aave-move" class="form-dialog" aria-labelledby="dlg-aave-move-title">
+    <div class="card-head">
+      <h2 id="dlg-aave-move-title">Dépôt</h2>
+      <button type="button" class="icon" data-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </div>
+    <form id="form-aave-move" autocomplete="off">
+      <label><span data-move-word>Dépôt</span> <input name="quantity" inputmode="decimal" required placeholder="500"></label>
+      <label>Date <input type="date" name="op_date" required></label>
+      <label><span data-move-from>Venant de</span> <select name="other"></select></label>
+      <div class="form-actions wide"><button type="button" data-close>Annuler</button><button type="submit">Enregistrer</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-aave-check" class="form-dialog" aria-labelledby="dlg-aave-check-title">
+    <div class="card-head">
+      <h2 id="dlg-aave-check-title">Vérifier le solde</h2>
+      <button type="button" class="icon" data-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </div>
+    <form id="form-aave-check" autocomplete="off">
+      <label>Solde lu dans Aave <input name="quantity" inputmode="decimal" required placeholder="1012,48"></label>
+      <label>Date <input type="date" name="check_date" required></label>
+      <div class="form-actions wide"><button type="button" data-close>Annuler</button><button type="submit">Vérifier</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-borrow" class="form-dialog" aria-labelledby="dlg-borrow-title">
+    <div class="card-head">
+      <h2 id="dlg-borrow-title">Suivre un emprunt Aave</h2>
+      <button type="button" class="icon" data-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </div>
+    <form id="form-borrow" autocomplete="off">
+      <label>Chaîne <select name="chain_id" required></select></label>
+      <label>Marché <select name="reserve" required></select></label>
+      <label>Jeton <select name="asset_id" required></select></label>
+      <label>Emprunt <input name="quantity" inputmode="decimal" required placeholder="500"></label>
+      <label>Date <input type="date" name="op_date" required></label>
+      <div class="form-actions wide"><button type="button" data-close>Annuler</button><button type="submit">Suivre</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-borrow-move" class="form-dialog" aria-labelledby="dlg-borrow-move-title">
+    <div class="card-head">
+      <h2 id="dlg-borrow-move-title">Emprunt</h2>
+      <button type="button" class="icon" data-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </div>
+    <form id="form-borrow-move" autocomplete="off">
+      <label><span data-move-word>Emprunt</span> <input name="quantity" inputmode="decimal" required placeholder="100"></label>
+      <label>Date <input type="date" name="op_date" required></label>
+      <div class="form-actions wide"><button type="button" data-close>Annuler</button><button type="submit">Enregistrer</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-borrow-check" class="form-dialog" aria-labelledby="dlg-borrow-check-title">
+    <div class="card-head">
+      <h2 id="dlg-borrow-check-title">Vérifier la dette</h2>
+      <button type="button" class="icon" data-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </div>
+    <form id="form-borrow-check" autocomplete="off">
+      <label>Dette lue dans Aave <input name="quantity" inputmode="decimal" required placeholder="503,21"></label>
+      <label>Date <input type="date" name="check_date" required></label>
+      <div class="form-actions wide"><button type="button" data-close>Annuler</button><button type="submit">Vérifier</button></div>
+    </form>
+  </dialog>
+
   <dialog id="dlg-recurring" class="form-dialog" aria-labelledby="dlg-recurring-title">
     <div class="card-head">
       <h2 id="dlg-recurring-title">Achat programmé</h2>
@@ -1577,7 +1610,7 @@
               <option value="autre">Divers</option>
             </select>
           </label>
-          <label data-for="action etf fonds obligation scpi or crypto autre"><span class="lab"><span id="asset-ticker-label">Ticker ou ISIN</span> <button type="button" class="tip" data-ticker-tip data-tip="Dès le ticker ou l'ISIN saisi, nom, devise, classe et repères sont complétés d'après Yahoo, sans toucher à ce que tu as rempli. Fin du ticker : .PA pour Paris, .DE pour l'Allemagne, rien pour les États-Unis. Seul l'identifiant part chez Yahoo, jamais un montant. Le ticker sert au cours ; vide (fonds non coté, SCPI, or physique), la valeur se saisit à la main. L'ISIN est gardé (visible au survol du champ) : il sert aussi à reconnaître l'actif dans un relevé importé. Fonds sans cours : laisse son ISIN dans ce champ." aria-label="Plus d'infos">?</button><button type="button" class="tip" data-crypto-tip hidden data-tip="Facultatif. Sert à l'historique (Listes de suivi, Calendrier), pas au cours du jour. Vide : l'app le trouve pour les cryptos courantes. Une crypto inconnue garde un an d'historique via CoinGecko." aria-label="Plus d'infos">?</button></span>
+          <label data-for="action etf fonds obligation scpi or crypto autre"><span class="lab"><span id="asset-ticker-label">Ticker ou ISIN</span> <button type="button" class="tip" data-ticker-tip data-tip="Le ticker donne le cours : .PA pour Paris, .DE pour l'Allemagne, rien pour les États-Unis. Seul l'identifiant part chez Yahoo, jamais un montant. Fonds sans cours : laisse son ISIN ici, il sert à le reconnaître dans un relevé ; sa valeur se saisit à la main." aria-label="Plus d'infos">?</button><button type="button" class="tip" data-crypto-tip hidden data-tip="Facultatif. Sert à l'historique (Listes de suivi, Calendrier), pas au cours du jour. Vide : l'app le trouve pour les cryptos courantes. Une crypto inconnue garde un an d'historique via CoinGecko." aria-label="Plus d'infos">?</button></span>
             <input name="ticker" placeholder="ex. CW8.PA">
           </label>
           <label class="wide">Nom <input name="name" required></label>
@@ -1602,7 +1635,7 @@
       <details class="wide note" id="asset-more">
         <summary>Plus de détails : <span id="asset-more-list">catégorie, frais, couleur, logo, pays, secteurs</span></summary>
         <div class="form-grid" id="asset-more-fields">
-          <label data-for="etf fonds autre"><span class="lab">Frais du fonds (%/an) <button type="button" class="tip" data-tip="Frais courants (TER), sur le document d'informations clés (DIC) ou la fiche du fonds. Déjà déduits du cours : l'app s'en sert pour te montrer ce qu'ils coûtent." aria-label="Plus d'infos">?</button></span> <input name="ter" inputmode="decimal" placeholder="ex. 0,2"></label>
+          <label data-for="etf fonds autre"><span class="lab">Frais du fonds (% par an) <button type="button" class="tip" data-tip="Frais courants (TER), sur le document d'informations clés (DIC) ou la fiche du fonds. Déjà déduits du cours : l'app s'en sert pour te montrer ce qu'ils coûtent." aria-label="Plus d'infos">?</button></span> <input name="ter" inputmode="decimal" placeholder="ex. 0,2"></label>
           <label>Catégorie <input name="category" list="category-list" maxlength="40" placeholder="vide = la classe"></label>
           <datalist id="category-list"></datalist>
           <label>Couleur dans les graphiques
@@ -1626,7 +1659,7 @@
             </span>
           </label>
           <div class="wide logo-pick">
-            <span class="lab">Logo <button type="button" class="tip" data-tip="Montré devant le nom, dans tous les tableaux. Crypto : pris une fois chez CoinGecko. Grande action (par son ISIN ou son ticker) et ETF d'un émetteur connu : fourni avec l'app, sans rien demander en ligne ; les autres actions peuvent être cherchées en ligne si tu l'actives dans Réglages. Sinon, les initiales. Le point à gauche a la couleur des graphiques. Tu peux choisir une image (PNG, JPEG, WebP, SVG), réduite puis gardée dans ta base. Les logos restent les marques de leurs propriétaires." aria-label="Plus d'infos">?</button></span>
+            <span class="lab">Logo <button type="button" class="tip" data-tip="Crypto : pris une fois chez CoinGecko. Grandes actions et ETF d'un émetteur connu : fournis avec l'app. Autres actions : cherchées chez Wikimedia par leur ISIN, si tu l'actives dans Réglages. Sinon, les initiales, ou une image à toi (PNG, JPEG, WebP, SVG), gardée dans ta base. Les logos restent les marques de leurs propriétaires." aria-label="Plus d'infos">?</button></span>
             <span class="logo big-logo" id="asset-logo" aria-hidden="true"></span>
             <button type="button" class="chip" id="asset-logo-pick">Choisir une image</button>
             <button type="button" class="chip" id="asset-logo-none" hidden>Initiales</button>
@@ -1634,7 +1667,7 @@
             <span class="muted small" id="asset-logo-note"></span>
             <input type="file" id="asset-logo-input" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden>
           </div>
-          <label><span class="lab">Exposition géographique <button type="button" class="tip" data-tip="Pays où l'actif est investi, pour la carte de l'onglet Visualisations. Automatique : l'app devine d'après l'ISIN ou la place de cotation (action), l'indice dans le nom (ETF), la devise (stablecoin) ; France pour l'immobilier et les fonds euros. Les modèles d'indices viennent des positions SPDR et des fiches MSCI et STOXX de fin 2026 ; ils ne se mettent pas à jour seuls. « Fichier de l'émetteur » : le fichier « Positions », « Holdings » ou « Composition » téléchargé sur le site de l'émetteur (iShares, Amundi, Xtrackers, SPDR…) remplit la répartition réelle, et le nom, l'ISIN et la devise quand il les donne ; il est lu sur cet ordinateur puis oublié. ETF synthétique (la plupart des ETF PEA sur le MSCI World ou le S&amp;P 500) : son fichier ne décrit que les titres détenus, l'app prend alors le modèle de l'indice." aria-label="Plus d'infos">?</button></span>
+          <label><span class="lab">Exposition géographique <button type="button" class="tip" data-tip="Automatique : l'app l'estime d'après l'ISIN, la place de cotation ou l'indice dans le nom. « Fichier de l'émetteur » : le fichier des positions téléchargé chez iShares, Amundi, Xtrackers ou SPDR donne la vraie répartition ; il est lu ici, puis oublié. ETF synthétique, comme la plupart des ETF PEA : l'app prend le modèle de l'indice, daté de fin 2026." aria-label="Plus d'infos">?</button></span>
             <select id="asset-geo-model"></select>
           </label>
           <label id="asset-geo-one" hidden>Pays <select id="asset-geo-country"></select></label>

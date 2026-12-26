@@ -79,7 +79,7 @@ HOMES = {
 OP_NAMES = {
     "achat": "Achat",
     "vente": "Vente",
-    "solde_initial": "Titres déjà détenus",
+    "solde_initial": "Déjà détenu",
     "transfert_sortant": "Transfert",
     "dividende": "Dividende",
     "frais": "Frais",
@@ -122,7 +122,8 @@ def _day(day: date) -> str:
 
 
 def _what(op_type: str, day: date) -> str:
-    return f"{OP_NAMES[op_type]} du {_day(day)}"
+    name = "Ligne déjà détenue" if op_type == "solde_initial" else OP_NAMES[op_type]
+    return f"{name} du {_day(day)}"
 
 
 def class_problem(account: Account, asset: Asset) -> str | None:

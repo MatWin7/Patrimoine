@@ -34,7 +34,7 @@ function showAssetFacts(tiles) {
 
 function quoteFacts(f) {
   if (!f) return [];
-  const perShare = (v) => formatDecimal(roundDecimal(v), f.currency);
+  const perShare = (v) => priceText(v, f.currency);
   const tiles = [];
   if (f.last) {
     const last = `${perShare(f.last.amount)} le ${frDate(f.last.date)}`;
@@ -96,7 +96,7 @@ async function fillFromCoin(text, run) {
     if (run !== fillRun) return;
     const name = data.coin.name ?? data.coin.id;
     if (!quote) showFillResult(`${name} : cours introuvable pour l'instant.`, "warn", true);
-    else showFillResult(placement ? "" : `${name}, cours trouvé : ${quoteText(quote.price, quote.currency)}.`, "ok");
+    else showFillResult(placement ? "" : `${name}, cours trouvé : ${priceText(quote.price, quote.currency)}.`, "ok");
     return;
   }
   if (!data.choices.length) {
@@ -104,7 +104,7 @@ async function fillFromCoin(text, run) {
     return;
   }
   showFillResult("Choisis la crypto que tu suis (plusieurs peuvent porter le même symbole).", "info");
-  $("asset-ticker-choices").replaceChildren(...data.choices.map((c) => zoomChip(
+  $("asset-ticker-choices").replaceChildren(...data.choices.map((c) => chipButton(
     `${c.name} · ${c.symbol}`, false, () => {
       form.coingecko_id.value = c.id;
       runAssetFill("coin");

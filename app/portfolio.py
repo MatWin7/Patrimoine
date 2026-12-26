@@ -165,7 +165,7 @@ def _apply(state: dict[tuple[int, int], dict], op: Operation) -> None:
         if op.quantity > pos["qty"]:
             what = "vendues" if op.op_type == "vente" else "transférées"
             raise PositionError(
-                f"{'Vente' if op.op_type == 'vente' else 'Transfert'} du {op.op_date} :"
+                f"{'Vente' if op.op_type == 'vente' else 'Transfert'} du {op.op_date:%d/%m/%Y} :"
                 f" {op.quantity:f} parts {what}, {pos['qty']:f} détenues."
             )
         if op.quantity == pos["qty"] or pos["qty"] - op.quantity <= DUST:

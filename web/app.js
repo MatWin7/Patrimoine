@@ -2,7 +2,7 @@
 // Les montants arrivent de l'API en chaînes ("1234.56") et ne passent jamais par un
 // nombre JavaScript (float) : formatDecimal les met en forme à partir du texte.
 
-const TYPES = { achat: "Achat", vente: "Vente", solde_initial: "Titres déjà détenus", transfert_sortant: "Transfert sortant" };
+const TYPES = { achat: "Achat", vente: "Vente", solde_initial: "Déjà détenu", transfert_sortant: "Transfert sortant" };
 
 const $ = (id) => document.getElementById(id);
 
@@ -32,6 +32,27 @@ function roundDecimal(value, places = 4) {
   const sign = negative && /[1-9]/.test(digits) ? "-" : "";
   return `${sign}${digits.slice(0, -places)}.${decimals}`;
 }
+
+// Prix unitaire : deux décimales, davantage sous 1 (quatre chiffres utiles, douze décimales au plus) ;
+// quantité : huit décimales au plus (D-199).
+function priceText(value, currency) {
+  if (value === null || value === undefined || value === "") return "";
+  const [int, frac = ""] = value.split(".");
+  const zeros = /^0*/.exec(frac)[0].length;
+  const places = /[1-9]/.test(int) || zeros === frac.length ? 2 : Math.min(zeros + 4, 12);
+  const [whole, decimals = ""] = roundDecimal(value, places).split(".");
+  return formatDecimal(`${whole}.${decimals.replace(/0+$/, "").padEnd(2, "0")}`, currency);
+}
+const quantityText = (value) => formatDecimal(roundDecimal(value, 8));
+
+// Cellule arrondie : le nombre exact au survol, quand il diffère.
+function roundedCell(text, exact, className = "num") {
+  const td = cell(text, className);
+  if (text !== exact) td.title = exact;
+  return td;
+}
+const priceValueCell = (value, currency) => roundedCell(priceText(value, currency), formatDecimal(value, currency));
+const quantityValueCell = (value) => roundedCell(quantityText(value), formatDecimal(value));
 
 // Saisie française "1 234,5" -> "1234.5" ; les champs vides deviennent null.
 function cleanDecimal(text) {
@@ -215,7 +236,7 @@ function formatTime(iso) {
 
 // Infobulle et classe de la cellule « Cours » : d'où vient le prix et s'il y a eu un souci.
 function priceCell(p) {
-  const td = cell(formatDecimal(p.last_price, p.currency), "num");
+  const td = cell(priceText(p.last_price, p.currency), "num");
   const from = SOURCES[p.price_source] ?? p.price_source;
   td.title = p.price_at ? `${from}, récupéré à ${formatTime(p.price_at)}` : `Prix de la ${from}`;
   if (p.manual) {

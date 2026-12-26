@@ -147,7 +147,7 @@ def test_essais_rates_bloquent_aussi_un_profil_chiffre(client):
     for _ in range(profiles.MAX_FAILURES - 1):
         assert client.post("/api/profiles/marie/open", json={"code": "x" * 12}).status_code == 400
     res = client.post("/api/profiles/marie/open", json={"code": "x" * 12})
-    assert res.status_code == 400
+    assert res.status_code == 400 and res.json()["detail"] == "Mot de passe incorrect."
     bloque = client.post("/api/profiles/marie/open", json={"code": MOT_DE_PASSE})
     assert bloque.status_code == 429
 
