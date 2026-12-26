@@ -15,7 +15,7 @@ import re
 import sys
 from pathlib import Path
 
-__version__ = "0.2.0-rc.2"
+__version__ = "0.2.0-rc.3"
 
 ROOT = Path(__file__).resolve().parent.parent
 CHANGELOG = ROOT / "CHANGELOG.md"

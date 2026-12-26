@@ -191,6 +191,38 @@ la page de la release sur GitHub.
 - Dépendances à jour (FastAPI 0.162, Starlette 1.10, httpx2 2.16...) et revues chaque semaine
   par Dependabot, avec 7 jours de recul sauf alerte de sécurité (D-123).
 
+## 0.2.0-rc.3 - 2026-12-26
+
+Troisième préversion d'essai de la 0.2.0 : les cinq lots de l'audit de l'interface. Le détail est
+sous « Non publié » dans `CHANGELOG.md`.
+
+- **Ajouter un placement en une seule fenêtre** : tape un nom, un ticker ou un ISIN, choisis dans la
+  liste, donne la quantité. Le texte tapé part chez Yahoo et CoinGecko, jamais un montant (D-196).
+- **Financier, Brut ou Net** : ton choix vaut maintenant pour la courbe, Performance et Projection.
+  En Financier, choix de départ, l'immobilier, les SCPI et les livrets n'y comptent plus : « Brut »
+  les remet (D-197).
+- **Calcul corrigé** : sur un PEA, une assurance-vie ou un PER, l'impôt estimé pouvait être trop bas ;
+  sur un compte-titres ou un compte crypto, les espèces aussi. Ces chiffres peuvent donc monter
+  (D-195).
+- **App allégée** : les cartes sans objet sont cachées, Gérer se lit en deux vues, l'alerte du jour a
+  un seuil à part pour les cryptos (D-198).
+- **Finitions** : textes et boutons plus lisibles, saisies Aave en fenêtre, blocs gris pendant le
+  chargement, bouton « Choisir un dossier » pour la copie sur un autre disque (D-199).
+
+Avant d'essayer :
+
+- Depuis la 0.2.0-rc.1 ou la rc.2, la base ne change pas de format. Depuis une version plus ancienne,
+  chaque base est copiée dans `sauvegardes/` puis mise à jour, et l'ancienne version ne pourra plus
+  l'ouvrir.
+- **Windows** : `Patrimoine-0.2.0-rc.3-windows.zip`, à extraire, puis lancer `Patrimoine.exe`.
+  « Windows a protégé votre ordinateur » : Informations complémentaires, puis Exécuter quand même.
+- **Mac à puce Apple** : `Patrimoine-0.2.0-rc.3-macos.dmg`, glisser l'app dans Applications en
+  remplaçant l'ancienne, puis « Ouvrir quand même » dans Réglages Système > Confidentialité et
+  sécurité.
+- Ni l'un ni l'autre n'est encore signé : comparer l'empreinte du fichier à `SHA256SUMS.txt`.
+- L'avis de mise à jour n'annonce pas les préversions, ni la 0.2.0 à qui a une préversion : les
+  télécharger à la main.
+
 ## 0.2.0-rc.2 - 2026-12-24
 
 Deuxième préversion d'essai de la 0.2.0, avec les retours du premier essai sur Mac. Le détail est
