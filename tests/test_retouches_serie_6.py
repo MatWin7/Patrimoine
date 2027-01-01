@@ -169,9 +169,10 @@ def test_fiscalite_latentes_et_realisees(client, cto):
     post(client, "/api/operations", {**base, "account_id": pea, "op_date": "2025-01-02"})
     last = {**base, "quantity": "1", "unit_price": "15"}  # dernier prix connu au CTO : 15 €
     post(client, "/api/operations", {**last, "account_id": account, "op_date": "2025-01-04"})
-    year = date.today().year
+    today = date.today()  # vente du jour : jamais dans le futur, même début janvier
+    year = today.year
     sale = {**base, "op_type": "vente", "quantity": "1", "unit_price": "15"}
-    post(client, "/api/operations", {**sale, "account_id": pea, "op_date": f"{year}-01-05"})
+    post(client, "/api/operations", {**sale, "account_id": pea, "op_date": today.isoformat()})
     data = client.get(f"/api/tax?year={year}&pfu=30").json()
     # 4 parts à 15 € = 60 € ; prix de revient réel 20 + 10 (offert) + 15 = 45 €.
     [row] = data["cto"]["rows"]
