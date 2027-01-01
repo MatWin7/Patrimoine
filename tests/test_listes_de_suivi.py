@@ -217,7 +217,7 @@ def test_mes_lignes_crypto_connue_par_yahoo(db_file, monkeypatch):
     """Une crypto de la table passe par Yahoo : 5 ans d'historique, sans appel à CoinGecko."""
     today = date.today()
     monkeypatch.setattr("app.prices.coin_history", lambda *a, **k: pytest.fail("CoinGecko"))
-    server = FakeHistory({today - timedelta(days=2000): 20.0, today: 100.0})
+    server = FakeHistory({watch.years_before(today, 5): 20.0, today: 100.0})
     app.dependency_overrides[http_client] = lambda: fake_client(server)
     with TestClient(app) as client:
         _crypto_detenue(client, "bitcoin")
